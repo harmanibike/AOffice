@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -65,6 +67,8 @@ private fun AOfficeApp() {
     var selectedMime by remember { mutableStateOf<String?>(null) }
     var showPdfReader by remember { mutableStateOf(false) }
     var showWriter by remember { mutableStateOf(false) }
+    var showSheets by remember { mutableStateOf(false) }
+    var sheetRows by remember { mutableStateOf(listOf(listOf(""))) }
     var writerText by remember { mutableStateOf("") }
     var writerFileName by remember { mutableStateOf("Dokumen Baru.txt") }
     var statusMessage by remember { mutableStateOf("") }
@@ -81,6 +85,21 @@ private fun AOfficeApp() {
                 statusMessage = "Dokumen berhasil disimpan."
             } catch (error: Exception) {
                 statusMessage = "Gagal menyimpan: ${error.localizedMessage ?: "kesalahan file"}"
+            }
+        }
+    }
+
+    val saveCsv = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.openOutputStream(uri, "wt")?.bufferedWriter(Charsets.UTF_8)?.use {
+                    it.write(CsvCodec.write(sheetRows))
+                } ?: error("Tidak dapat membuka lokasi penyimpanan")
+                statusMessage = "Lembar kerja CSV berhasil disimpan."
+            } catch (error: Exception) {
+                statusMessage = "Gagal menyimpan CSV: ${error.localizedMessage ?: "kesalahan file"}"
             }
         }
     }
@@ -110,7 +129,19 @@ private fun AOfficeApp() {
             showPdfReader = selectedMime == "application/pdf" ||
                 selectedName?.endsWith(".pdf", ignoreCase = true) == true
             val isDocx = selectedName?.endsWith(".docx", ignoreCase = true) == true
-            if (isDocx || selectedName?.endsWith(".txt", ignoreCase = true) == true || selectedMime == "text/plain") {
+            val isCsv = selectedName?.endsWith(".csv", ignoreCase = true) == true || selectedMime == "text/csv"
+            if (isCsv) {
+                try {
+                    val content = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+                    sheetRows = CsvCodec.parse(content)
+                    showSheets = true
+                    showPdfReader = false
+                    showWriter = false
+                    statusMessage = "File CSV dibuka. Periksa data sebelum menyimpan."
+                } catch (error: Exception) {
+                    statusMessage = "Tidak dapat membaca CSV: ${error.localizedMessage ?: "format tidak didukung"}"
+                }
+            } else if (isDocx || selectedName?.endsWith(".txt", ignoreCase = true) == true || selectedMime == "text/plain") {
                 try {
                     val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: byteArrayOf()
                     writerText = if (isDocx) DocxCodec.read(bytes) else bytes.toString(Charsets.UTF_8)
@@ -127,6 +158,19 @@ private fun AOfficeApp() {
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         when {
+            showSheets -> SheetsScreen(
+                rows = sheetRows,
+                status = statusMessage,
+                onCellChange = { rowIndex, columnIndex, value ->
+                    sheetRows = sheetRows.mapIndexed { r, row ->
+                        if (r == rowIndex) row.mapIndexed { c, old -> if (c == columnIndex) value else old } else row
+                    }
+                },
+                onAddRow = { sheetRows = sheetRows + List(sheetRows.firstOrNull()?.size ?: 1) { "" } },
+                onAddColumn = { sheetRows = sheetRows.map { it + "" } },
+                onSave = { saveCsv.launch("Lembar Kerja.csv") },
+                onBack = { showSheets = false }
+            )
             showWriter -> WriterScreen(
                 fileName = writerFileName,
                 text = writerText,
@@ -173,6 +217,11 @@ private fun AOfficeApp() {
                         OutlinedButton(onClick = { openDocument.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) {
                             Text("Buka dokumen")
                         }
+                        OutlinedButton(onClick = {
+                            sheetRows = listOf(listOf("", "", ""), listOf("", "", ""), listOf("", "", ""))
+                            statusMessage = ""
+                            showSheets = true
+                        }, modifier = Modifier.fillMaxWidth()) { Text("Lembar kerja baru (CSV)") }
                     }
                 }
                 Text("Alat Office", fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -206,9 +255,51 @@ private fun AOfficeApp() {
                 }
                 if (statusMessage.isNotBlank()) Text(statusMessage, color = MaterialTheme.colorScheme.primary)
                 Spacer(modifier = Modifier.height(12.dp))
-                Text("AOffice 0.4.0 • Offline-first", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                Text("AOffice 0.5.0 • Offline-first", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
             }
         }
+    }
+}
+
+@Composable
+private fun SheetsScreen(
+    rows: List<List<String>>,
+    status: String,
+    onCellChange: (Int, Int, String) -> Unit,
+    onAddRow: () -> Unit,
+    onAddColumn: () -> Unit,
+    onSave: () -> Unit,
+    onBack: () -> Unit
+) {
+    Column(modifier = Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            OutlinedButton(onClick = onBack) { Text("Kembali") }
+            Button(onClick = onSave) { Text("Simpan CSV") }
+        }
+        Text("Sheets", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text("${rows.size} baris • ${rows.firstOrNull()?.size ?: 0} kolom", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onAddRow) { Text("+ Baris") }
+            OutlinedButton(onClick = onAddColumn) { Text("+ Kolom") }
+        }
+        Column(modifier = Modifier.weight(1f).fillMaxWidth().horizontalScroll(rememberScrollState()).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            rows.forEachIndexed { rowIndex, row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    row.forEachIndexed { columnIndex, value ->
+                        OutlinedTextField(
+                            value = value,
+                            onValueChange = { onCellChange(rowIndex, columnIndex, it) },
+                            modifier = Modifier.width(150.dp),
+                            singleLine = true,
+                            label = { Text(if (rowIndex == 0) "Kolom ${columnIndex + 1}" else "R${rowIndex + 1} • K${columnIndex + 1}")
+                        )
+                    }
+                }
+            }
+        }
+        if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.primary)
+        Text("Editor CSV offline. Format rumus, grafik, dan XLSX belum didukung.", fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
