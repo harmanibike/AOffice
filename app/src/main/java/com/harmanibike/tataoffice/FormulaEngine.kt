@@ -32,7 +32,7 @@ object FormulaEngine {
     ): String? {
         val match = Regex("""^([A-Za-z]+)\((.*)\)$""").matchEntire(expression.trim()) ?: return evaluateArithmetic(expression, rows, visiting)
         val function = match.groupValues[1].uppercase()
-        if (function !in setOf("SUM", "AVERAGE", "MIN", "MAX", "COUNT")) return null
+        if (function !in setOf("SUM", "AVERAGE", "MIN", "MAX", "COUNT", "ABS", "ROUND", "SQRT", "POWER")) return null
         val values = mutableListOf<Double>()
         val args = splitArguments(match.groupValues[2])
         for (arg in args) {
@@ -66,6 +66,22 @@ object FormulaEngine {
             "MIN" -> values.minOrNull() ?: return null
             "MAX" -> values.maxOrNull() ?: return null
             "COUNT" -> values.size.toDouble()
+            "ABS" -> kotlin.math.abs(values.singleOrNull() ?: return null)
+            "ROUND" -> {
+                if (values.isEmpty() || values.size > 2) return null
+                val places = values.getOrElse(1) { 0.0 }.toInt().coerceIn(-12, 12)
+                val factor = Math.pow(10.0, places.toDouble())
+                kotlin.math.round(values[0] * factor) / factor
+            }
+            "SQRT" -> {
+                val value = values.singleOrNull() ?: return null
+                if (value < 0) return "#NUM!"
+                kotlin.math.sqrt(value)
+            }
+            "POWER" -> {
+                if (values.size != 2) return null
+                Math.pow(values[0], values[1])
+            }
             else -> return null
         }
         return format(result)
