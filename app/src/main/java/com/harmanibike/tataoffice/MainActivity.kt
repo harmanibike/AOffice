@@ -49,6 +49,7 @@ import kotlinx.coroutines.withContext
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AppContextHolder.context = applicationContext
         setContent {
             MaterialTheme(colorScheme = lightColorScheme()) {
                 AOfficeApp()
