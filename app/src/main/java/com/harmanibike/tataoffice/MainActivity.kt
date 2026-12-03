@@ -82,6 +82,7 @@ private fun AOfficeApp() {
     var pendingSvg by remember { mutableStateOf("") }
     var sheetRows by remember { mutableStateOf(listOf(listOf(""))) }
     var sheetFormats by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var workbookSheets by remember { mutableStateOf(listOf(XlsxSheet("Sheet1", listOf(listOf(""))))) }
     var writerText by remember { mutableStateOf("") }
     var writerBold by remember { mutableStateOf(false) }
     var writerItalic by remember { mutableStateOf(false) }
@@ -110,7 +111,7 @@ private fun AOfficeApp() {
     ) { uri ->
         if (uri != null) {
             try {
-                context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(XlsxCodec.write(sheetRows, sheetFormats)) }
+                context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(XlsxCodec.writeWorkbook(workbookSheets)) }
                     ?: error("Tidak dapat membuka lokasi penyimpanan")
                 statusMessage = "Lembar kerja XLSX berhasil disimpan."
             } catch (error: Exception) {
@@ -164,11 +165,19 @@ private fun AOfficeApp() {
             if (isXlsx || isCsv) {
                 try {
                     val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: byteArrayOf()
-                    if (isXlsx) { val doc = XlsxCodec.readDocument(bytes); sheetRows = doc.rows; sheetFormats = doc.formats } else { sheetRows = CsvCodec.parse(bytes.toString(Charsets.UTF_8)); sheetFormats = emptyMap() }
+                    if (isXlsx) {
+                        workbookSheets = XlsxCodec.readWorkbook(bytes)
+                        sheetRows = workbookSheets.firstOrNull()?.rows ?: listOf(listOf(""))
+                        sheetFormats = workbookSheets.firstOrNull()?.formats ?: emptyMap()
+                    } else {
+                        sheetRows = CsvCodec.parse(bytes.toString(Charsets.UTF_8))
+                        sheetFormats = emptyMap()
+                        workbookSheets = listOf(XlsxSheet("Sheet1", sheetRows, sheetFormats))
+                    }
                     showSheets = true
                     showPdfReader = false
                     showWriter = false
-                    statusMessage = if (isXlsx) "File XLSX dibuka (lembar pertama, nilai sel)." else "File CSV dibuka. Periksa data sebelum menyimpan."
+                    statusMessage = if (isXlsx) "Workbook XLSX dibuka: ${workbookSheets.size} sheet." else "File CSV dibuka."
                 } catch (error: Exception) {
                     statusMessage = "Tidak dapat membaca lembar kerja: ${error.localizedMessage ?: "format tidak didukung"}"
                 }
@@ -192,6 +201,8 @@ private fun AOfficeApp() {
             showSheets -> SheetsScreen(
                 rows = sheetRows,
                 formats = sheetFormats,
+                initialSheets = workbookSheets,
+                onWorkbookChange = { workbookSheets = it },
                 onFormatChange = { address, format -> sheetFormats = sheetFormats + (address to format) },
                 status = statusMessage,
                 onCellChange = { rowIndex, columnIndex, value ->
@@ -318,13 +329,15 @@ private fun SheetsScreen(
     onAddRow: () -> Unit,
     onAddColumn: () -> Unit,
     onSave: () -> Unit,
-    onSaveXlsx: () -> Unit,
+    onSaveXlsx: (List<XlsxSheet>) -> Unit,
     onBack: () -> Unit,
-    onLoadSheet: (List<List<String>>, Map<String, String>) -> Unit
+    onLoadSheet: (List<List<String>>, Map<String, String>) -> Unit,
+    initialSheets: List<XlsxSheet>,
+    onWorkbookChange: (List<XlsxSheet>) -> Unit
 ) {
     var selectedRow by remember { mutableIntStateOf(0) }
     var selectedColumn by remember { mutableIntStateOf(0) }
-    var tabs by remember { mutableStateOf(listOf(SheetTab("Sheet1", rows, formats))) }
+    var tabs by remember(initialSheets) { mutableStateOf(initialSheets.map { SheetTab(it.name, it.rows, it.formats) }.ifEmpty { listOf(SheetTab("Sheet1", rows, formats)) }) }
     var activeTab by remember { mutableIntStateOf(0) }
     var renameValue by remember { mutableStateOf("Sheet1") }
     val active = tabs.getOrNull(activeTab) ?: SheetTab("Sheet1", rows, formats)
@@ -342,9 +355,11 @@ private fun SheetsScreen(
     val activeColor = MaterialTheme.colorScheme.primary
 
     fun replaceActive(newRows: List<List<String>> = gridRows, newFormats: Map<String, String> = gridFormats) {
-        tabs = tabs.mapIndexed { index, tab ->
+        val updated = tabs.mapIndexed { index, tab ->
             if (index == activeTab) tab.copy(rows = newRows, formats = newFormats) else tab
         }
+        tabs = updated
+        onWorkbookChange(updated.map { XlsxSheet(it.name, it.rows, it.formats) })
     }
     fun updateCell(row: Int, column: Int, value: String) {
         val changed = gridRows.mapIndexed { r, oldRow ->
@@ -372,7 +387,7 @@ private fun SheetsScreen(
             Text("AOffice Sheets", fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 OutlinedButton(onClick = onSave) { Text("CSV") }
-                Button(onClick = onSaveXlsx) { Text("XLSX") }
+                Button(onClick = onClick = { onSaveXlsx(tabs.map { XlsxSheet(it.name, it.rows, it.formats) }) }) { Text("XLSX") }
             }
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -473,6 +488,7 @@ private fun SheetsScreen(
                 val name = "Sheet${tabs.size + 1}"
                 val next = SheetTab(name, List(3) { List(3) { "" } }, emptyMap())
                 tabs = tabs + next
+                onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats) })
                 activeTab = tabs.lastIndex
                 selectedRow = 0
                 selectedColumn = 0
@@ -482,6 +498,7 @@ private fun SheetsScreen(
             OutlinedButton(onClick = {
                 if (tabs.size > 1) {
                     tabs = tabs.filterIndexed { index, _ -> index != activeTab }
+                    onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats) })
                     activeTab = (activeTab - 1).coerceAtLeast(0)
                     val target = tabs[activeTab]
                     renameValue = target.name
@@ -497,6 +514,7 @@ private fun SheetsScreen(
             OutlinedButton(onClick = {
                 val clean = renameValue.trim().ifBlank { active.name }.replace(Regex("[\\\\/?*\\[\\]:]"), "_")
                 tabs = tabs.mapIndexed { index, tab -> if (index == activeTab) tab.copy(name = clean) else tab }
+                onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats) })
                 renameValue = clean
             }) { Text("Ubah") }
         }
