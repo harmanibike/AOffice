@@ -304,19 +304,26 @@ private fun SheetsScreen(
             rows.forEachIndexed { rowIndex, row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     row.forEachIndexed { columnIndex, value ->
-                        OutlinedTextField(
-                            value = value,
-                            onValueChange = { onCellChange(rowIndex, columnIndex, it) },
-                            modifier = Modifier.width(150.dp),
-                            singleLine = true,
-                            label = { Text(if (rowIndex == 0) "Kolom ${columnIndex + 1}" else "R${rowIndex + 1} • K${columnIndex + 1}") }
-                        )
+                        Column(modifier = Modifier.width(150.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            OutlinedTextField(
+                                value = value,
+                                onValueChange = { onCellChange(rowIndex, columnIndex, it) },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                                label = { Text(if (rowIndex == 0) "Kolom ${columnIndex + 1}" else "R${rowIndex + 1} • K${columnIndex + 1}") }
+                            )
+                            if (value.trim().startsWith("=")) {
+                                val calculated = FormulaEngine.evaluateCell(rows, rowIndex, columnIndex)
+                                Text("Hasil: ${calculated ?: "Rumus tidak dikenali"}", fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
                     }
                 }
             }
         }
         if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.primary)
-        Text("Editor lembar kerja offline. Mendukung nilai sel dasar; rumus, grafik, format, dan banyak sheet belum didukung.", fontSize = 12.sp,
+        Text("Rumus dasar: =SUM(A1:A3), =AVERAGE(A1:A3), =MIN(A1:A3), =MAX(A1:A3), =COUNT(A1:A3).", fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
