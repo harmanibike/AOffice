@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -100,6 +101,11 @@ fun VectorStudioScreen(
     val items = remember { mutableStateListOf<VectorItem>().apply { addAll(initialItems) } }
     var selected by remember { mutableStateOf(0) }
     var textValue by remember { mutableStateOf(items.getOrNull(0)?.text ?: "") }
+    var xValue by remember { mutableStateOf("70") }
+    var yValue by remember { mutableStateOf("70") }
+    var widthValue by remember { mutableStateOf("210") }
+    var heightValue by remember { mutableStateOf("120") }
+    var colorValue by remember { mutableStateOf("#2563EB") }
     val current = items.getOrNull(selected)
     Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -130,10 +136,33 @@ fun VectorStudioScreen(
         }
         if (current != null) {
             Text("Elemen dipilih: ${selected + 1} / ${items.size}")
+            androidx.compose.runtime.LaunchedEffect(selected, current) {
+                textValue = current.text
+                xValue = current.x.toInt().toString()
+                yValue = current.y.toInt().toString()
+                widthValue = current.width.toInt().toString()
+                heightValue = current.height.toInt().toString()
+                colorValue = current.color
+            }
             if (current.kind == VectorKind.TEXT) {
                 OutlinedTextField(textValue, { value -> textValue = value; items[selected] = current.copy(text = value) }, Modifier.fillMaxWidth(), label = { Text("Isi teks") })
             }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedTextField(xValue, { value -> xValue = value; value.toFloatOrNull()?.let { items[selected] = items[selected].copy(x = it) } }, Modifier.weight(1f), label = { Text("X") }, singleLine = true)
+                OutlinedTextField(yValue, { value -> yValue = value; value.toFloatOrNull()?.let { items[selected] = items[selected].copy(y = it) } }, Modifier.weight(1f), label = { Text("Y") }, singleLine = true)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedTextField(widthValue, { value -> widthValue = value; value.toFloatOrNull()?.let { items[selected] = items[selected].copy(width = it.coerceAtLeast(1f)) } }, Modifier.weight(1f), label = { Text("Lebar / diameter") }, singleLine = true)
+                if (current.kind == VectorKind.RECT) OutlinedTextField(heightValue, { value -> heightValue = value; value.toFloatOrNull()?.let { items[selected] = items[selected].copy(height = it.coerceAtLeast(1f)) } }, Modifier.weight(1f), label = { Text("Tinggi") }, singleLine = true)
+            }
+            OutlinedTextField(colorValue, { value -> colorValue = value; if (runCatching { android.graphics.Color.parseColor(value) }.isSuccess) items[selected] = items[selected].copy(color = value) }, Modifier.fillMaxWidth(), label = { Text("Warna HEX (contoh #2563EB)") }, singleLine = true)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { selected = (selected - 1).coerceAtLeast(0) }, enabled = selected > 0) { Text("Elemen −") }
+                OutlinedButton(onClick = { selected = (selected + 1).coerceAtMost(items.lastIndex) }, enabled = selected < items.lastIndex) { Text("Elemen +") }
+                OutlinedButton(onClick = { items.removeAt(selected); selected = (selected - 1).coerceAtLeast(0) }, enabled = items.isNotEmpty()) { Text("Hapus") }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { selected = (selected - 1).coerceAtLeast(0); textValue = items[selected].text }) { Text("Elemen −") }
                 OutlinedButton(onClick = { selected = (selected + 1).coerceAtMost(items.lastIndex); textValue = items[selected].text }, enabled = selected < items.lastIndex) { Text("Elemen +") }
                 OutlinedButton(onClick = { items.removeAt(selected); selected = (selected - 1).coerceAtLeast(0); textValue = items.getOrNull(selected)?.text.orEmpty() }, enabled = items.isNotEmpty()) { Text("Hapus") }
