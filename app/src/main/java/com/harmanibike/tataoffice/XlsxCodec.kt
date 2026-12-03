@@ -36,7 +36,10 @@ object XlsxCodec {
                     Regex("<t(?:\\s[^>]*)?>(.*?)</t>", setOf(RegexOption.DOT_MATCHES_ALL))
                         .findAll(body).joinToString("") { decode(it.groupValues[1]) }
                 } else Regex("<v>(.*?)</v>", setOf(RegexOption.DOT_MATCHES_ALL)).find(body)?.groupValues?.get(1)?.let(::decode).orEmpty()
-                cells[column] = if (type == "s") shared.getOrNull(raw.toIntOrNull() ?: -1).orEmpty() else raw
+                val formula = Regex("<f(?:\\s[^>]*)?>(.*?)</f>", setOf(RegexOption.DOT_MATCHES_ALL))
+                    .find(body)?.groupValues?.get(1)?.let(::decode)
+                cells[column] = if (formula != null) "=$formula"
+                    else if (type == "s") shared.getOrNull(raw.toIntOrNull() ?: -1).orEmpty() else raw
             }
         }
         if (result.isEmpty()) return listOf(listOf(""))
@@ -69,7 +72,13 @@ object XlsxCodec {
             val sheetRows = rows.mapIndexed { rowIndex, row ->
                 val cells = row.mapIndexed { colIndex, value ->
                     val ref = columnName(colIndex + 1) + (rowIndex + 1)
-                    "<c r=\"$ref\" t=\"inlineStr\"><is><t xml:space=\"preserve\">${escape(value)}</t></is></c>"
+                    if (value.trim().startsWith("=")) {
+                        val formula = value.trim().drop(1)
+                        val cached = FormulaEngine.evaluateCell(rows, rowIndex, colIndex)?.toDoubleOrNull() ?: 0.0
+                        "<c r=\"$ref\"><f>${escape(formula)}</f><v>$cached</v></c>"
+                    } else {
+                        "<c r=\"$ref\" t=\"inlineStr\"><is><t xml:space=\"preserve\">${escape(value)}</t></is></c>"
+                    }
                 }.joinToString("")
                 "<row r=\"${rowIndex + 1}\">$cells</row>"
             }.joinToString("")
