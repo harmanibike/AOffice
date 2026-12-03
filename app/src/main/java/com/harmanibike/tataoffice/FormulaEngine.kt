@@ -71,6 +71,104 @@ object FormulaEngine {
         return format(result)
     }
 
+    private fun evaluateArithmetic(
+        source: String,
+        rows: List<List<String>>,
+        visiting: MutableSet<String>
+    ): String? {
+        return try {
+            val parser = ArithmeticParser(source) { reference ->
+                val cell = parseReference(reference) ?: throw IllegalArgumentException("Referensi sel tidak valid")
+                val value = evaluateCell(rows, cell.first, cell.second, visiting)
+                if (value == "#CYCLE") throw IllegalStateException("#CYCLE")
+                value?.toDoubleOrNull() ?: 0.0
+            }
+            format(parser.parse())
+        } catch (error: IllegalStateException) {
+            if (error.message == "#CYCLE") "#CYCLE" else null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private class ArithmeticParser(
+        private val source: String,
+        private val resolveCell: (String) -> Double
+    ) {
+        private var position = 0
+
+        fun parse(): Double {
+            val value = expression()
+            skipSpaces()
+            require(position == source.length) { "Ekspresi tidak valid" }
+            return value
+        }
+
+        private fun expression(): Double {
+            var value = term()
+            while (true) {
+                skipSpaces()
+                value = when {
+                    consume('+') -> value + term()
+                    consume('-') -> value - term()
+                    else -> return value
+                }
+            }
+        }
+
+        private fun term(): Double {
+            var value = factor()
+            while (true) {
+                skipSpaces()
+                value = when {
+                    consume('*') || consume('×') -> value * factor()
+                    consume('/') || consume('÷') -> {
+                        val divisor = factor()
+                        require(divisor != 0.0) { "Pembagian dengan nol" }
+                        value / divisor
+                    }
+                    else -> return value
+                }
+            }
+        }
+
+        private fun factor(): Double {
+            skipSpaces()
+            if (consume('+')) return factor()
+            if (consume('-')) return -factor()
+            if (consume('(')) {
+                val value = expression()
+                skipSpaces()
+                require(consume(')')) { "Kurung tidak lengkap" }
+                return value
+            }
+            val start = position
+            if (position < source.length && (source[position].isLetter())) {
+                while (position < source.length && source[position].isLetter()) position++
+                while (position < source.length && source[position].isDigit()) position++
+                val reference = source.substring(start, position)
+                require(reference.any(Char::isDigit)) { "Referensi sel tidak valid" }
+                return resolveCell(reference)
+            }
+            while (position < source.length &&
+                (source[position].isDigit() || source[position] == '.' || source[position] == ',')) position++
+            require(position > start) { "Nilai angka diharapkan" }
+            return source.substring(start, position).replace(',', '.').toDouble()
+        }
+
+        private fun consume(char: Char): Boolean {
+            if (position < source.length && source[position] == char) {
+                position++
+                return true
+            }
+            return false
+        }
+
+        private fun skipSpaces() {
+            while (position < source.length && source[position].isWhitespace()) position++
+        }
+    }
+
     private fun splitArguments(source: String): List<String> {
         if (source.isBlank()) return emptyList()
         val result = mutableListOf<String>()
