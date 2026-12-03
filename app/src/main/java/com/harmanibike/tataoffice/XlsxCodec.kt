@@ -22,15 +22,15 @@ object XlsxCodec {
         val sheet = entries["xl/worksheets/sheet1.xml"] ?: error("Sheet pertama XLSX tidak ditemukan")
         val shared = entries["xl/sharedStrings.xml"]?.let(::readSharedStrings).orEmpty()
         val result = sortedMapOf<Int, MutableMap<Int, String>>()
-        val rowRegex = Regex("<row\\b[^>]*>(.*?)</row>", setOf(RegexOption.DOT_MATCHES_ALL))
-        val cellRegex = Regex("<c\\b([^>]*)>(.*?)</c>", setOf(RegexOption.DOT_MATCHES_ALL))
+        val rowRegex = Regex("<row\b[^>]*>(.*?)</row>", setOf(RegexOption.DOT_MATCHES_ALL))
+        val cellRegex = Regex("<c\b([^>]*)>(.*?)</c>", setOf(RegexOption.DOT_MATCHES_ALL))
         for (rowMatch in rowRegex.findAll(sheet)) {
-            val rowNumber = Regex("""\\br="[^0-9]*([0-9]+)"""").find(rowMatch.value)?.groupValues?.get(1)?.toIntOrNull() ?: (result.size + 1)
+            val rowNumber = Regex("""\br="[^0-9]*([0-9]+)"""").find(rowMatch.value)?.groupValues?.get(1)?.toIntOrNull() ?: (result.size + 1)
             val cells = result.getOrPut(rowNumber) { sortedMapOf() }
             for (cellMatch in cellRegex.findAll(rowMatch.groupValues[1])) {
-                val reference = Regex("""\\br="([A-Z]+)[0-9]+"""").find(cellMatch.groupValues[1])?.groupValues?.get(1) ?: continue
+                val reference = Regex("""\br="([A-Z]+)[0-9]+"""").find(cellMatch.groupValues[1])?.groupValues?.get(1) ?: continue
                 val column = columnIndex(reference)
-                val type = Regex("""\\bt="([^"]+)"""").find(cellMatch.groupValues[1])?.groupValues?.get(1)
+                val type = Regex("""\bt="([^"]+)"""").find(cellMatch.groupValues[1])?.groupValues?.get(1)
                 val body = cellMatch.groupValues[2]
                 val raw = if (type == "inlineStr") {
                     Regex("<t(?:\\s[^>]*)?>(.*?)</t>", setOf(RegexOption.DOT_MATCHES_ALL))
@@ -80,7 +80,7 @@ object XlsxCodec {
     }
 
     private fun readSharedStrings(xml: String): List<String> =
-        Regex("<si\\b[^>]*>(.*?)</si>", setOf(RegexOption.DOT_MATCHES_ALL)).findAll(xml).map { match ->
+        Regex("<si\b[^>]*>(.*?)</si>", setOf(RegexOption.DOT_MATCHES_ALL)).findAll(xml).map { match ->
             Regex("<t(?:\\s[^>]*)?>(.*?)</t>", setOf(RegexOption.DOT_MATCHES_ALL))
                 .findAll(match.groupValues[1]).joinToString("") { decode(it.groupValues[1]) }
         }.toList()
