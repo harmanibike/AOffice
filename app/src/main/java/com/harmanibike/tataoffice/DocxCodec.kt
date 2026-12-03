@@ -42,7 +42,7 @@ object DocxCodec {
         return result.toString().trimEnd()
     }
 
-    fun write(text: String): ByteArray {
+    fun write(text: String, bold: Boolean = false, italic: Boolean = false, fontSizePt: Int = 12): ByteArray {
         val output = ByteArrayOutputStream()
         ZipOutputStream(output).use { zip ->
             add(zip, "[Content_Types].xml", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
