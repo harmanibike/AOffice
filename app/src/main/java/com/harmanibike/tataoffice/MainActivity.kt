@@ -73,6 +73,9 @@ private fun AOfficeApp() {
     var showSheets by remember { mutableStateOf(false) }
     var sheetRows by remember { mutableStateOf(listOf(listOf(""))) }
     var writerText by remember { mutableStateOf("") }
+    var writerBold by remember { mutableStateOf(false) }
+    var writerItalic by remember { mutableStateOf(false) }
+    var writerFontSize by remember { mutableIntStateOf(12) }
     var writerFileName by remember { mutableStateOf("Dokumen Baru.txt") }
     var statusMessage by remember { mutableStateOf("") }
 
@@ -126,7 +129,7 @@ private fun AOfficeApp() {
     ) { uri ->
         if (uri != null) {
             try {
-                context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(DocxCodec.write(writerText)) }
+                context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(DocxCodec.write(writerText, writerBold, writerItalic, writerFontSize)) }
                     ?: error("Tidak dapat membuka lokasi penyimpanan")
                 writerFileName = queryDisplayName(context, uri)
                 statusMessage = "Dokumen Word berhasil disimpan."
@@ -194,6 +197,12 @@ private fun AOfficeApp() {
                 fileName = writerFileName,
                 text = writerText,
                 status = statusMessage,
+                bold = writerBold,
+                italic = writerItalic,
+                fontSize = writerFontSize,
+                onBoldChange = { writerBold = it },
+                onItalicChange = { writerItalic = it },
+                onFontSizeChange = { writerFontSize = it },
                 onTextChange = { writerText = it },
                 onSave = {
                     val suggested = if (writerFileName.endsWith(".txt", true)) writerFileName
@@ -229,6 +238,9 @@ private fun AOfficeApp() {
                         Text("Buat dokumen teks baru atau buka file dari penyimpanan perangkat.")
                         Button(onClick = {
                             writerText = ""
+                            writerBold = false
+                            writerItalic = false
+                            writerFontSize = 12
                             writerFileName = "Dokumen Baru.txt"
                             statusMessage = ""
                             showWriter = true
@@ -405,6 +417,12 @@ private fun WriterScreen(
     fileName: String,
     text: String,
     status: String,
+    bold: Boolean,
+    italic: Boolean,
+    fontSize: Int,
+    onBoldChange: (Boolean) -> Unit,
+    onItalicChange: (Boolean) -> Unit,
+    onFontSizeChange: (Int) -> Unit,
     onTextChange: (String) -> Unit,
     onSave: () -> Unit,
     onSaveDocx: () -> Unit,
@@ -421,6 +439,17 @@ private fun WriterScreen(
         OutlinedButton(onClick = onSaveDocx, modifier = Modifier.fillMaxWidth()) { Text("Simpan sebagai DOCX (Word)") }
         Text("Writer", fontSize = 26.sp, fontWeight = FontWeight.Bold)
         Text(fileName, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (bold) Button(onClick = { onBoldChange(false) }) { Text("B") }
+            else OutlinedButton(onClick = { onBoldChange(true) }) { Text("B") }
+            if (italic) Button(onClick = { onItalicChange(false) }) { Text("I") }
+            else OutlinedButton(onClick = { onItalicChange(true) }) { Text("I") }
+            OutlinedButton(onClick = { onFontSizeChange((fontSize - 1).coerceAtLeast(8)) }) { Text("A−") }
+            Text("$fontSize pt", modifier = Modifier.padding(top = 12.dp))
+            OutlinedButton(onClick = { onFontSizeChange((fontSize + 1).coerceAtMost(36)) }) { Text("A+") }
+        }
+        Text("Pemformatan berlaku untuk seluruh dokumen saat ekspor DOCX.", fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedTextField(
             value = text,
             onValueChange = onTextChange,
