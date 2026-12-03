@@ -97,7 +97,7 @@ object XlsxCodec {
 
     private fun readStyles(xml: String): Map<Int, String> {
         val xfs = Regex("""<cellXfs[^>]*>(.*?)</cellXfs>""", setOf(RegexOption.DOT_MATCHES_ALL)).find(xml)?.groupValues?.get(1).orEmpty()
-        return Regex("""<xf\\b([^>]*)/?>""").findAll(xfs).mapIndexedNotNull { index, match ->
+        return Regex("""<xf\b([^>]*)/?>""").findAll(xfs).mapIndexedNotNull { index, match ->
             val id = Regex("""numFmtId="([0-9]+)"""").find(match.groupValues[1])?.groupValues?.get(1)?.toIntOrNull() ?: 0
             val format = when (id) { 164 -> "Angka"; 165 -> "Rupiah"; 166 -> "Persen"; else -> null }
             if (index == 0 || format == null) null else index to format
