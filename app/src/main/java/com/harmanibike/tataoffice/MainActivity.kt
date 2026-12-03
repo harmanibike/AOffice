@@ -181,7 +181,7 @@ private fun AOfficeApp() {
                         if (r == rowIndex) row.mapIndexed { c, old -> if (c == columnIndex) value else old } else row
                     }
                 },
-                onAddRow = { sheetRows = sheetRows + List(sheetRows.firstOrNull()?.size ?: 1) { "" } },
+                onAddRow = { sheetRows = sheetRows + listOf(List(sheetRows.firstOrNull()?.size ?: 1) { "" }) },
                 onAddColumn = { sheetRows = sheetRows.map { it + "" } },
                 onSave = { saveCsv.launch("Lembar Kerja.csv") },
                 onSaveXlsx = { saveXlsx.launch("Lembar Kerja.xlsx") },
