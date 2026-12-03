@@ -30,7 +30,7 @@ object FormulaEngine {
         rows: List<List<String>>,
         visiting: MutableSet<String>
     ): String? {
-        val match = Regex("""^([A-Za-z]+)\((.*)\)$""").matchEntire(expression.trim()) ?: return null
+        val match = Regex("""^([A-Za-z]+)\((.*)\)$""").matchEntire(expression.trim()) ?: return evaluateArithmetic(expression, rows, visiting)
         val function = match.groupValues[1].uppercase()
         if (function !in setOf("SUM", "AVERAGE", "MIN", "MAX", "COUNT")) return null
         val values = mutableListOf<Double>()
