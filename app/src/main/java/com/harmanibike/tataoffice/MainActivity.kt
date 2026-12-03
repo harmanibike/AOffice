@@ -203,7 +203,8 @@ private fun AOfficeApp() {
                 onAddColumn = { sheetRows = sheetRows.map { it + "" } },
                 onSave = { saveCsv.launch("Lembar Kerja.csv") },
                 onSaveXlsx = { saveXlsx.launch("Lembar Kerja.xlsx") },
-                onBack = { showSheets = false }
+                onBack = { showSheets = false },
+                onLoadSheet = { newRows, newFormats -> sheetRows = newRows; sheetFormats = newFormats }
             )
             showWriter -> WriterScreen(
                 fileName = writerFileName,
@@ -318,7 +319,8 @@ private fun SheetsScreen(
     onAddColumn: () -> Unit,
     onSave: () -> Unit,
     onSaveXlsx: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onLoadSheet: (List<List<String>>, Map<String, String>) -> Unit
 ) {
     var selectedRow by remember { mutableIntStateOf(0) }
     var selectedColumn by remember { mutableIntStateOf(0) }
@@ -357,11 +359,7 @@ private fun SheetsScreen(
         selectedColumn = 0
         renameValue = tabs[index].name
         val target = tabs[index]
-        // Keep the parent workbook cache aligned with the visible worksheet.
-        target.rows.forEachIndexed { rowIndex, row ->
-            row.forEachIndexed { columnIndex, value -> onCellChange(rowIndex, columnIndex, value) }
-        }
-        target.formats.forEach { (address, format) -> onFormatChange(address, format) }
+        onLoadSheet(target.rows, target.formats)
     }
 
     Column(
@@ -479,7 +477,7 @@ private fun SheetsScreen(
                 selectedRow = 0
                 selectedColumn = 0
                 renameValue = name
-                for (r in 0 until 3) for (col in 0 until 3) onCellChange(r, col, "")
+                onLoadSheet(next.rows, next.formats)
             }) { Text("+ Sheet") }
             OutlinedButton(onClick = {
                 if (tabs.size > 1) {
@@ -489,7 +487,7 @@ private fun SheetsScreen(
                     renameValue = target.name
                     selectedRow = 0
                     selectedColumn = 0
-                    target.rows.forEachIndexed { r, row -> row.forEachIndexed { col, value -> onCellChange(r, col, value) } }
+                    onLoadSheet(target.rows, target.formats)
                 }
             }, enabled = tabs.size > 1) { Text("Hapus") }
         }
