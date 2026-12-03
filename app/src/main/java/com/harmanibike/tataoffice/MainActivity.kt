@@ -384,7 +384,7 @@ private fun SheetsScreen(
             }
         }
         if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.primary)
-        Text("Rumus: SUM, AVERAGE, MIN, MAX, COUNT serta operasi + − × ÷.", fontSize = 12.sp,
+        Text("Rumus: SUM, AVERAGE, MIN, MAX, COUNT, ABS, ROUND, SQRT, POWER serta operasi + − × ÷.", fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
