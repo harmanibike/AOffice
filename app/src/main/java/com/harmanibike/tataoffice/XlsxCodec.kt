@@ -6,14 +6,17 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
-/** Basic first-sheet XLSX import/export. Cell values are preserved as text; formulas/styles are not. */
+data class XlsxDocument(val rows: List<List<String>>, val formats: Map<String, String>)
+
 object XlsxCodec {
-    fun read(bytes: ByteArray): List<List<String>> {
+    fun read(bytes: ByteArray): List<List<String>> = readDocument(bytes).rows
+
+    fun readDocument(bytes: ByteArray): XlsxDocument {
         val entries = mutableMapOf<String, String>()
         ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: break
-                if (!entry.isDirectory && (entry.name == "xl/worksheets/sheet1.xml" || entry.name == "xl/sharedStrings.xml")) {
+                if (!entry.isDirectory && entry.name in setOf("xl/worksheets/sheet1.xml", "xl/sharedStrings.xml", "xl/styles.xml")) {
                     entries[entry.name] = zip.readBytes().toString(Charsets.UTF_8)
                 }
                 zip.closeEntry()
@@ -21,107 +24,94 @@ object XlsxCodec {
         }
         val sheet = entries["xl/worksheets/sheet1.xml"] ?: error("Sheet pertama XLSX tidak ditemukan")
         val shared = entries["xl/sharedStrings.xml"]?.let(::readSharedStrings).orEmpty()
-        val result = sortedMapOf<Int, MutableMap<Int, String>>()
+        val styleMap = readStyles(entries["xl/styles.xml"].orEmpty())
+        val data = sortedMapOf<Int, MutableMap<Int, String>>()
+        val formats = mutableMapOf<String, String>()
         val rowRegex = Regex("<row\\b[^>]*>(.*?)</row>", setOf(RegexOption.DOT_MATCHES_ALL))
         val cellRegex = Regex("<c\\b([^>]*)>(.*?)</c>", setOf(RegexOption.DOT_MATCHES_ALL))
         for (rowMatch in rowRegex.findAll(sheet)) {
-            val rowNumber = Regex("""\br="[^0-9]*([0-9]+)"""").find(rowMatch.value)?.groupValues?.get(1)?.toIntOrNull() ?: (result.size + 1)
-            val cells = result.getOrPut(rowNumber) { sortedMapOf() }
-            for (cellMatch in cellRegex.findAll(rowMatch.groupValues[1])) {
-                val reference = Regex("""\br="([A-Z]+)[0-9]+"""").find(cellMatch.groupValues[1])?.groupValues?.get(1) ?: continue
-                val column = columnIndex(reference)
-                val type = Regex("""\bt="([^"]+)"""").find(cellMatch.groupValues[1])?.groupValues?.get(1)
-                val body = cellMatch.groupValues[2]
+            val rowNum = Regex("""r="([0-9]+)"""").find(rowMatch.value)?.groupValues?.get(1)?.toIntOrNull() ?: (data.size + 1)
+            val cells = data.getOrPut(rowNum) { sortedMapOf() }
+            for (cell in cellRegex.findAll(rowMatch.groupValues[1])) {
+                val attrs = cell.groupValues[1]
+                val refMatch = Regex("""r="([A-Z]+)([0-9]+)"""").find(attrs) ?: continue
+                val address = refMatch.groupValues[1] + refMatch.groupValues[2]
+                val col = columnIndex(refMatch.groupValues[1])
+                val type = Regex("""t="([^"]+)"""").find(attrs)?.groupValues?.get(1)
+                val body = cell.groupValues[2]
                 val raw = if (type == "inlineStr") {
-                    Regex("<t(?:\\s[^>]*)?>(.*?)</t>", setOf(RegexOption.DOT_MATCHES_ALL))
-                        .findAll(body).joinToString("") { decode(it.groupValues[1]) }
+                    Regex("<t[^>]*>(.*?)</t>", setOf(RegexOption.DOT_MATCHES_ALL)).findAll(body).joinToString("") { decode(it.groupValues[1]) }
                 } else Regex("<v>(.*?)</v>", setOf(RegexOption.DOT_MATCHES_ALL)).find(body)?.groupValues?.get(1)?.let(::decode).orEmpty()
-                val formula = Regex("<f(?:\\s[^>]*)?>(.*?)</f>", setOf(RegexOption.DOT_MATCHES_ALL))
-                    .find(body)?.groupValues?.get(1)?.let(::decode)
-                cells[column] = if (formula != null) "=$formula"
-                    else if (type == "s") shared.getOrNull(raw.toIntOrNull() ?: -1).orEmpty() else raw
+                val formula = Regex("<f[^>]*>(.*?)</f>", setOf(RegexOption.DOT_MATCHES_ALL)).find(body)?.groupValues?.get(1)?.let(::decode)
+                cells[col] = if (formula != null) "=" + formula else if (type == "s") shared.getOrNull(raw.toIntOrNull() ?: -1).orEmpty() else raw
+                val style = Regex("""s="([0-9]+)"""").find(attrs)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+                styleMap[style]?.let { formats[address] = it }
             }
         }
-        if (result.isEmpty()) return listOf(listOf(""))
-        val maxRow = result.lastKey()
-        val maxCol = result.values.maxOfOrNull { it.keys.maxOrNull() ?: 0 } ?: 1
-        return (1..maxRow).map { row -> (1..maxCol).map { col -> result[row]?.get(col).orEmpty() } }
+        if (data.isEmpty()) return XlsxDocument(listOf(listOf("")), formats)
+        val maxRow = data.lastKey()
+        val maxCol = data.values.maxOfOrNull { it.keys.maxOrNull() ?: 1 } ?: 1
+        val rows = (1..maxRow).map { r -> (1..maxCol).map { c -> data[r]?.get(c).orEmpty() } }
+        return XlsxDocument(rows, formats)
     }
 
-    fun write(rows: List<List<String>>): ByteArray {
+    fun write(rows: List<List<String>>, formats: Map<String, String> = emptyMap()): ByteArray {
         val output = ByteArrayOutputStream()
         ZipOutputStream(output).use { zip ->
-            add(zip, "[Content_Types].xml", """<?xml version="1.0" encoding="UTF-8"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
-<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
-<Default Extension="xml" ContentType="application/xml"/>
-<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
-<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
-</Types>""")
-            add(zip, "_rels/.rels", """<?xml version="1.0" encoding="UTF-8"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
-</Relationships>""")
-            add(zip, "xl/workbook.xml", """<?xml version="1.0" encoding="UTF-8"?>
-<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-<sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>""")
-            add(zip, "xl/_rels/workbook.xml.rels", """<?xml version="1.0" encoding="UTF-8"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
-</Relationships>""")
-            val sheetRows = rows.mapIndexed { rowIndex, row ->
-                val cells = row.mapIndexed { colIndex, value ->
-                    val ref = columnName(colIndex + 1) + (rowIndex + 1)
+            add(zip, "[Content_Types].xml", """<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>""")
+            add(zip, "_rels/.rels", """<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>""")
+            add(zip, "xl/workbook.xml", """<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>""")
+            add(zip, "xl/_rels/workbook.xml.rels", """<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>""")
+            add(zip, "xl/styles.xml", stylesXml())
+            val sheetRows = rows.mapIndexed { ri, row ->
+                val cells = row.mapIndexed { ci, value ->
+                    val ref = columnName(ci + 1) + (ri + 1)
+                    val style = when (formats[ref]) { "Angka" -> 1; "Rupiah" -> 2; "Persen" -> 3; else -> 0 }
+                    val styleAttr = if (style == 0) "" else " s=\"" + style + "\""
                     if (value.trim().startsWith("=")) {
                         val formula = value.trim().drop(1)
-                        val cached = FormulaEngine.evaluateCell(rows, rowIndex, colIndex)?.toDoubleOrNull() ?: 0.0
-                        "<c r=\"$ref\"><f>${escape(formula)}</f><v>$cached</v></c>"
+                        val cached = FormulaEngine.evaluateCell(rows, ri, ci)?.toDoubleOrNull() ?: 0.0
+                        "<c r=\"" + ref + "\"" + styleAttr + "><f>" + escape(formula) + "</f><v>" + cached + "</v></c>"
                     } else {
-                        "<c r=\"$ref\" t=\"inlineStr\"><is><t xml:space=\"preserve\">${escape(value)}</t></is></c>"
+                        val numeric = value.trim().replace(",", ".").toDoubleOrNull()
+                        if (style != 0 && numeric != null) "<c r=\"" + ref + "\"" + styleAttr + "><v>" + numeric + "</v></c>"
+                        else "<c r=\"" + ref + "\" t=\"inlineStr\"" + styleAttr + "><is><t xml:space=\"preserve\">" + escape(value) + "</t></is></c>"
                     }
                 }.joinToString("")
-                "<row r=\"${rowIndex + 1}\">$cells</row>"
+                "<row r=\"" + (ri + 1) + "\">" + cells + "</row>"
             }.joinToString("")
-            add(zip, "xl/worksheets/sheet1.xml", """<?xml version="1.0" encoding="UTF-8"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>$sheetRows</sheetData></worksheet>""")
+            add(zip, "xl/worksheets/sheet1.xml", """<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>$sheetRows</sheetData></worksheet>""")
         }
         return output.toByteArray()
     }
 
+    private fun stylesXml() = """<?xml version="1.0" encoding="UTF-8"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<numFmts count="3"><numFmt numFmtId="164" formatCode="#,##0.00"/><numFmt numFmtId="165" formatCode="[$Rp-421] #,##0"/><numFmt numFmtId="166" formatCode="0.00%"/></numFmts>
+<fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts>
+<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>
+<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="166" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>"""
+
+    private fun readStyles(xml: String): Map<Int, String> {
+        val xfs = Regex("""<cellXfs[^>]*>(.*?)</cellXfs>""", setOf(RegexOption.DOT_MATCHES_ALL)).find(xml)?.groupValues?.get(1).orEmpty()
+        return Regex("""<xf\\b([^>]*)/?>""").findAll(xfs).mapIndexedNotNull { index, match ->
+            val id = Regex("""numFmtId="([0-9]+)"""").find(match.groupValues[1])?.groupValues?.get(1)?.toIntOrNull() ?: 0
+            val format = when (id) { 164 -> "Angka"; 165 -> "Rupiah"; 166 -> "Persen"; else -> null }
+            if (index == 0 || format == null) null else index to format
+        }.toMap()
+    }
+
     private fun readSharedStrings(xml: String): List<String> =
-        Regex("<si\\b[^>]*>(.*?)</si>", setOf(RegexOption.DOT_MATCHES_ALL)).findAll(xml).map { match ->
-            Regex("<t(?:\\s[^>]*)?>(.*?)</t>", setOf(RegexOption.DOT_MATCHES_ALL))
-                .findAll(match.groupValues[1]).joinToString("") { decode(it.groupValues[1]) }
+        Regex("<si\\b[^>]*>(.*?)</si>", setOf(RegexOption.DOT_MATCHES_ALL)).findAll(xml).map { m ->
+            Regex("<t[^>]*>(.*?)</t>", setOf(RegexOption.DOT_MATCHES_ALL)).findAll(m.groupValues[1]).joinToString("") { decode(it.groupValues[1]) }
         }.toList()
 
-    private fun columnIndex(name: String): Int {
-        var value = 0
-        name.forEach { value = value * 26 + (it - 'A' + 1) }
-        return value
-    }
-
-    private fun columnName(index: Int): String {
-        var n = index
-        val result = StringBuilder()
-        while (n > 0) {
-            val remainder = (n - 1) % 26
-            result.append(('A'.code + remainder).toChar())
-            n = (n - 1) / 26
-        }
-        return result.reverse().toString()
-    }
-
-    private fun decode(value: String): String = value
-        .replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"")
-        .replace("&apos;", "'").replace("&amp;", "&")
-
-    private fun escape(value: String): String = value
-        .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-        .replace("\"", "&quot;").replace("'", "&apos;")
-
-    private fun add(zip: ZipOutputStream, name: String, content: String) {
-        zip.putNextEntry(ZipEntry(name))
-        zip.write(content.toByteArray(Charsets.UTF_8))
-        zip.closeEntry()
-    }
+    private fun columnIndex(name: String): Int { var n = 0; name.forEach { n = n * 26 + (it - 'A' + 1) }; return n }
+    private fun columnName(index: Int): String { var n = index; val out = StringBuilder(); while (n > 0) { val r = (n - 1) % 26; out.append(('A'.code + r).toChar()); n = (n - 1) / 26 }; return out.reverse().toString() }
+    private fun decode(s: String) = s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&")
+    private fun escape(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&apos;")
+    private fun add(zip: ZipOutputStream, name: String, value: String) { zip.putNextEntry(ZipEntry(name)); zip.write(value.toByteArray(Charsets.UTF_8)); zip.closeEntry() }
 }
