@@ -11,6 +11,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -314,99 +320,144 @@ private fun SheetsScreen(
 ) {
     var selectedRow by remember { mutableIntStateOf(0) }
     var selectedColumn by remember { mutableIntStateOf(0) }
-    var selectedFormat by remember(selectedRow, selectedColumn, formats) { mutableStateOf(formats[sheetColumnName(selectedColumn + 1) + (selectedRow + 1)] ?: "Umum") }
-    val selectedValue = rows.getOrNull(selectedRow)?.getOrNull(selectedColumn).orEmpty()
     val selectedAddress = "${sheetColumnName(selectedColumn + 1)}${selectedRow + 1}"
-    val selectedNumber = if (selectedValue.trim().startsWith("=")) {
-        FormulaEngine.evaluateCell(rows, selectedRow, selectedColumn)?.toDoubleOrNull()
-    } else selectedValue.trim().replace(",", ".").toDoubleOrNull()
-    val formattedPreview = selectedNumber?.let { number ->
-        when (selectedFormat) {
-            "Rupiah" -> NumberFormat.getCurrencyInstance(Locale("id", "ID")).format(number)
-            "Persen" -> NumberFormat.getPercentInstance(Locale("id", "ID")).apply { maximumFractionDigits = 2 }.format(number)
-            "Angka" -> NumberFormat.getNumberInstance(Locale("id", "ID")).apply { maximumFractionDigits = 4 }.format(number)
-            else -> null
-        }
-    }
+    val selectedValue = rows.getOrNull(selectedRow)?.getOrNull(selectedColumn).orEmpty()
+    val selectedFormat = formats[selectedAddress] ?: "Umum"
+    val horizontalGrid = rememberScrollState()
+    val verticalGrid = rememberScrollState()
+    val columnCount = rows.maxOfOrNull { it.size } ?: 1
+    val cellWidth = 112.dp
+    val rowHeaderWidth = 42.dp
+    val borderColor = MaterialTheme.colorScheme.outlineVariant
+    val activeColor = MaterialTheme.colorScheme.primary
 
-    Column(modifier = Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            OutlinedButton(onClick = onBack) { Text("Kembali") }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            OutlinedButton(onClick = onBack) { Text("‹ Kembali") }
+            Text("AOffice Sheets", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 OutlinedButton(onClick = onSave) { Text("CSV") }
                 Button(onClick = onSaveXlsx) { Text("XLSX") }
             }
         }
-        Text("Sheets", fontSize = 25.sp, fontWeight = FontWeight.Bold)
-        Text("${rows.size} baris • ${rows.firstOrNull()?.size ?: 0} kolom", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onAddRow) { Text("+ Baris") }
-            OutlinedButton(onClick = onAddColumn) { Text("+ Kolom") }
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("${rows.size} baris  •  $columnCount kolom", fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Sel aktif: $selectedAddress", fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                color = activeColor)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Text(selectedAddress, fontWeight = FontWeight.Bold, modifier = Modifier.width(48.dp))
+
+        // Formula/name bar: one editor for the currently selected cell.
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.width(54.dp)) {
+                Text(selectedAddress, modifier = Modifier.padding(vertical = 13.dp, horizontal = 5.dp),
+                    fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
             OutlinedTextField(
                 value = selectedValue,
                 onValueChange = { onCellChange(selectedRow, selectedColumn, it) },
                 modifier = Modifier.weight(1f),
                 singleLine = true,
-                label = { Text("Formula / nilai sel") }
+                label = { Text("fx  Nilai atau rumus") }
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+
+        Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             listOf("Umum", "Angka", "Rupiah", "Persen").forEach { format ->
                 if (selectedFormat == format) {
-                    Button(onClick = { selectedFormat = format; onFormatChange(selectedAddress, format) }) { Text(format) }
+                    Button(onClick = { onFormatChange(selectedAddress, format) }) { Text(format) }
                 } else {
-                    OutlinedButton(onClick = { selectedFormat = format; onFormatChange(selectedAddress, format) }) { Text(format) }
+                    OutlinedButton(onClick = { onFormatChange(selectedAddress, format) }) { Text(format) }
                 }
             }
+            OutlinedButton(onClick = onAddRow) { Text("+ Baris") }
+            OutlinedButton(onClick = onAddColumn) { Text("+ Kolom") }
         }
-        if (formattedPreview != null) {
-            Text("Format $selectedAddress tersimpan: $formattedPreview", color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Medium)
-        }
-        Column(
-            modifier = Modifier.weight(1f).fillMaxWidth()
-                .horizontalScroll(rememberScrollState()).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("#", modifier = Modifier.width(42.dp), fontWeight = FontWeight.Bold)
-                (0 until (rows.firstOrNull()?.size ?: 0)).forEach { column ->
-                    Text(sheetColumnName(column + 1), modifier = Modifier.width(150.dp), fontWeight = FontWeight.Bold)
+
+        // Spreadsheet grid with a real column header and compact editable cells.
+        Column(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            Row(modifier = Modifier.horizontalScroll(horizontalGrid)) {
+                Box(
+                    modifier = Modifier.width(rowHeaderWidth).height(34.dp)
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .border(0.5.dp, borderColor),
+                    contentAlignment = androidx.compose.ui.Alignment.Center
+                ) { Text("⌗", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+                repeat(columnCount) { column ->
+                    Box(
+                        modifier = Modifier.width(cellWidth).height(34.dp)
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .border(0.5.dp, borderColor),
+                        contentAlignment = androidx.compose.ui.Alignment.Center
+                    ) { Text(sheetColumnName(column + 1), fontWeight = FontWeight.Bold, fontSize = 13.sp) }
                 }
             }
-            rows.forEachIndexed { rowIndex, row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text((rowIndex + 1).toString(), modifier = Modifier.width(42.dp), fontWeight = FontWeight.Medium)
-                    row.forEachIndexed { columnIndex, value ->
-                        Column(modifier = Modifier.width(150.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            OutlinedTextField(
-                                value = value,
-                                onValueChange = { onCellChange(rowIndex, columnIndex, it) },
-                                modifier = Modifier.fillMaxWidth().onFocusChanged { focus ->
-                                    if (focus.isFocused) {
+            Column(modifier = Modifier.weight(1f).horizontalScroll(horizontalGrid).verticalScroll(verticalGrid)) {
+                rows.forEachIndexed { rowIndex, row ->
+                    Row {
+                        Box(
+                            modifier = Modifier.width(rowHeaderWidth).height(38.dp)
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .border(0.5.dp, borderColor),
+                            contentAlignment = androidx.compose.ui.Alignment.Center
+                        ) { Text((rowIndex + 1).toString(), fontSize = 12.sp, fontWeight = FontWeight.Medium) }
+                        repeat(columnCount) { columnIndex ->
+                            val value = row.getOrNull(columnIndex).orEmpty()
+                            val isSelected = selectedRow == rowIndex && selectedColumn == columnIndex
+                            Box(
+                                modifier = Modifier.width(cellWidth).height(38.dp)
+                                    .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
+                                        else MaterialTheme.colorScheme.surface)
+                                    .border(if (isSelected) 1.5.dp else 0.5.dp,
+                                        if (isSelected) activeColor else borderColor)
+                                    .clickable {
                                         selectedRow = rowIndex
                                         selectedColumn = columnIndex
                                     }
-                                },
-                                singleLine = true,
-                                label = { Text("${sheetColumnName(columnIndex + 1)}${rowIndex + 1}") }
-                            )
-                            if (value.trim().startsWith("=")) {
-                                val calculated = FormulaEngine.evaluateCell(rows, rowIndex, columnIndex)
-                                Text("= ${calculated ?: "Rumus tidak dikenali"}", fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.primary)
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                                contentAlignment = androidx.compose.ui.Alignment.CenterStart
+                            ) {
+                                BasicTextField(
+                                    value = value,
+                                    onValueChange = { onCellChange(rowIndex, columnIndex, it) },
+                                    singleLine = true,
+                                    textStyle = MaterialTheme.typography.bodySmall.copy(
+                                        color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp
+                                    ),
+                                    modifier = Modifier.fillMaxWidth().onFocusChanged { focus ->
+                                        if (focus.isFocused) {
+                                            selectedRow = rowIndex
+                                            selectedColumn = columnIndex
+                                        }
+                                    }
+                                )
                             }
                         }
                     }
                 }
             }
         }
-        if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.primary)
-        Text("Format sel tersimpan di XLSX. CSV tidak menyimpan format. Rumus: SUM, AVERAGE, MIN, MAX, COUNT, ABS, ROUND, SQRT, POWER serta operasi + − × ÷.", fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Surface(modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.surfaceVariant,
+                shape = RoundedCornerShape(8.dp)) {
+                Text("Sheet1", modifier = Modifier.padding(10.dp), fontWeight = FontWeight.Bold,
+                    color = activeColor, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
+            OutlinedButton(onClick = onAddRow) { Text("+") }
+        }
+        if (status.isNotBlank()) Text(status, color = activeColor, fontSize = 12.sp)
+        Text("Rumus tersedia: SUM, AVERAGE, MIN, MAX, COUNT, ABS, ROUND, SQRT, POWER dan operasi matematika. Format angka tersimpan di XLSX; CSV hanya menyimpan nilai.",
+            fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
