@@ -73,6 +73,7 @@ private fun AOfficeApp() {
     var showSheets by remember { mutableStateOf(false) }
     var showVectorStudio by remember { mutableStateOf(false) }
     var vectorItems by remember { mutableStateOf(CdrStudioCodec.newDocument().toList()) }
+    var pendingSvg by remember { mutableStateOf("") }
     var sheetRows by remember { mutableStateOf(listOf(listOf(""))) }
     var sheetFormats by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var writerText by remember { mutableStateOf("") }
