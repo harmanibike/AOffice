@@ -71,6 +71,8 @@ private fun AOfficeApp() {
     var showPdfReader by remember { mutableStateOf(false) }
     var showWriter by remember { mutableStateOf(false) }
     var showSheets by remember { mutableStateOf(false) }
+    var showVectorStudio by remember { mutableStateOf(false) }
+    var vectorItems by remember { mutableStateOf(CdrStudioCodec.newDocument().toList()) }
     var sheetRows by remember { mutableStateOf(listOf(listOf(""))) }
     var sheetFormats by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var writerText by remember { mutableStateOf("") }
