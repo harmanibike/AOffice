@@ -305,6 +305,8 @@ private fun AOfficeApp() {
     }
 }
 
+private data class SheetTab(val name: String, val rows: List<List<String>>, val formats: Map<String, String>)
+
 @Composable
 private fun SheetsScreen(
     rows: List<List<String>>,
@@ -320,16 +322,47 @@ private fun SheetsScreen(
 ) {
     var selectedRow by remember { mutableIntStateOf(0) }
     var selectedColumn by remember { mutableIntStateOf(0) }
+    var tabs by remember { mutableStateOf(listOf(SheetTab("Sheet1", rows, formats))) }
+    var activeTab by remember { mutableIntStateOf(0) }
+    var renameValue by remember { mutableStateOf("Sheet1") }
+    val active = tabs.getOrNull(activeTab) ?: SheetTab("Sheet1", rows, formats)
+    val gridRows = active.rows
+    val gridFormats = active.formats
     val selectedAddress = "${sheetColumnName(selectedColumn + 1)}${selectedRow + 1}"
-    val selectedValue = rows.getOrNull(selectedRow)?.getOrNull(selectedColumn).orEmpty()
-    val selectedFormat = formats[selectedAddress] ?: "Umum"
+    val selectedValue = gridRows.getOrNull(selectedRow)?.getOrNull(selectedColumn).orEmpty()
+    val selectedFormat = gridFormats[selectedAddress] ?: "Umum"
     val horizontalGrid = rememberScrollState()
     val verticalGrid = rememberScrollState()
-    val columnCount = rows.maxOfOrNull { it.size } ?: 1
+    val columnCount = gridRows.maxOfOrNull { it.size } ?: 1
     val cellWidth = 112.dp
     val rowHeaderWidth = 42.dp
     val borderColor = MaterialTheme.colorScheme.outlineVariant
     val activeColor = MaterialTheme.colorScheme.primary
+
+    fun replaceActive(newRows: List<List<String>> = gridRows, newFormats: Map<String, String> = gridFormats) {
+        tabs = tabs.mapIndexed { index, tab ->
+            if (index == activeTab) tab.copy(rows = newRows, formats = newFormats) else tab
+        }
+    }
+    fun updateCell(row: Int, column: Int, value: String) {
+        val changed = gridRows.mapIndexed { r, oldRow ->
+            if (r == row) oldRow.mapIndexed { col, old -> if (col == column) value else old } else oldRow
+        }
+        replaceActive(newRows = changed)
+        onCellChange(row, column, value)
+    }
+    fun chooseTab(index: Int) {
+        activeTab = index
+        selectedRow = 0
+        selectedColumn = 0
+        renameValue = tabs[index].name
+        val target = tabs[index]
+        // Keep the parent workbook cache aligned with the visible worksheet.
+        target.rows.forEachIndexed { rowIndex, row ->
+            row.forEachIndexed { columnIndex, value -> onCellChange(rowIndex, columnIndex, value) }
+        }
+        target.formats.forEach { (address, format) -> onFormatChange(address, format) }
+    }
 
     Column(
         modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).padding(10.dp),
@@ -344,15 +377,12 @@ private fun SheetsScreen(
                 Button(onClick = onSaveXlsx) { Text("XLSX") }
             }
         }
-
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("${rows.size} baris  •  $columnCount kolom", fontSize = 12.sp,
+            Text("${gridRows.size} baris  •  $columnCount kolom", fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("Sel aktif: $selectedAddress", fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                 color = activeColor)
         }
-
-        // Formula/name bar: one editor for the currently selected cell.
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(8.dp),
@@ -362,82 +392,71 @@ private fun SheetsScreen(
             }
             OutlinedTextField(
                 value = selectedValue,
-                onValueChange = { onCellChange(selectedRow, selectedColumn, it) },
-                modifier = Modifier.weight(1f),
-                singleLine = true,
+                onValueChange = { updateCell(selectedRow, selectedColumn, it) },
+                modifier = Modifier.weight(1f), singleLine = true,
                 label = { Text("fx  Nilai atau rumus") }
             )
         }
-
         Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             listOf("Umum", "Angka", "Rupiah", "Persen").forEach { format ->
                 if (selectedFormat == format) {
-                    Button(onClick = { onFormatChange(selectedAddress, format) }) { Text(format) }
+                    Button(onClick = { replaceActive(newFormats = gridFormats + (selectedAddress to format)); onFormatChange(selectedAddress, format) }) { Text(format) }
                 } else {
-                    OutlinedButton(onClick = { onFormatChange(selectedAddress, format) }) { Text(format) }
+                    OutlinedButton(onClick = { replaceActive(newFormats = gridFormats + (selectedAddress to format)); onFormatChange(selectedAddress, format) }) { Text(format) }
                 }
             }
-            OutlinedButton(onClick = onAddRow) { Text("+ Baris") }
-            OutlinedButton(onClick = onAddColumn) { Text("+ Kolom") }
+            OutlinedButton(onClick = {
+                val changed = gridRows + listOf(List(columnCount.coerceAtLeast(1)) { "" })
+                replaceActive(newRows = changed)
+                onAddRow()
+            }) { Text("+ Baris") }
+            OutlinedButton(onClick = {
+                val changed = gridRows.map { it + "" }
+                replaceActive(newRows = changed)
+                onAddColumn()
+            }) { Text("+ Kolom") }
         }
-
-        // Spreadsheet grid with a real column header and compact editable cells.
         Column(modifier = Modifier.weight(1f).fillMaxWidth()) {
             Row(modifier = Modifier.horizontalScroll(horizontalGrid)) {
-                Box(
-                    modifier = Modifier.width(rowHeaderWidth).height(34.dp)
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .border(0.5.dp, borderColor),
-                    contentAlignment = androidx.compose.ui.Alignment.Center
-                ) { Text("⌗", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+                Box(modifier = Modifier.width(rowHeaderWidth).height(34.dp)
+                    .background(MaterialTheme.colorScheme.surfaceVariant).border(0.5.dp, borderColor),
+                    contentAlignment = androidx.compose.ui.Alignment.Center) { Text("⌗", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
                 repeat(columnCount) { column ->
-                    Box(
-                        modifier = Modifier.width(cellWidth).height(34.dp)
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                            .border(0.5.dp, borderColor),
-                        contentAlignment = androidx.compose.ui.Alignment.Center
-                    ) { Text(sheetColumnName(column + 1), fontWeight = FontWeight.Bold, fontSize = 13.sp) }
+                    Box(modifier = Modifier.width(cellWidth).height(34.dp)
+                        .background(MaterialTheme.colorScheme.surfaceVariant).border(0.5.dp, borderColor),
+                        contentAlignment = androidx.compose.ui.Alignment.Center) {
+                        Text(sheetColumnName(column + 1), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
                 }
             }
             Column(modifier = Modifier.weight(1f).horizontalScroll(horizontalGrid).verticalScroll(verticalGrid)) {
-                rows.forEachIndexed { rowIndex, row ->
+                gridRows.forEachIndexed { rowIndex, row ->
                     Row {
-                        Box(
-                            modifier = Modifier.width(rowHeaderWidth).height(38.dp)
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
-                                .border(0.5.dp, borderColor),
-                            contentAlignment = androidx.compose.ui.Alignment.Center
-                        ) { Text((rowIndex + 1).toString(), fontSize = 12.sp, fontWeight = FontWeight.Medium) }
+                        Box(modifier = Modifier.width(rowHeaderWidth).height(38.dp)
+                            .background(MaterialTheme.colorScheme.surfaceVariant).border(0.5.dp, borderColor),
+                            contentAlignment = androidx.compose.ui.Alignment.Center) {
+                            Text((rowIndex + 1).toString(), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        }
                         repeat(columnCount) { columnIndex ->
                             val value = row.getOrNull(columnIndex).orEmpty()
                             val isSelected = selectedRow == rowIndex && selectedColumn == columnIndex
-                            Box(
-                                modifier = Modifier.width(cellWidth).height(38.dp)
-                                    .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
-                                        else MaterialTheme.colorScheme.surface)
-                                    .border(if (isSelected) 1.5.dp else 0.5.dp,
-                                        if (isSelected) activeColor else borderColor)
-                                    .clickable {
-                                        selectedRow = rowIndex
-                                        selectedColumn = columnIndex
-                                    }
-                                    .padding(horizontal = 6.dp, vertical = 2.dp),
-                                contentAlignment = androidx.compose.ui.Alignment.CenterStart
-                            ) {
+                            Box(modifier = Modifier.width(cellWidth).height(38.dp)
+                                .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f) else MaterialTheme.colorScheme.surface)
+                                .border(if (isSelected) 1.5.dp else 0.5.dp, if (isSelected) activeColor else borderColor)
+                                .clickable { selectedRow = rowIndex; selectedColumn = columnIndex }
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                                contentAlignment = androidx.compose.ui.Alignment.CenterStart) {
                                 BasicTextField(
                                     value = value,
-                                    onValueChange = { onCellChange(rowIndex, columnIndex, it) },
+                                    onValueChange = { updateCell(rowIndex, columnIndex, it) },
                                     singleLine = true,
                                     textStyle = MaterialTheme.typography.bodySmall.copy(
                                         color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp
                                     ),
                                     modifier = Modifier.fillMaxWidth().onFocusChanged { focus ->
-                                        if (focus.isFocused) {
-                                            selectedRow = rowIndex
-                                            selectedColumn = columnIndex
-                                        }
+                                        if (focus.isFocused) { selectedRow = rowIndex; selectedColumn = columnIndex }
                                     }
                                 )
                             }
@@ -446,17 +465,45 @@ private fun SheetsScreen(
                 }
             }
         }
-
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Surface(modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.surfaceVariant,
-                shape = RoundedCornerShape(8.dp)) {
-                Text("Sheet1", modifier = Modifier.padding(10.dp), fontWeight = FontWeight.Bold,
-                    color = activeColor, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            tabs.forEachIndexed { index, tab ->
+                if (index == activeTab) Button(onClick = { chooseTab(index) }) { Text(tab.name) }
+                else OutlinedButton(onClick = { chooseTab(index) }) { Text(tab.name) }
             }
-            OutlinedButton(onClick = onAddRow) { Text("+") }
+            OutlinedButton(onClick = {
+                val name = "Sheet${tabs.size + 1}"
+                val next = SheetTab(name, List(3) { List(3) { "" } }, emptyMap())
+                tabs = tabs + next
+                activeTab = tabs.lastIndex
+                selectedRow = 0
+                selectedColumn = 0
+                renameValue = name
+                for (r in 0 until 3) for (col in 0 until 3) onCellChange(r, col, "")
+            }) { Text("+ Sheet") }
+            OutlinedButton(onClick = {
+                if (tabs.size > 1) {
+                    tabs = tabs.filterIndexed { index, _ -> index != activeTab }
+                    activeTab = (activeTab - 1).coerceAtLeast(0)
+                    val target = tabs[activeTab]
+                    renameValue = target.name
+                    selectedRow = 0
+                    selectedColumn = 0
+                    target.rows.forEachIndexed { r, row -> row.forEachIndexed { col, value -> onCellChange(r, col, value) } }
+                }
+            }, enabled = tabs.size > 1) { Text("Hapus") }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            OutlinedTextField(value = renameValue, onValueChange = { renameValue = it.take(31) },
+                modifier = Modifier.weight(1f), singleLine = true, label = { Text("Nama sheet aktif") })
+            OutlinedButton(onClick = {
+                val clean = renameValue.trim().ifBlank { active.name }.replace(Regex("[\\\\/?*\\[\\]:]"), "_")
+                tabs = tabs.mapIndexed { index, tab -> if (index == activeTab) tab.copy(name = clean) else tab }
+                renameValue = clean
+            }) { Text("Ubah") }
         }
         if (status.isNotBlank()) Text(status, color = activeColor, fontSize = 12.sp)
-        Text("Rumus tersedia: SUM, AVERAGE, MIN, MAX, COUNT, ABS, ROUND, SQRT, POWER dan operasi matematika. Format angka tersimpan di XLSX; CSV hanya menyimpan nilai.",
+        Text("Sheet dapat ditambah, dipilih, diubah nama, dan dihapus selama sesi kerja. Ekspor CSV/XLSX saat ini menyimpan sheet aktif. Rumus tersedia: SUM, AVERAGE, MIN, MAX, COUNT, ABS, ROUND, SQRT, POWER.",
             fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
