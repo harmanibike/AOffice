@@ -72,6 +72,7 @@ private fun AOfficeApp() {
     var showWriter by remember { mutableStateOf(false) }
     var showSheets by remember { mutableStateOf(false) }
     var sheetRows by remember { mutableStateOf(listOf(listOf(""))) }
+    var sheetFormats by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var writerText by remember { mutableStateOf("") }
     var writerBold by remember { mutableStateOf(false) }
     var writerItalic by remember { mutableStateOf(false) }
@@ -100,7 +101,7 @@ private fun AOfficeApp() {
     ) { uri ->
         if (uri != null) {
             try {
-                context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(XlsxCodec.write(sheetRows)) }
+                context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(XlsxCodec.write(sheetRows, sheetFormats)) }
                     ?: error("Tidak dapat membuka lokasi penyimpanan")
                 statusMessage = "Lembar kerja XLSX berhasil disimpan."
             } catch (error: Exception) {
@@ -154,7 +155,7 @@ private fun AOfficeApp() {
             if (isXlsx || isCsv) {
                 try {
                     val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: byteArrayOf()
-                    sheetRows = if (isXlsx) XlsxCodec.read(bytes) else CsvCodec.parse(bytes.toString(Charsets.UTF_8))
+                    if (isXlsx) { val doc = XlsxCodec.readDocument(bytes); sheetRows = doc.rows; sheetFormats = doc.formats } else { sheetRows = CsvCodec.parse(bytes.toString(Charsets.UTF_8)); sheetFormats = emptyMap() }
                     showSheets = true
                     showPdfReader = false
                     showWriter = false
@@ -181,6 +182,8 @@ private fun AOfficeApp() {
         when {
             showSheets -> SheetsScreen(
                 rows = sheetRows,
+                formats = sheetFormats,
+                onFormatChange = { address, format -> sheetFormats = sheetFormats + (address to format) },
                 status = statusMessage,
                 onCellChange = { rowIndex, columnIndex, value ->
                     sheetRows = sheetRows.mapIndexed { r, row ->
@@ -250,6 +253,7 @@ private fun AOfficeApp() {
                         }
                         OutlinedButton(onClick = {
                             sheetRows = listOf(listOf("", "", ""), listOf("", "", ""), listOf("", "", ""))
+                            sheetFormats = emptyMap()
                             statusMessage = ""
                             showSheets = true
                         }, modifier = Modifier.fillMaxWidth()) { Text("Lembar kerja baru (CSV)") }
@@ -295,6 +299,8 @@ private fun AOfficeApp() {
 @Composable
 private fun SheetsScreen(
     rows: List<List<String>>,
+    formats: Map<String, String>,
+    onFormatChange: (String, String) -> Unit,
     status: String,
     onCellChange: (Int, Int, String) -> Unit,
     onAddRow: () -> Unit,
@@ -305,7 +311,7 @@ private fun SheetsScreen(
 ) {
     var selectedRow by remember { mutableIntStateOf(0) }
     var selectedColumn by remember { mutableIntStateOf(0) }
-    var selectedFormat by remember { mutableStateOf("Umum") }
+    var selectedFormat by remember(selectedRow, selectedColumn, formats) { mutableStateOf(formats[sheetColumnName(selectedColumn + 1) + (selectedRow + 1)] ?: "Umum") }
     val selectedValue = rows.getOrNull(selectedRow)?.getOrNull(selectedColumn).orEmpty()
     val selectedAddress = "${sheetColumnName(selectedColumn + 1)}${selectedRow + 1}"
     val selectedNumber = if (selectedValue.trim().startsWith("=")) {
@@ -347,14 +353,14 @@ private fun SheetsScreen(
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             listOf("Umum", "Angka", "Rupiah", "Persen").forEach { format ->
                 if (selectedFormat == format) {
-                    Button(onClick = { selectedFormat = format }) { Text(format) }
+                    Button(onClick = { selectedFormat = format; onFormatChange(selectedAddress, format) }) { Text(format) }
                 } else {
-                    OutlinedButton(onClick = { selectedFormat = format }) { Text(format) }
+                    OutlinedButton(onClick = { selectedFormat = format; onFormatChange(selectedAddress, format) }) { Text(format) }
                 }
             }
         }
         if (formattedPreview != null) {
-            Text("Tampilan $selectedAddress: $formattedPreview", color = MaterialTheme.colorScheme.primary,
+            Text("Format $selectedAddress tersimpan: $formattedPreview", color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.Medium)
         }
         Column(
@@ -396,7 +402,7 @@ private fun SheetsScreen(
             }
         }
         if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.primary)
-        Text("Rumus: SUM, AVERAGE, MIN, MAX, COUNT, ABS, ROUND, SQRT, POWER serta operasi + − × ÷.", fontSize = 12.sp,
+        Text("Format sel tersimpan di XLSX. CSV tidak menyimpan format. Rumus: SUM, AVERAGE, MIN, MAX, COUNT, ABS, ROUND, SQRT, POWER serta operasi + − × ÷.", fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
