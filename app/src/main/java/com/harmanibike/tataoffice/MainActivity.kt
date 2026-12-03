@@ -536,6 +536,7 @@ private fun WriterScreen(
     var findText by remember { mutableStateOf("") }
     var replaceText by remember { mutableStateOf("") }
     var showFindReplace by remember { mutableStateOf(false) }
+    var findStatus by remember { mutableStateOf("") }
     val wordCount = text.trim().split(Regex("\\s+")).count { it.isNotBlank() }
     Column(
         modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -571,7 +572,7 @@ private fun WriterScreen(
                 modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Ganti dengan") })
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = {
-                    if (findText.isNotEmpty()) status = "Ditemukan ${Regex(Regex.escape(findText), RegexOption.IGNORE_CASE).findAll(text).count()} kecocokan."
+                    if (findText.isNotEmpty()) findStatus = "Ditemukan ${Regex(Regex.escape(findText), RegexOption.IGNORE_CASE).findAll(text).count()} kecocokan."
                 }) { Text("Hitung") }
                 Button(onClick = {
                     if (findText.isNotEmpty()) onTextChange(text.replace(findText, replaceText, ignoreCase = true))
@@ -587,6 +588,7 @@ private fun WriterScreen(
             placeholder = { Text("Mulai mengetik dokumen…") },
             shape = RoundedCornerShape(12.dp)
         )
+        if (findStatus.isNotBlank()) Text(findStatus, color = MaterialTheme.colorScheme.primary)
         if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.primary)
         Text("Penyimpanan menggunakan pemilih file Android. Dokumen disimpan secara lokal.",
             fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
