@@ -7,6 +7,7 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 data class XlsxDocument(val rows: List<List<String>>, val formats: Map<String, String>)
+data class XlsxSheet(val name: String, val rows: List<List<String>>, val formats: Map<String, String> = emptyMap())
 
 object XlsxCodec {
     fun read(bytes: ByteArray): List<List<String>> = readDocument(bytes).rows
@@ -81,6 +82,93 @@ object XlsxCodec {
                 "<row r=\"" + (ri + 1) + "\">" + cells + "</row>"
             }.joinToString("")
             add(zip, "xl/worksheets/sheet1.xml", """<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>$sheetRows</sheetData></worksheet>""")
+        }
+        return output.toByteArray()
+    }
+
+
+    fun readWorkbook(bytes: ByteArray): List<XlsxSheet> {
+        val entries = mutableMapOf<String, ByteArray>()
+        ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                if (!entry.isDirectory) entries[entry.name] = zip.readBytes()
+                zip.closeEntry()
+            }
+        }
+        val workbook = entries["xl/workbook.xml"]?.toString(Charsets.UTF_8)
+            ?: return listOf(XlsxSheet("Sheet1", readDocument(bytes).rows, readDocument(bytes).formats))
+        val rels = entries["xl/_rels/workbook.xml.rels"]?.toString(Charsets.UTF_8).orEmpty()
+        val relMap = Regex("""<Relationship\b([^>]*)/?>""").findAll(rels).associate { match ->
+            val attrs = match.groupValues[1]
+            val id = Regex("""Id="([^"]+)"""").find(attrs)?.groupValues?.get(1).orEmpty()
+            val target = Regex("""Target="([^"]+)"""").find(attrs)?.groupValues?.get(1).orEmpty()
+            id to if (target.startsWith("/")) target.removePrefix("/") else "xl/" + target.removePrefix("xl/")
+        }
+        val sheetMatches = Regex("""<sheet\b([^>]*)/?>""").findAll(workbook).toList()
+        if (sheetMatches.isEmpty()) return listOf(XlsxSheet("Sheet1", readDocument(bytes).rows, readDocument(bytes).formats))
+        return sheetMatches.mapIndexedNotNull { index, match ->
+            val attrs = match.groupValues[1]
+            val name = Regex("""name="([^"]+)"""").find(attrs)?.groupValues?.get(1)?.let(::decode) ?: "Sheet" + (index + 1)
+            val rid = Regex("""r:id="([^"]+)"""").find(attrs)?.groupValues?.get(1) ?: return@mapIndexedNotNull null
+            val target = relMap[rid] ?: return@mapIndexedNotNull null
+            val sheetXml = entries[target] ?: return@mapIndexedNotNull null
+            val one = ByteArrayOutputStream()
+            ZipOutputStream(one).use { out ->
+                add(out, "xl/worksheets/sheet1.xml", sheetXml.toString(Charsets.UTF_8))
+                entries["xl/sharedStrings.xml"]?.let { add(out, "xl/sharedStrings.xml", it.toString(Charsets.UTF_8)) }
+                entries["xl/styles.xml"]?.let { add(out, "xl/styles.xml", it.toString(Charsets.UTF_8)) }
+            }
+            val doc = readDocument(one.toByteArray())
+            XlsxSheet(name, doc.rows, doc.formats)
+        }.ifEmpty { listOf(XlsxSheet("Sheet1", readDocument(bytes).rows, readDocument(bytes).formats)) }
+    }
+
+    fun writeWorkbook(sheets: List<XlsxSheet>): ByteArray {
+        val safeSheets = sheets.ifEmpty { listOf(XlsxSheet("Sheet1", listOf(listOf("")))) }
+        val normalized = safeSheets.mapIndexed { index, sheet ->
+            val name = sheet.name.trim().take(31).ifBlank { "Sheet" + (index + 1) }
+                .replace(Regex("[\\\\\\\\/?*\\\\[\\\\]:]"), "_")
+            sheet.copy(name = name)
+        }
+        val base = write(normalized.first().rows, normalized.first().formats)
+        val baseEntries = mutableMapOf<String, ByteArray>()
+        ZipInputStream(ByteArrayInputStream(base)).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                if (!entry.isDirectory) baseEntries[entry.name] = zip.readBytes()
+                zip.closeEntry()
+            }
+        }
+        val sheetXml = normalized.map { sheet ->
+            val bytes = write(sheet.rows, sheet.formats)
+            ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
+                var result = ""
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    if (entry.name == "xl/worksheets/sheet1.xml") result = zip.readBytes().toString(Charsets.UTF_8)
+                    zip.closeEntry()
+                }
+                result
+            }
+        }
+        val output = ByteArrayOutputStream()
+        ZipOutputStream(output).use { zip ->
+            val contentTypes = """<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>""" +
+                normalized.indices.joinToString("") { """<Override PartName="/xl/worksheets/sheet\${it + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>""" } +
+                """<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>"""
+            add(zip, "[Content_Types].xml", contentTypes)
+            add(zip, "_rels/.rels", """<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>""")
+            val sheetsXml = normalized.mapIndexed { index, sheet ->
+                """<sheet name="\${escape(sheet.name)}" sheetId="\${index + 1}" r:id="rId\${index + 1}"/>"""
+            }.joinToString("")
+            add(zip, "xl/workbook.xml", """<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>$sheetsXml</sheets></workbook>""")
+            val relationships = normalized.indices.joinToString("") { index ->
+                """<Relationship Id="rId\${index + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet\${index + 1}.xml"/>"""
+            } + """<Relationship Id="rId\${normalized.size + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>"""
+            add(zip, "xl/_rels/workbook.xml.rels", """<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">$relationships</Relationships>""")
+            add(zip, "xl/styles.xml", baseEntries["xl/styles.xml"]?.toString(Charsets.UTF_8) ?: stylesXml())
+            sheetXml.forEachIndexed { index, xml -> add(zip, "xl/worksheets/sheet\${index + 1}.xml", xml) }
         }
         return output.toByteArray()
     }
