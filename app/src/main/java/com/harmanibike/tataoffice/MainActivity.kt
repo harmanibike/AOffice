@@ -85,6 +85,21 @@ private fun AOfficeApp() {
         }
     }
 
+    val saveDocx = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+    ) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(DocxCodec.write(writerText)) }
+                    ?: error("Tidak dapat membuka lokasi penyimpanan")
+                writerFileName = queryDisplayName(context, uri)
+                statusMessage = "Dokumen Word berhasil disimpan."
+            } catch (error: Exception) {
+                statusMessage = "Gagal menyimpan DOCX: ${error.localizedMessage ?: "kesalahan file"}"
+            }
+        }
+    }
+
     val openDocument = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -94,18 +109,17 @@ private fun AOfficeApp() {
             selectedMime = context.contentResolver.getType(uri)
             showPdfReader = selectedMime == "application/pdf" ||
                 selectedName?.endsWith(".pdf", ignoreCase = true) == true
-            if (selectedName?.endsWith(".txt", ignoreCase = true) == true ||
-                selectedMime == "text/plain"
-            ) {
+            val isDocx = selectedName?.endsWith(".docx", ignoreCase = true) == true
+            if (isDocx || selectedName?.endsWith(".txt", ignoreCase = true) == true || selectedMime == "text/plain") {
                 try {
-                    writerText = context.contentResolver.openInputStream(uri)
-                        ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-                    writerFileName = selectedName ?: "Dokumen.txt"
+                    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: byteArrayOf()
+                    writerText = if (isDocx) DocxCodec.read(bytes) else bytes.toString(Charsets.UTF_8)
+                    writerFileName = selectedName ?: if (isDocx) "Dokumen.docx" else "Dokumen.txt"
                     showWriter = true
                     showPdfReader = false
-                    statusMessage = "Dokumen teks dibuka."
+                    statusMessage = if (isDocx) "Dokumen Word dibuka (mode teks)." else "Dokumen teks dibuka."
                 } catch (error: Exception) {
-                    statusMessage = "Tidak dapat membaca file teks: ${error.localizedMessage ?: "kesalahan file"}"
+                    statusMessage = "Tidak dapat membaca dokumen: ${error.localizedMessage ?: "format tidak didukung"}"
                 }
             }
         }
@@ -122,6 +136,10 @@ private fun AOfficeApp() {
                     val suggested = if (writerFileName.endsWith(".txt", true)) writerFileName
                         else "$writerFileName.txt"
                     saveText.launch(suggested)
+                },
+                onSaveDocx = {
+                    val suggested = writerFileName.substringBeforeLast(".").ifBlank { "Dokumen" } + ".docx"
+                    saveDocx.launch(suggested)
                 },
                 onBack = { showWriter = false }
             )
@@ -159,7 +177,7 @@ private fun AOfficeApp() {
                 }
                 Text("Alat Office", fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OfficeToolCard("Writer", "TXT • DOCX (segera)", Modifier.weight(1f))
+                    OfficeToolCard("Writer", "TXT • DOCX", Modifier.weight(1f))
                     OfficeToolCard("Sheets", "XLSX • XLS • CSV", Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -188,7 +206,7 @@ private fun AOfficeApp() {
                 }
                 if (statusMessage.isNotBlank()) Text(statusMessage, color = MaterialTheme.colorScheme.primary)
                 Spacer(modifier = Modifier.height(12.dp))
-                Text("AOffice 0.3.0 • Offline-first", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                Text("AOffice 0.4.0 • Offline-first", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
             }
         }
     }
@@ -201,6 +219,7 @@ private fun WriterScreen(
     status: String,
     onTextChange: (String) -> Unit,
     onSave: () -> Unit,
+    onSaveDocx: () -> Unit,
     onBack: () -> Unit
 ) {
     Column(
@@ -209,8 +228,9 @@ private fun WriterScreen(
     ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             OutlinedButton(onClick = onBack) { Text("Kembali") }
-            Button(onClick = onSave) { Text("Simpan TXT") }
+            Button(onClick = onSave) { Text("TXT") }
         }
+        OutlinedButton(onClick = onSaveDocx, modifier = Modifier.fillMaxWidth()) { Text("Simpan sebagai DOCX (Word)") }
         Text("Writer", fontSize = 26.sp, fontWeight = FontWeight.Bold)
         Text(fileName, color = MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedTextField(
