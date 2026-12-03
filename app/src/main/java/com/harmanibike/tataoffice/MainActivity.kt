@@ -147,14 +147,14 @@ private fun AOfficeApp() {
             val isCsv = selectedName?.endsWith(".csv", ignoreCase = true) == true || selectedMime == "text/csv"
             if (isXlsx || isCsv) {
                 try {
-                    val content = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
-                    sheetRows = if (isXlsx) XlsxCodec.read(context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: byteArrayOf()) else CsvCodec.parse(content)
+                    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: byteArrayOf()
+                    sheetRows = if (isXlsx) XlsxCodec.read(bytes) else CsvCodec.parse(bytes.toString(Charsets.UTF_8))
                     showSheets = true
                     showPdfReader = false
                     showWriter = false
                     statusMessage = if (isXlsx) "File XLSX dibuka (lembar pertama, nilai sel)." else "File CSV dibuka. Periksa data sebelum menyimpan."
                 } catch (error: Exception) {
-                    statusMessage = "Tidak dapat membaca CSV: ${error.localizedMessage ?: "format tidak didukung"}"
+                    statusMessage = "Tidak dapat membaca lembar kerja: ${error.localizedMessage ?: "format tidak didukung"}"
                 }
             } else if (isDocx || selectedName?.endsWith(".txt", ignoreCase = true) == true || selectedMime == "text/plain") {
                 try {
