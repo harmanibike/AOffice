@@ -1,0 +1,79 @@
+package com.harmanibike.tataoffice
+
+import android.util.Xml
+import org.xmlpull.v1.XmlPullParser
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+
+/** Lightweight DOCX text import/export. Advanced Word formatting is not preserved. */
+object DocxCodec {
+    fun read(input: ByteArray): String {
+        val documentXml = ZipInputStream(ByteArrayInputStream(input)).use { zip ->
+            var found: ByteArray? = null
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                if (entry.name == "word/document.xml") {
+                    found = zip.readBytes()
+                    break
+                }
+                zip.closeEntry()
+            }
+            found ?: error("Struktur word/document.xml tidak ditemukan")
+        }
+        val parser = Xml.newPullParser()
+        parser.setInput(ByteArrayInputStream(documentXml), "UTF-8")
+        val result = StringBuilder()
+        var event = parser.eventType
+        var inText = false
+        while (event != XmlPullParser.END_DOCUMENT) {
+            when (event) {
+                XmlPullParser.START_TAG -> if (parser.name == "t") inText = true
+                XmlPullParser.TEXT -> if (inText) result.append(parser.text)
+                XmlPullParser.END_TAG -> when (parser.name) {
+                    "t" -> inText = false
+                    "p" -> if (result.isNotEmpty() && result.last() != '\n') result.append('\n')
+                }
+            }
+            event = parser.next()
+        }
+        return result.toString().trimEnd()
+    }
+
+    fun write(text: String): ByteArray {
+        val output = ByteArrayOutputStream()
+        ZipOutputStream(output).use { zip ->
+            add(zip, "[Content_Types].xml", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+<Default Extension="xml" ContentType="application/xml"/>
+<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+</Types>""")
+            add(zip, "_rels/.rels", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+</Relationships>""")
+            val paragraphs = text.split("\n").joinToString("") { line ->
+                "<w:p><w:r><w:t xml:space=\"preserve\">" + escapeXml(line) + "</w:t></w:r></w:p>"
+            }
+            val document = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+<w:body>$paragraphs<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr></w:body>
+</w:document>"""
+            add(zip, "word/document.xml", document)
+        }
+        return output.toByteArray()
+    }
+
+    private fun add(zip: ZipOutputStream, name: String, content: String) {
+        zip.putNextEntry(ZipEntry(name))
+        zip.write(content.toByteArray(Charsets.UTF_8))
+        zip.closeEntry()
+    }
+
+    private fun escapeXml(value: String): String = value
+        .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        .replace("\"", "&quot;").replace("'", "&apos;")
+}
