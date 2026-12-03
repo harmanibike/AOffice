@@ -27,6 +27,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.lightColorScheme
@@ -63,6 +64,26 @@ private fun AOfficeApp() {
     var selectedName by remember { mutableStateOf<String?>(null) }
     var selectedMime by remember { mutableStateOf<String?>(null) }
     var showPdfReader by remember { mutableStateOf(false) }
+    var showWriter by remember { mutableStateOf(false) }
+    var writerText by remember { mutableStateOf("") }
+    var writerFileName by remember { mutableStateOf("Dokumen Baru.txt") }
+    var statusMessage by remember { mutableStateOf("") }
+
+    val saveText = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/plain")
+    ) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.openOutputStream(uri, "wt")?.bufferedWriter(Charsets.UTF_8)?.use {
+                    it.write(writerText)
+                } ?: error("Tidak dapat membuka lokasi penyimpanan")
+                writerFileName = queryDisplayName(context, uri)
+                statusMessage = "Dokumen berhasil disimpan."
+            } catch (error: Exception) {
+                statusMessage = "Gagal menyimpan: ${error.localizedMessage ?: "kesalahan file"}"
+            }
+        }
+    }
 
     val openDocument = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -73,121 +94,144 @@ private fun AOfficeApp() {
             selectedMime = context.contentResolver.getType(uri)
             showPdfReader = selectedMime == "application/pdf" ||
                 selectedName?.endsWith(".pdf", ignoreCase = true) == true
+            if (selectedName?.endsWith(".txt", ignoreCase = true) == true ||
+                selectedMime == "text/plain"
+            ) {
+                try {
+                    writerText = context.contentResolver.openInputStream(uri)
+                        ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                    writerFileName = selectedName ?: "Dokumen.txt"
+                    showWriter = true
+                    showPdfReader = false
+                    statusMessage = "Dokumen teks dibuka."
+                } catch (error: Exception) {
+                    statusMessage = "Tidak dapat membaca file teks: ${error.localizedMessage ?: "kesalahan file"}"
+                }
+            }
         }
     }
 
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
-    ) {
-        if (showPdfReader && selectedUri != null) {
-            PdfReaderScreen(
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        when {
+            showWriter -> WriterScreen(
+                fileName = writerFileName,
+                text = writerText,
+                status = statusMessage,
+                onTextChange = { writerText = it },
+                onSave = {
+                    val suggested = if (writerFileName.endsWith(".txt", true)) writerFileName
+                        else "$writerFileName.txt"
+                    saveText.launch(suggested)
+                },
+                onBack = { showWriter = false }
+            )
+            showPdfReader && selectedUri != null -> PdfReaderScreen(
                 uri = selectedUri!!,
                 fileName = selectedName ?: "Dokumen PDF",
                 onBack = { showPdfReader = false }
             )
-        } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(20.dp),
+            else -> Column(
+                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("AOffice", fontSize = 30.sp, fontWeight = FontWeight.Bold)
-                    Text(
-                        "Semua dokumen kerja dalam satu tempat.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Text("Semua dokumen kerja dalam satu tempat.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(22.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer
-                    )
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
+                    Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("Mulai bekerja", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Buka file dari penyimpanan perangkat. File tetap berada di lokasi asalnya.")
-                        Button(
-                            onClick = { openDocument.launch(arrayOf("*/*")) },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
+                        Text("Buat dokumen teks baru atau buka file dari penyimpanan perangkat.")
+                        Button(onClick = {
+                            writerText = ""
+                            writerFileName = "Dokumen Baru.txt"
+                            statusMessage = ""
+                            showWriter = true
+                        }, modifier = Modifier.fillMaxWidth()) { Text("Dokumen teks baru") }
+                        OutlinedButton(onClick = { openDocument.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) {
                             Text("Buka dokumen")
                         }
                     }
                 }
-
                 Text("Alat Office", fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OfficeToolCard("Writer", "DOCX · DOC · TXT", Modifier.weight(1f))
-                    OfficeToolCard("Sheets", "XLSX · XLS · CSV", Modifier.weight(1f))
+                    OfficeToolCard("Writer", "TXT • DOCX (segera)", Modifier.weight(1f))
+                    OfficeToolCard("Sheets", "XLSX • XLS • CSV", Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OfficeToolCard("Slides", "PPTX · PPT", Modifier.weight(1f))
+                    OfficeToolCard("Slides", "PPTX • PPT", Modifier.weight(1f))
                     OfficeToolCard("PDF", "Baca dokumen", Modifier.weight(1f))
                 }
-
                 Text("Dokumen terakhir", fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 if (selectedUri == null) {
                     Card(modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            "Belum ada dokumen dibuka. Pilih Buka dokumen untuk mulai.",
-                            modifier = Modifier.padding(16.dp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Text("Belum ada dokumen dibuka. Pilih Buka dokumen untuk mulai.", modifier = Modifier.padding(16.dp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 } else {
                     Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(selectedName ?: "Dokumen dipilih", fontWeight = FontWeight.SemiBold)
-                            Text(
-                                selectedMime ?: "Jenis file tidak diketahui",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            if (selectedMime == "application/pdf" ||
-                                selectedName?.endsWith(".pdf", ignoreCase = true) == true
-                            ) {
-                                Button(onClick = { showPdfReader = true }) {
-                                    Text("Baca PDF")
-                                }
+                            Text(selectedMime ?: "Jenis file tidak diketahui", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (selectedMime == "application/pdf" || selectedName?.endsWith(".pdf", true) == true) {
+                                Button(onClick = { showPdfReader = true }) { Text("Baca PDF") }
                             } else {
-                                Text(
-                                    "File terpilih. Editor format Office akan ditambahkan bertahap.",
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                Text("File dipilih. Editor format ini akan ditambahkan bertahap.",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
                 }
-
+                if (statusMessage.isNotBlank()) Text(statusMessage, color = MaterialTheme.colorScheme.primary)
                 Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    "AOffice 0.2.0 • Offline-first",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 12.sp
-                )
+                Text("AOffice 0.3.0 • Offline-first", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
             }
         }
     }
 }
 
 @Composable
+private fun WriterScreen(
+    fileName: String,
+    text: String,
+    status: String,
+    onTextChange: (String) -> Unit,
+    onSave: () -> Unit,
+    onBack: () -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            OutlinedButton(onClick = onBack) { Text("Kembali") }
+            Button(onClick = onSave) { Text("Simpan TXT") }
+        }
+        Text("Writer", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text(fileName, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        OutlinedTextField(
+            value = text,
+            onValueChange = onTextChange,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            placeholder = { Text("Mulai mengetik dokumen…") },
+            shape = RoundedCornerShape(12.dp)
+        )
+        Text("${text.length} karakter • ${text.lineSequence().count()} baris", fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.primary)
+        Text("Penyimpanan menggunakan pemilih file Android. Dokumen disimpan secara lokal.",
+            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
 private fun OfficeToolCard(title: String, subtitle: String, modifier: Modifier = Modifier) {
     Card(modifier = modifier, shape = RoundedCornerShape(18.dp)) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(title, fontWeight = FontWeight.Bold, fontSize = 18.sp)
             Text(subtitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -198,79 +242,42 @@ private fun OfficeToolCard(title: String, subtitle: String, modifier: Modifier =
 private fun PdfReaderScreen(uri: Uri, fileName: String, onBack: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var pageIndex by remember(uri) { mutableIntStateOf(0) }
-
     val pageCount by produceState(initialValue = 0, key1 = uri) {
         value = withContext(Dispatchers.IO) { getPdfPageCount(context, uri) }
     }
     val pageBitmap by produceState<Bitmap?>(initialValue = null, key1 = uri, key2 = pageIndex) {
         value = withContext(Dispatchers.IO) { renderPdfPage(context, uri, pageIndex) }
     }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
+    Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             OutlinedButton(onClick = onBack) { Text("Kembali") }
-            Text(
-                text = if (pageCount > 0) "${pageIndex + 1} / $pageCount" else "Memuat PDF",
-                modifier = Modifier.padding(top = 14.dp),
-                fontWeight = FontWeight.SemiBold
-            )
+            Text(if (pageCount > 0) "${pageIndex + 1} / $pageCount" else "Memuat PDF",
+                modifier = Modifier.padding(top = 14.dp), fontWeight = FontWeight.SemiBold)
         }
         Text(fileName, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         if (pageBitmap != null) {
-            Image(
-                bitmap = pageBitmap!!.asImageBitmap(),
-                contentDescription = "Halaman ${pageIndex + 1}",
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-            )
+            Image(bitmap = pageBitmap!!.asImageBitmap(), contentDescription = "Halaman ${pageIndex + 1}",
+                modifier = Modifier.weight(1f).fillMaxWidth())
         } else {
-            Text(
-                if (pageCount == 0) "Tidak dapat membuka PDF atau file tidak memiliki halaman."
-                else "Memuat halaman PDF…",
-                modifier = Modifier.weight(1f)
-            )
+            Text(if (pageCount == 0) "Tidak dapat membuka PDF atau file tidak memiliki halaman." else "Memuat halaman PDF…",
+                modifier = Modifier.weight(1f))
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            OutlinedButton(
-                onClick = { pageIndex = (pageIndex - 1).coerceAtLeast(0) },
-                enabled = pageIndex > 0
-            ) { Text("Sebelumnya") }
-            Button(
-                onClick = { pageIndex = (pageIndex + 1).coerceAtMost(pageCount - 1) },
-                enabled = pageCount > 0 && pageIndex < pageCount - 1
-            ) { Text("Berikutnya") }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            OutlinedButton(onClick = { pageIndex = (pageIndex - 1).coerceAtLeast(0) }, enabled = pageIndex > 0) {
+                Text("Sebelumnya")
+            }
+            Button(onClick = { pageIndex = (pageIndex + 1).coerceAtMost(pageCount - 1) },
+                enabled = pageCount > 0 && pageIndex < pageCount - 1) { Text("Berikutnya") }
         }
     }
 }
 
 private fun queryDisplayName(context: Context, uri: Uri): String {
     return try {
-        context.contentResolver.query(
-            uri,
-            arrayOf(OpenableColumns.DISPLAY_NAME),
-            null,
-            null,
-            null
-        )?.use { cursor ->
-            if (cursor.moveToFirst()) {
-                cursor.getString(cursor.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME))
-            } else null
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(cursor.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME)) else null
         } ?: uri.lastPathSegment ?: "Dokumen"
-    } catch (_: Exception) {
-        uri.lastPathSegment ?: "Dokumen"
-    }
+    } catch (_: Exception) { uri.lastPathSegment ?: "Dokumen" }
 }
 
 private fun getPdfPageCount(context: Context, uri: Uri): Int {
@@ -278,9 +285,7 @@ private fun getPdfPageCount(context: Context, uri: Uri): Int {
         context.contentResolver.openFileDescriptor(uri, "r")?.use { descriptor ->
             PdfRenderer(descriptor).use { renderer -> renderer.pageCount }
         } ?: 0
-    } catch (_: Exception) {
-        0
-    }
+    } catch (_: Exception) { 0 }
 }
 
 private fun renderPdfPage(context: Context, uri: Uri, pageIndex: Int): Bitmap? {
@@ -298,7 +303,5 @@ private fun renderPdfPage(context: Context, uri: Uri, pageIndex: Int): Bitmap? {
                 }
             }
         }
-    } catch (_: Exception) {
-        null
-    }
+    } catch (_: Exception) { null }
 }
