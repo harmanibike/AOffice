@@ -533,6 +533,10 @@ private fun WriterScreen(
     onSaveDocx: () -> Unit,
     onBack: () -> Unit
 ) {
+    var findText by remember { mutableStateOf("") }
+    var replaceText by remember { mutableStateOf("") }
+    var showFindReplace by remember { mutableStateOf(false) }
+    val wordCount = text.trim().split(Regex("\\s+")).count { it.isNotBlank() }
     Column(
         modifier = Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -553,6 +557,27 @@ private fun WriterScreen(
             Text("$fontSize pt", modifier = Modifier.padding(top = 12.dp))
             OutlinedButton(onClick = { onFontSizeChange((fontSize + 1).coerceAtMost(36)) }) { Text("A+") }
         }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("$wordCount kata • ${text.length} karakter • ${text.lineSequence().count()} baris",
+                fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            OutlinedButton(onClick = { showFindReplace = !showFindReplace }) {
+                Text(if (showFindReplace) "Tutup cari" else "Cari / Ganti")
+            }
+        }
+        if (showFindReplace) {
+            OutlinedTextField(value = findText, onValueChange = { findText = it },
+                modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Cari teks") })
+            OutlinedTextField(value = replaceText, onValueChange = { replaceText = it },
+                modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Ganti dengan") })
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = {
+                    if (findText.isNotEmpty()) status = "Ditemukan ${Regex(Regex.escape(findText), RegexOption.IGNORE_CASE).findAll(text).count()} kecocokan."
+                }) { Text("Hitung") }
+                Button(onClick = {
+                    if (findText.isNotEmpty()) onTextChange(text.replace(findText, replaceText, ignoreCase = true))
+                }, enabled = findText.isNotEmpty()) { Text("Ganti semua") }
+            }
+        }
         Text("Pemformatan berlaku untuk seluruh dokumen saat ekspor DOCX.", fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedTextField(
@@ -562,8 +587,6 @@ private fun WriterScreen(
             placeholder = { Text("Mulai mengetik dokumen…") },
             shape = RoundedCornerShape(12.dp)
         )
-        Text("${text.length} karakter • ${text.lineSequence().count()} baris", fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.primary)
         Text("Penyimpanan menggunakan pemilih file Android. Dokumen disimpan secara lokal.",
             fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
