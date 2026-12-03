@@ -291,7 +291,7 @@ private fun SheetsScreen(
                             onValueChange = { onCellChange(rowIndex, columnIndex, it) },
                             modifier = Modifier.width(150.dp),
                             singleLine = true,
-                            label = { Text(if (rowIndex == 0) "Kolom ${columnIndex + 1}" else "R${rowIndex + 1} • K${columnIndex + 1}")
+                            label = { Text(if (rowIndex == 0) "Kolom ${columnIndex + 1}" else "R${rowIndex + 1} • K${columnIndex + 1}") }
                         )
                     }
                 }
