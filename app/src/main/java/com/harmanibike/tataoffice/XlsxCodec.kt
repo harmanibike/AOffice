@@ -155,20 +155,20 @@ object XlsxCodec {
         val output = ByteArrayOutputStream()
         ZipOutputStream(output).use { zip ->
             val contentTypes = """<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>""" +
-                normalized.indices.joinToString("") { """<Override PartName="/xl/worksheets/sheet\${it + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>""" } +
+                normalized.indices.joinToString("") { """<Override PartName="/xl/worksheets/sheet${it + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>""" } +
                 """<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>"""
             add(zip, "[Content_Types].xml", contentTypes)
             add(zip, "_rels/.rels", """<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>""")
             val sheetsXml = normalized.mapIndexed { index, sheet ->
-                """<sheet name="\${escape(sheet.name)}" sheetId="\${index + 1}" r:id="rId\${index + 1}"/>"""
+                """<sheet name="${escape(sheet.name)}" sheetId="${index + 1}" r:id="rId${index + 1}"/>"""
             }.joinToString("")
             add(zip, "xl/workbook.xml", """<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>$sheetsXml</sheets></workbook>""")
             val relationships = normalized.indices.joinToString("") { index ->
-                """<Relationship Id="rId\${index + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet\${index + 1}.xml"/>"""
-            } + """<Relationship Id="rId\${normalized.size + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>"""
+                """<Relationship Id="rId${index + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${index + 1}.xml"/>"""
+            } + """<Relationship Id="rId${normalized.size + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>"""
             add(zip, "xl/_rels/workbook.xml.rels", """<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">$relationships</Relationships>""")
             add(zip, "xl/styles.xml", baseEntries["xl/styles.xml"]?.toString(Charsets.UTF_8) ?: stylesXml())
-            sheetXml.forEachIndexed { index, xml -> add(zip, "xl/worksheets/sheet\${index + 1}.xml", xml) }
+            sheetXml.forEachIndexed { index, xml -> add(zip, "xl/worksheets/sheet${index + 1}.xml", xml) }
         }
         return output.toByteArray()
     }
