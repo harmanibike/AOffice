@@ -89,6 +89,20 @@ private fun AOfficeApp() {
         }
     }
 
+    val saveXlsx = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    ) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(XlsxCodec.write(sheetRows)) }
+                    ?: error("Tidak dapat membuka lokasi penyimpanan")
+                statusMessage = "Lembar kerja XLSX berhasil disimpan."
+            } catch (error: Exception) {
+                statusMessage = "Gagal menyimpan XLSX: ${error.localizedMessage ?: "kesalahan file"}"
+            }
+        }
+    }
+
     val saveCsv = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/csv")
     ) { uri ->
@@ -129,15 +143,16 @@ private fun AOfficeApp() {
             showPdfReader = selectedMime == "application/pdf" ||
                 selectedName?.endsWith(".pdf", ignoreCase = true) == true
             val isDocx = selectedName?.endsWith(".docx", ignoreCase = true) == true
+            val isXlsx = selectedName?.endsWith(".xlsx", ignoreCase = true) == true || selectedMime == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             val isCsv = selectedName?.endsWith(".csv", ignoreCase = true) == true || selectedMime == "text/csv"
-            if (isCsv) {
+            if (isXlsx || isCsv) {
                 try {
                     val content = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
-                    sheetRows = CsvCodec.parse(content)
+                    sheetRows = if (isXlsx) XlsxCodec.read(context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: byteArrayOf()) else CsvCodec.parse(content)
                     showSheets = true
                     showPdfReader = false
                     showWriter = false
-                    statusMessage = "File CSV dibuka. Periksa data sebelum menyimpan."
+                    statusMessage = if (isXlsx) "File XLSX dibuka (lembar pertama, nilai sel)." else "File CSV dibuka. Periksa data sebelum menyimpan."
                 } catch (error: Exception) {
                     statusMessage = "Tidak dapat membaca CSV: ${error.localizedMessage ?: "format tidak didukung"}"
                 }
@@ -169,6 +184,7 @@ private fun AOfficeApp() {
                 onAddRow = { sheetRows = sheetRows + List(sheetRows.firstOrNull()?.size ?: 1) { "" } },
                 onAddColumn = { sheetRows = sheetRows.map { it + "" } },
                 onSave = { saveCsv.launch("Lembar Kerja.csv") },
+                onSaveXlsx = { saveXlsx.launch("Lembar Kerja.xlsx") },
                 onBack = { showSheets = false }
             )
             showWriter -> WriterScreen(
@@ -269,12 +285,15 @@ private fun SheetsScreen(
     onAddRow: () -> Unit,
     onAddColumn: () -> Unit,
     onSave: () -> Unit,
+    onSaveXlsx: () -> Unit,
     onBack: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             OutlinedButton(onClick = onBack) { Text("Kembali") }
-            Button(onClick = onSave) { Text("Simpan CSV") }
+            Button(onClick = onSave) { Text("CSV") }
+        }
+        OutlinedButton(onClick = onSaveXlsx, modifier = Modifier.fillMaxWidth()) { Text("Simpan sebagai Excel (.xlsx)") }
         }
         Text("Sheets", fontSize = 26.sp, fontWeight = FontWeight.Bold)
         Text("${rows.size} baris • ${rows.firstOrNull()?.size ?: 0} kolom", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -298,7 +317,7 @@ private fun SheetsScreen(
             }
         }
         if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.primary)
-        Text("Editor CSV offline. Format rumus, grafik, dan XLSX belum didukung.", fontSize = 12.sp,
+        Text("Editor lembar kerja offline. Mendukung nilai sel dasar; rumus, grafik, format, dan banyak sheet belum didukung.", fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
