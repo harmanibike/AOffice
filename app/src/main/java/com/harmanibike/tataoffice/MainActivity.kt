@@ -294,7 +294,6 @@ private fun SheetsScreen(
             Button(onClick = onSave) { Text("CSV") }
         }
         OutlinedButton(onClick = onSaveXlsx, modifier = Modifier.fillMaxWidth()) { Text("Simpan sebagai Excel (.xlsx)") }
-        }
         Text("Sheets", fontSize = 26.sp, fontWeight = FontWeight.Bold)
         Text("${rows.size} baris • ${rows.firstOrNull()?.size ?: 0} kolom", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
