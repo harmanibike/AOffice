@@ -156,10 +156,45 @@ fun VectorStudioScreen(
                 if (current.kind == VectorKind.RECT) OutlinedTextField(heightValue, { value -> heightValue = value; value.toFloatOrNull()?.let { items[selected] = items[selected].copy(height = it.coerceAtLeast(1f)) } }, Modifier.weight(1f), label = { Text("Tinggi") }, singleLine = true)
             }
             OutlinedTextField(colorValue, { value -> colorValue = value; if (runCatching { android.graphics.Color.parseColor(value) }.isSuccess) items[selected] = items[selected].copy(color = value) }, Modifier.fillMaxWidth(), label = { Text("Warna HEX (contoh #2563EB)") }, singleLine = true)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedButton(
+                    onClick = {
+                        val copy = current.copy(x = current.x + 20f, y = current.y + 20f)
+                        items.add(selected + 1, copy)
+                        selected += 1
+                    }
+                ) { Text("Duplikat") }
+                OutlinedButton(
+                    onClick = {
+                        if (selected > 0) {
+                            val item = items.removeAt(selected)
+                            items.add(selected - 1, item)
+                            selected -= 1
+                        }
+                    },
+                    enabled = selected > 0
+                ) { Text("Ke depan") }
+                OutlinedButton(
+                    onClick = {
+                        if (selected < items.lastIndex) {
+                            val item = items.removeAt(selected)
+                            items.add(selected + 1, item)
+                            selected += 1
+                        }
+                    },
+                    enabled = selected < items.lastIndex
+                ) { Text("Ke belakang") }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { selected = (selected - 1).coerceAtLeast(0) }, enabled = selected > 0) { Text("Elemen −") }
                 OutlinedButton(onClick = { selected = (selected + 1).coerceAtMost(items.lastIndex) }, enabled = selected < items.lastIndex) { Text("Elemen +") }
-                OutlinedButton(onClick = { items.removeAt(selected); selected = (selected - 1).coerceAtLeast(0) }, enabled = items.isNotEmpty()) { Text("Hapus") }
+                OutlinedButton(
+                    onClick = {
+                        items.removeAt(selected)
+                        selected = (selected - 1).coerceAtLeast(0)
+                    },
+                    enabled = items.isNotEmpty()
+                ) { Text("Hapus") }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
