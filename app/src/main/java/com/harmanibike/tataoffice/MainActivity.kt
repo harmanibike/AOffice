@@ -519,7 +519,7 @@ private fun SheetsScreen(
             }) { Text("Ubah") }
         }
         if (status.isNotBlank()) Text(status, color = activeColor, fontSize = 12.sp)
-        Text("Sheet dapat ditambah, dipilih, diubah nama, dan dihapus selama sesi kerja. Ekspor CSV/XLSX saat ini menyimpan sheet aktif. Rumus tersedia: SUM, AVERAGE, MIN, MAX, COUNT, ABS, ROUND, SQRT, POWER.",
+        Text("Sheet dapat ditambah, dipilih, diubah nama, dan dihapus. Ekspor XLSX menyimpan seluruh sheet; CSV hanya sheet aktif. Rumus tersedia: SUM, AVERAGE, MIN, MAX, COUNT, ABS, ROUND, SQRT, POWER.",
             fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
