@@ -46,6 +46,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.text.NumberFormat
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -291,8 +293,20 @@ private fun SheetsScreen(
 ) {
     var selectedRow by remember { mutableIntStateOf(0) }
     var selectedColumn by remember { mutableIntStateOf(0) }
+    var selectedFormat by remember { mutableStateOf("Umum") }
     val selectedValue = rows.getOrNull(selectedRow)?.getOrNull(selectedColumn).orEmpty()
     val selectedAddress = "${sheetColumnName(selectedColumn + 1)}${selectedRow + 1}"
+    val selectedNumber = if (selectedValue.trim().startsWith("=")) {
+        FormulaEngine.evaluateCell(rows, selectedRow, selectedColumn)?.toDoubleOrNull()
+    } else selectedValue.trim().replace(",", ".").toDoubleOrNull()
+    val formattedPreview = selectedNumber?.let { number ->
+        when (selectedFormat) {
+            "Rupiah" -> NumberFormat.getCurrencyInstance(Locale("id", "ID")).format(number)
+            "Persen" -> NumberFormat.getPercentInstance(Locale("id", "ID")).apply { maximumFractionDigits = 2 }.format(number)
+            "Angka" -> NumberFormat.getNumberInstance(Locale("id", "ID")).apply { maximumFractionDigits = 4 }.format(number)
+            else -> null
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -317,6 +331,19 @@ private fun SheetsScreen(
                 singleLine = true,
                 label = { Text("Formula / nilai sel") }
             )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            listOf("Umum", "Angka", "Rupiah", "Persen").forEach { format ->
+                if (selectedFormat == format) {
+                    Button(onClick = { selectedFormat = format }) { Text(format) }
+                } else {
+                    OutlinedButton(onClick = { selectedFormat = format }) { Text(format) }
+                }
+            }
+        }
+        if (formattedPreview != null) {
+            Text("Tampilan $selectedAddress: $formattedPreview", color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Medium)
         }
         Column(
             modifier = Modifier.weight(1f).fillMaxWidth()
