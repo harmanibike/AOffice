@@ -163,12 +163,6 @@ fun VectorStudioScreen(
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { selected = (selected - 1).coerceAtLeast(0); textValue = items[selected].text }) { Text("Elemen −") }
-                OutlinedButton(onClick = { selected = (selected + 1).coerceAtMost(items.lastIndex); textValue = items[selected].text }, enabled = selected < items.lastIndex) { Text("Elemen +") }
-                OutlinedButton(onClick = { items.removeAt(selected); selected = (selected - 1).coerceAtLeast(0); textValue = items.getOrNull(selected)?.text.orEmpty() }, enabled = items.isNotEmpty()) { Text("Hapus") }
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onOpenSvg) { Text("Impor SVG") }
             OutlinedButton(onClick = onOpenCdr) { Text("Buka CDR") }
         }
