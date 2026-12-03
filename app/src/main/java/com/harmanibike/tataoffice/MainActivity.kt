@@ -387,7 +387,7 @@ private fun SheetsScreen(
             Text("AOffice Sheets", fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 OutlinedButton(onClick = onSave) { Text("CSV") }
-                Button(onClick = onClick = { onSaveXlsx(tabs.map { XlsxSheet(it.name, it.rows, it.formats) }) }) { Text("XLSX") }
+                Button(onClick = { onSaveXlsx(tabs.map { XlsxSheet(it.name, it.rows, it.formats) }) }) { Text("XLSX") }
             }
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
