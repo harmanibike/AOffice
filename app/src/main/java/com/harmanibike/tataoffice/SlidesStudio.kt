@@ -75,6 +75,24 @@ fun SlidesStudioScreen(slides: List<OfficeSlide>, onSlidesChange: (List<OfficeSl
             OutlinedButton(onClick = { selected = (selected - 1).coerceAtLeast(0) }, enabled = selected > 0) { Text("‹") }
             Text("Slide ${selected + 1} / ${slides.size}", modifier = Modifier.padding(top = 12.dp))
             OutlinedButton(onClick = { selected = (selected + 1).coerceAtMost(slides.lastIndex) }, enabled = selected < slides.lastIndex) { Text("›") }
+            OutlinedButton(onClick = {
+                if (selected > 0) {
+                    val moved = slides.toMutableList()
+                    val item = moved.removeAt(selected)
+                    moved.add(selected - 1, item)
+                    onSlidesChange(moved)
+                    selected--
+                }
+            }, enabled = selected > 0) { Text("↑") }
+            OutlinedButton(onClick = {
+                if (selected < slides.lastIndex) {
+                    val moved = slides.toMutableList()
+                    val item = moved.removeAt(selected)
+                    moved.add(selected + 1, item)
+                    onSlidesChange(moved)
+                    selected++
+                }
+            }, enabled = selected < slides.lastIndex) { Text("↓") }
             Spacer(Modifier.weight(1f))
             OutlinedButton(onClick = { if (slides.size > 1) { onSlidesChange(slides.filterIndexed { i, _ -> i != selected }); selected = (selected - 1).coerceAtLeast(0) } }, enabled = slides.size > 1) { Text("Hapus") }
             Button(onClick = { onSlidesChange(slides + OfficeSlide("Slide ${slides.size + 1}", "")); selected = slides.size }) { Text("+ Slide") }
