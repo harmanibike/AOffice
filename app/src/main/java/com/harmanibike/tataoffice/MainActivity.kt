@@ -583,6 +583,18 @@ private fun SheetsScreen(
                 }
             }, enabled = searchText.isNotBlank()) { Text("Cari") }
         }
+        Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text("Urut kolom $selectedAddress", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            OutlinedButton(onClick = {
+                replaceActive(newRows = sortSheetRows(gridRows, selectedColumn, ascending = true))
+                selectedRow = 0
+            }, enabled = gridRows.size > 2) { Text("A–Z / kecil–besar") }
+            OutlinedButton(onClick = {
+                replaceActive(newRows = sortSheetRows(gridRows, selectedColumn, ascending = false))
+                selectedRow = 0
+            }, enabled = gridRows.size > 2) { Text("Z–A / besar–kecil") }
+        }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             OutlinedTextField(value = replaceText, onValueChange = { replaceText = it },
@@ -726,6 +738,28 @@ private fun SheetsScreen(
     }
 }
 
+
+/** Sort data rows by the selected column while keeping the first row as the header. */
+private fun sortSheetRows(source: List<List<String>>, column: Int, ascending: Boolean): List<List<String>> {
+    if (source.size <= 2) return source
+    val header = source.first()
+    val indexed = source.drop(1).withIndex()
+    val sorted = indexed.sortedWith { left, right ->
+        val a = left.value.getOrNull(column).orEmpty().trim()
+        val b = right.value.getOrNull(column).orEmpty().trim()
+        val comparison = when {
+            a.isEmpty() && b.isEmpty() -> 0
+            a.isEmpty() -> 1
+            b.isEmpty() -> -1
+            a.toDoubleOrNull() != null && b.toDoubleOrNull() != null ->
+                a.toDouble().compareTo(b.toDouble())
+            else -> a.compareTo(b, ignoreCase = true)
+        }
+        val ordered = if (ascending) comparison else -comparison
+        if (ordered == 0) left.index.compareTo(right.index) else ordered
+    }.map { it.value }
+    return listOf(header) + sorted
+}
 
 /** Insert or remove a row/column while keeping cell formats and A1 formula references aligned. */
 private fun transformSheetStructure(
