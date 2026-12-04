@@ -459,8 +459,12 @@ private fun SheetsScreen(
     val verticalGrid = rememberScrollState()
     val columnCount = gridRows.maxOfOrNull { it.size } ?: 1
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
-    val cellWidth = when { screenWidthDp >= 1200 -> 180.dp; screenWidthDp >= 840 -> 150.dp; screenWidthDp >= 700 -> 132.dp; screenWidthDp <= 360 -> 92.dp; else -> 112.dp }
     val rowHeaderWidth = when { screenWidthDp <= 360 -> 36.dp; screenWidthDp >= 700 -> 52.dp; else -> 48.dp }
+    // Isi lebar layar untuk beberapa kolom pertama; workbook lebar tetap dapat digeser seperti Excel.
+    val visibleFitColumns = columnCount.coerceIn(1, 4)
+    val cellWidth = maxOf(92, ((screenWidthDp - rowHeaderWidth.value.toInt() - 8) / visibleFitColumns))
+        .coerceAtMost(if (screenWidthDp >= 700) 220 else screenWidthDp)
+        .dp
     val isTabletLayout = screenWidthDp >= 700
     val borderColor = MaterialTheme.colorScheme.outlineVariant
     val activeColor = MaterialTheme.colorScheme.primary
@@ -952,7 +956,7 @@ private fun SheetsScreen(
                             val rowHeight = (customRowHeights[rowIndex] ?: if (isTabletLayout) 38 else 32).dp
                             val mergedWidth = (span.first..span.last).sumOf { customColumnWidths[it] ?: cellWidth.value.toInt() }
                             val columnWidth = mergedWidth.dp
-                            Box(modifier = Modifier.width(columnWidth).height(rowHeight)
+                            Box(modifier = Modifier.width(columnWidth).heightIn(min = rowHeight, max = 120.dp)
                                 .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f) else MaterialTheme.colorScheme.surface)
                                 .border(if (isSelected) 1.5.dp else 0.5.dp, if (isSelected) activeColor else borderColor)
                                 .clickable { selectedRow = rowIndex; selectedColumn = cellColumnIndex }
@@ -961,11 +965,12 @@ private fun SheetsScreen(
                                 BasicTextField(
                                     value = value,
                                     onValueChange = { updateCell(rowIndex, cellColumnIndex, it) },
-                                    singleLine = true,
+                                    singleLine = false,
+                                    maxLines = 4,
                                     textStyle = MaterialTheme.typography.bodySmall.copy(
                                         color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp
                                     ),
-                                    modifier = Modifier.fillMaxWidth().onFocusChanged { focus ->
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = (rowHeight - 4.dp), max = 116.dp).onFocusChanged { focus ->
                                         if (focus.isFocused) { selectedRow = rowIndex; selectedColumn = cellColumnIndex }
                                     }
                                 )
