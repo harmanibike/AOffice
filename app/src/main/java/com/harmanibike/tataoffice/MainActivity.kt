@@ -452,7 +452,17 @@ private fun SheetsScreen(
     var customColumnWidths by remember(activeTab, initialSheets) { mutableStateOf(tabs.getOrNull(activeTab)?.columnWidths.orEmpty()) }
     var customRowHeights by remember(activeTab, initialSheets) { mutableStateOf(tabs.getOrNull(activeTab)?.rowHeights.orEmpty()) }
     val active = tabs.getOrNull(activeTab) ?: SheetTab("Sheet1", rows, formats)
-    val gridRows = active.rows
+    // Keep the worksheet canvas Excel-like even when an imported sheet only contains A1:C3.
+    // The backing data grows to this visible baseline when the user edits or pastes into the blank area.
+    val gridRows = run {
+        val source = active.rows
+        val rowCount = maxOf(100, source.size)
+        val columnCount = maxOf(12, source.maxOfOrNull { it.size } ?: 1)
+        List(rowCount) { rowIndex ->
+            val row = source.getOrNull(rowIndex).orEmpty()
+            if (row.size >= columnCount) row else row + List(columnCount - row.size) { "" }
+        }
+    }
     val gridFormats = active.formats
     val selectedAddress = "${sheetColumnName(selectedColumn + 1)}${selectedRow + 1}"
     val selectedValue = gridRows.getOrNull(selectedRow)?.getOrNull(selectedColumn).orEmpty()
