@@ -31,8 +31,6 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.awaitPointerEventScope
-import androidx.compose.ui.input.pointer.consume
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
