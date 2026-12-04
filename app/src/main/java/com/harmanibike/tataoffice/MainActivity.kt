@@ -354,7 +354,7 @@ private fun AOfficeApp() {
                             writerFileName = "Dokumen Baru.txt"; statusMessage = ""; showWriter = true
                         })
                         OfficeToolCard("▦", "Sheets", "Spreadsheet • XLSX / CSV", Modifier.weight(1f), onClick = {
-                            sheetRows = listOf(listOf("", "", ""), listOf("", "", ""), listOf("", "", ""))
+                            sheetRows = List(100) { List(12) { "" } }
                             sheetFormats = emptyMap(); workbookSheets = listOf(XlsxSheet("Sheet1", sheetRows))
                             statusMessage = ""; showSheets = true
                         })
@@ -373,7 +373,7 @@ private fun AOfficeApp() {
                             writerFileName = "Dokumen Baru.txt"; statusMessage = ""; showWriter = true
                         })
                         OfficeToolCard("▦", "Sheets", "Spreadsheet • XLSX / CSV", Modifier.weight(1f), onClick = {
-                            sheetRows = listOf(listOf("", "", ""), listOf("", "", ""), listOf("", "", ""))
+                            sheetRows = List(100) { List(12) { "" } }
                             sheetFormats = emptyMap(); workbookSheets = listOf(XlsxSheet("Sheet1", sheetRows))
                             statusMessage = ""; showSheets = true
                         })
@@ -790,7 +790,7 @@ private fun SheetsScreen(
                             }) { Text("Sisipkan kolom") }
                             OutlinedButton(onClick = {
                                 val name = "Sheet${tabs.size + 1}"
-                                val next = SheetTab(name, List(3) { List(3) { "" } }, emptyMap())
+                                val next = SheetTab(name, List(100) { List(12) { "" } }, emptyMap())
                                 tabs = tabs + next; activeTab = tabs.lastIndex; renameValue = name
                                 onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells) })
                                 onLoadSheet(next.rows, next.formats)
@@ -827,7 +827,7 @@ private fun SheetsScreen(
                 }) { Text("+ Kolom") }
                 OutlinedButton(onClick = {
                     val name = "Sheet${tabs.size + 1}"
-                    val next = SheetTab(name, List(3) { List(3) { "" } }, emptyMap())
+                    val next = SheetTab(name, List(100) { List(12) { "" } }, emptyMap())
                     tabs = tabs + next; activeTab = tabs.lastIndex; selectedRow = 0; selectedColumn = 0
                     renameValue = name; onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells) })
                     onLoadSheet(next.rows, next.formats)
@@ -1097,7 +1097,7 @@ private fun SheetsScreen(
             }
             OutlinedButton(onClick = {
                 val name = "Sheet${tabs.size + 1}"
-                val next = SheetTab(name, List(3) { List(3) { "" } }, emptyMap())
+                val next = SheetTab(name, List(100) { List(12) { "" } }, emptyMap())
                 tabs = tabs + next
                 onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells) })
                 activeTab = tabs.lastIndex
