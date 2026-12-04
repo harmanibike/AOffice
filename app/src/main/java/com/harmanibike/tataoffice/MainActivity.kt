@@ -90,6 +90,7 @@ private fun AOfficeApp() {
     var writerBold by remember { mutableStateOf(false) }
     var writerItalic by remember { mutableStateOf(false) }
     var writerFontSize by remember { mutableIntStateOf(12) }
+    var writerMarginMm by remember { mutableIntStateOf(25) }
     var writerFileName by remember { mutableStateOf("Dokumen Baru.txt") }
     var statusMessage by remember { mutableStateOf("") }
 
@@ -143,7 +144,7 @@ private fun AOfficeApp() {
     ) { uri ->
         if (uri != null) {
             try {
-                context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(DocxCodec.write(writerText, writerBold, writerItalic, writerFontSize)) }
+                context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(DocxCodec.write(writerText, writerBold, writerItalic, writerFontSize, writerMarginMm)) }
                     ?: error("Tidak dapat membuka lokasi penyimpanan")
                 writerFileName = queryDisplayName(context, uri)
                 statusMessage = "Dokumen Word berhasil disimpan."
@@ -247,6 +248,8 @@ private fun AOfficeApp() {
                 bold = writerBold,
                 italic = writerItalic,
                 fontSize = writerFontSize,
+                marginMm = writerMarginMm,
+                onMarginChange = { writerMarginMm = it },
                 onBoldChange = { writerBold = it },
                 onItalicChange = { writerItalic = it },
                 onFontSizeChange = { writerFontSize = it },
@@ -302,7 +305,7 @@ private fun AOfficeApp() {
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OfficeToolCard("📝", "Writer", "Dokumen • DOCX / TXT", Modifier.weight(1f), onClick = {
-                        writerText = ""; writerBold = false; writerItalic = false; writerFontSize = 12
+                        writerText = ""; writerBold = false; writerItalic = false; writerFontSize = 12; writerMarginMm = 25
                         writerFileName = "Dokumen Baru.txt"; statusMessage = ""; showWriter = true
                     })
                     OfficeToolCard("▦", "Sheets", "Spreadsheet • XLSX / CSV", Modifier.weight(1f), onClick = {
@@ -575,6 +578,8 @@ private fun WriterScreen(
     bold: Boolean,
     italic: Boolean,
     fontSize: Int,
+    marginMm: Int,
+    onMarginChange: (Int) -> Unit,
     onBoldChange: (Boolean) -> Unit,
     onItalicChange: (Boolean) -> Unit,
     onFontSizeChange: (Int) -> Unit,
@@ -625,6 +630,16 @@ private fun WriterScreen(
             OutlinedButton(onClick = { onFontSizeChange((fontSize - 1).coerceAtLeast(8)) }) { Text("A−") }
             Text("$fontSize pt", modifier = Modifier.padding(top = 12.dp))
             OutlinedButton(onClick = { onFontSizeChange((fontSize + 1).coerceAtMost(36)) }) { Text("A+") }
+        }
+        Text("Halaman A4 • Atur margin dokumen", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(15, 20, 25, 30).forEach { margin ->
+                if (marginMm == margin) Button(onClick = { onMarginChange(margin) }, modifier = Modifier.weight(1f)) {
+                    Text("${margin} mm")
+                } else OutlinedButton(onClick = { onMarginChange(margin) }, modifier = Modifier.weight(1f)) {
+                    Text("${margin} mm")
+                }
+            }
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("$wordCount kata • ${text.length} karakter • ${text.lineSequence().count()} baris",
