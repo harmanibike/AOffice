@@ -723,6 +723,7 @@ private fun OfficeToolCard(icon: String, title: String, subtitle: String, modifi
 private fun PdfReaderScreen(uri: Uri, fileName: String, onBack: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var pageIndex by remember(uri) { mutableIntStateOf(0) }
+    var pdfRibbonTab by remember(uri) { mutableStateOf("View") }
     val pageCount by produceState(initialValue = 0, key1 = uri) {
         value = withContext(Dispatchers.IO) { getPdfPageCount(context, uri) }
     }
@@ -736,6 +737,17 @@ private fun PdfReaderScreen(uri: Uri, fileName: String, onBack: () -> Unit) {
                 modifier = Modifier.padding(top = 14.dp), fontWeight = FontWeight.SemiBold)
         }
         Text(fileName, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        OfficeRibbon(
+            tabs = listOf("File", "View", "Navigate", "Review"),
+            selected = pdfRibbonTab,
+            onSelect = { pdfRibbonTab = it },
+            commands = when (pdfRibbonTab) {
+                "File" -> listOf("Buka PDF", "Nama file", "Dokumen lokal")
+                "Navigate" -> listOf("Halaman sebelumnya", "Halaman berikutnya", "Lompat halaman")
+                "Review" -> listOf("Catatan", "Sorot teks", "Komentar (pengembangan)")
+                else -> listOf("Tampilan halaman", "Lebar halaman", "Zoom", "Mode baca")
+            }
+        )
         if (pageBitmap != null) {
             Image(bitmap = pageBitmap!!.asImageBitmap(), contentDescription = "Halaman ${pageIndex + 1}",
                 modifier = Modifier.weight(1f).fillMaxWidth())
