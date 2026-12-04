@@ -6,7 +6,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
-data class XlsxDocument(val rows: List<List<String>>, val formats: Map<String, String>, val columnWidths: Map<Int, Int> = emptyMap(), val rowHeights: Map<Int, Int> = emptyMap())
+data class XlsxDocument(val rows: List<List<String>>, val formats: Map<String, String>, val columnWidths: Map<Int, Int> = emptyMap(), val rowHeights: Map<Int, Int> = emptyMap(), val mergedCells: List<String> = emptyList())
 data class XlsxSheet(val name: String, val rows: List<List<String>>, val formats: Map<String, String> = emptyMap(), val hidden: Boolean = false, val protected: Boolean = false, val tabColor: Long = 0xFF217346, val columnWidths: Map<Int, Int> = emptyMap(), val rowHeights: Map<Int, Int> = emptyMap())
 
 object XlsxCodec {
@@ -82,10 +82,10 @@ object XlsxCodec {
         val maxRow = data.lastKey()
         val maxCol = data.values.maxOfOrNull { it.keys.maxOrNull() ?: 1 } ?: 1
         val rows = (1..maxRow).map { r -> (1..maxCol).map { c -> data[r]?.get(c).orEmpty() } }
-        return XlsxDocument(rows, formats, columnWidths, rowHeights)
+        val mergedCells = Regex("""<mergeCell\\b[^>]*ref="([A-Z]+[0-9]+:[A-Z]+[0-9]+)"[^>]*/?>""").findAll(sheet).map { it.groupValues[1] }.toList()\n        return XlsxDocument(rows, formats, columnWidths, rowHeights, mergedCells)
     }
 
-    fun write(rows: List<List<String>>, formats: Map<String, String> = emptyMap()): ByteArray {
+    fun write(rows: List<List<String>>, formats: Map<String, String> = emptyMap(), mergedCells: List<String> = emptyList()): ByteArray {
         val output = ByteArrayOutputStream()
         ZipOutputStream(output).use { zip ->
             add(zip, "[Content_Types].xml", """<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>""")
@@ -110,7 +110,7 @@ object XlsxCodec {
                 }.joinToString("")
                 "<row r=\"" + (ri + 1) + "\">" + cells + "</row>"
             }.joinToString("")
-            add(zip, "xl/worksheets/sheet1.xml", """<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>$sheetRows</sheetData></worksheet>""")
+            val mergesXml = if (mergedCells.isEmpty()) "" else "<mergeCells count=\\"${mergedCells.size}\\">" + mergedCells.joinToString("") { "<mergeCell ref=\\"" + escape(it) + "\\"/>" } + "</mergeCells>"\n            add(zip, "xl/worksheets/sheet1.xml", """<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>$sheetRows</sheetData>$mergesXml</worksheet>""")
         }
         return output.toByteArray()
     }
@@ -135,7 +135,7 @@ object XlsxCodec {
         val workbook = entries["xl/workbook.xml"]?.toString(Charsets.UTF_8)
             ?: run {
                 val fallback = readDocument(bytes)
-                return listOf(XlsxSheet("Sheet1", fallback.rows, fallback.formats))
+                return listOf(XlsxSheet("Sheet1", fallback.rows, fallback.formats, mergedCells = fallback.mergedCells))
             }
         val rels = entries["xl/_rels/workbook.xml.rels"]?.toString(Charsets.UTF_8).orEmpty()
         val relMap = Regex("""<Relationship\b([^>]*)/?>""").findAll(rels).associate { match ->
@@ -175,7 +175,7 @@ object XlsxCodec {
                 rows = doc.rows,
                 formats = doc.formats,
                 columnWidths = doc.columnWidths,
-                rowHeights = doc.rowHeights,
+                rowHeights = doc.rowHeights,\n                mergedCells = doc.mergedCells,
                 hidden = Regex("""state="(hidden|veryHidden)"""").containsMatchIn(attrs),
                 protected = Regex("""<sheetProtection\b""").containsMatchIn(sheetXml),
                 tabColor = Regex("""<tabColor\b[^>]*rgb="(?:FF)?([0-9A-Fa-f]{6})"""")
@@ -216,7 +216,7 @@ object XlsxCodec {
             }
         }
         val sheetXml = normalized.map { sheet ->
-            val bytes = write(sheet.rows, sheet.formats)
+            val bytes = write(sheet.rows, sheet.formats, sheet.mergedCells)
             ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
                 var result = ""
                 while (true) {
