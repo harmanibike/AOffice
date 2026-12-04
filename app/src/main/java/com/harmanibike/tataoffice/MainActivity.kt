@@ -80,7 +80,7 @@ private fun AOfficeApp() {
     var showWriter by remember { mutableStateOf(false) }
     var showSheets by remember { mutableStateOf(false) }
     var showSlides by remember { mutableStateOf(false) }
-    var presentationSlides by remember { mutableStateOf(listOf(OfficeSlide("Presentasi Baru", ""))) }
+    var presentationSlides by remember { mutableStateOf(listOf(OfficeSlide("Presentasi Baru", ""))) }\n    var presentationTheme by remember { mutableStateOf(SlideTheme("Indigo", "FFFFFF", "EEF2FF", "312E81", "4F46E5")) }
     var showVectorStudio by remember { mutableStateOf(false) }
     var vectorItems by remember { mutableStateOf(CdrStudioCodec.newDocument().toList()) }
     var pendingSvg by remember { mutableStateOf("") }
@@ -160,7 +160,7 @@ private fun AOfficeApp() {
     ) { uri ->
         if (uri != null) {
             try {
-                context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(PptxCodec.write(presentationSlides)) }
+                context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(PptxCodec.write(presentationSlides, presentationTheme)) }
                     ?: error("Tidak dapat membuka lokasi penyimpanan")
                 statusMessage = "Presentasi PPTX berhasil disimpan."
             } catch (error: Exception) {
@@ -220,7 +220,7 @@ private fun AOfficeApp() {
             showSlides -> SlidesStudioScreen(
                 slides = presentationSlides,
                 onSlidesChange = { presentationSlides = it },
-                onExport = { savePptx.launch("Presentasi Baru.pptx") },
+                onExport = { theme -> presentationTheme = theme; savePptx.launch("Presentasi Baru.pptx") },
                 onBack = { showSlides = false }
             )
             showSheets -> SheetsScreen(
