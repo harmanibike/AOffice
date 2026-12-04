@@ -468,8 +468,15 @@ private fun SheetsScreen(
         onLoadSheet(newRows, newFormats)
     }
     fun updateCell(row: Int, column: Int, value: String) {
+        // Rows in imported workbooks can have different lengths. Extend the selected row
+        // before writing so editing an apparently blank cell never silently loses input.
         val changed = gridRows.mapIndexed { r, oldRow ->
-            if (r == row) oldRow.mapIndexed { col, old -> if (col == column) value else old } else oldRow
+            if (r != row) oldRow else {
+                val expanded = oldRow.toMutableList()
+                while (expanded.size <= column) expanded.add("")
+                expanded[column] = value
+                expanded
+            }
         }
         replaceActive(newRows = changed)
         onCellChange(row, column, value)
@@ -805,6 +812,10 @@ private fun SheetsScreen(
                 modifier = Modifier.weight(1f), singleLine = true,
                 placeholder = { Text("Masukkan teks atau rumus") },
                 textStyle = MaterialTheme.typography.bodyMedium)
+            if (selectedValue.trim().startsWith("=")) {
+                Text("= $displayedResult", fontSize = 11.sp, color = Color(0xFF217346),
+                    maxLines = 1, modifier = Modifier.widthIn(max = if (isTabletLayout) 180.dp else 96.dp))
+            }
         }
         Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
