@@ -41,6 +41,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -481,7 +483,6 @@ private fun SheetsScreen(
     val selectedResult = FormulaEngine.evaluateCell(gridRows, selectedRow, selectedColumn)
     val displayedResult = formatSheetDisplay(selectedResult, gridFormats[selectedAddress] ?: "Umum")
     val horizontalGrid = rememberScrollState()
-    val verticalGrid = rememberScrollState()
     val columnCount = gridRows.maxOfOrNull { it.size } ?: 1
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
     val rowHeaderWidth = (when { screenWidthDp <= 360 -> 36.dp; screenWidthDp >= 700 -> 52.dp; else -> 48.dp }) * sheetZoom
@@ -1019,8 +1020,8 @@ private fun SheetsScreen(
                     }
                 }
             }
-            Column(modifier = Modifier.weight(1f).horizontalScroll(horizontalGrid).verticalScroll(verticalGrid)) {
-                gridRows.forEachIndexed { rowIndex, row ->
+            LazyColumn(modifier = Modifier.weight(1f).horizontalScroll(horizontalGrid)) {
+                itemsIndexed(gridRows, key = { rowIndex, _ -> rowIndex }) { rowIndex, row ->
                     Row {
                         val baseRowHeight = if (isTabletLayout) 38 else 32
                         val calculatedRowHeight = row.indices.maxOfOrNull { col ->
