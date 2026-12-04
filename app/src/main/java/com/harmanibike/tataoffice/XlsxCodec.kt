@@ -103,7 +103,17 @@ object XlsxCodec {
             val attrs = match.groupValues[1]
             val id = Regex("""Id="([^"]+)"""").find(attrs)?.groupValues?.get(1).orEmpty()
             val target = Regex("""Target="([^"]+)"""").find(attrs)?.groupValues?.get(1).orEmpty()
-            id to if (target.startsWith("/")) target.removePrefix("/") else "xl/" + target.removePrefix("xl/")
+            // Resolve package paths safely for different XLSX producers.
+            val packagePath = if (target.startsWith("/")) target.removePrefix("/") else "xl/$target"
+            val normalized = mutableListOf<String>()
+            packagePath.split('/').forEach { segment ->
+                when (segment) {
+                    "", "." -> Unit
+                    ".." -> if (normalized.isNotEmpty()) normalized.removeAt(normalized.lastIndex)
+                    else -> normalized.add(segment)
+                }
+            }
+            id to normalized.joinToString("/")
         }
         val sheetMatches = Regex("""<sheet\b([^>]*)/?>""").findAll(workbook).toList()
         if (sheetMatches.isEmpty()) return listOf(XlsxSheet("Sheet1", readDocument(bytes).rows, readDocument(bytes).formats))
@@ -126,10 +136,21 @@ object XlsxCodec {
 
     fun writeWorkbook(sheets: List<XlsxSheet>): ByteArray {
         val safeSheets = sheets.ifEmpty { listOf(XlsxSheet("Sheet1", listOf(listOf("")))) }
+        val usedNames = mutableSetOf<String>()
         val normalized = safeSheets.mapIndexed { index, sheet ->
-            val name = sheet.name.trim().take(31).ifBlank { "Sheet" + (index + 1) }
-                .replace(Regex("[\\\\\\\\/?*\\\\[\\\\]:]"), "_")
-            sheet.copy(name = name)
+            val baseName = sheet.name.trim()
+                .replace(Regex("""[\\\\/?*\\[\\]:]"""), "_")
+                .trim('\\'', ' ')
+                .ifBlank { "Sheet" + (index + 1) }
+                .take(31)
+            var uniqueName = baseName
+            var suffix = 2
+            while (!usedNames.add(uniqueName.lowercase())) {
+                val ending = " ($suffix)"
+                uniqueName = baseName.take(31 - ending.length) + ending
+                suffix++
+            }
+            sheet.copy(name = uniqueName)
         }
         val base = write(normalized.first().rows, normalized.first().formats)
         val baseEntries = mutableMapOf<String, ByteArray>()
