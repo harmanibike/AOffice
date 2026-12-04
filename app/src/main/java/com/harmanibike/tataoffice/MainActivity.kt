@@ -523,6 +523,22 @@ private fun SheetsScreen(
                 replaceActive(newRows = changed)
                 onAddColumn()
             }) { Text("+ Kolom") }
+            OutlinedButton(onClick = {
+                if (gridRows.size > 1) {
+                    val changed = gridRows.filterIndexed { index, _ -> index != selectedRow }
+                    val remapped = remapSheetAfterDelete(changed, gridFormats, selectedRow, true)
+                    replaceActive(newRows = remapped.first, newFormats = remapped.second)
+                    selectedRow = (selectedRow - 1).coerceAtLeast(0)
+                }
+            }, enabled = gridRows.size > 1) { Text("− Baris") }
+            OutlinedButton(onClick = {
+                if (columnCount > 1) {
+                    val changed = gridRows.map { row -> row.filterIndexed { index, _ -> index != selectedColumn } }
+                    val remapped = remapSheetAfterDelete(changed, gridFormats, selectedColumn, false)
+                    replaceActive(newRows = remapped.first, newFormats = remapped.second)
+                    selectedColumn = (selectedColumn - 1).coerceAtLeast(0)
+                }
+            }, enabled = columnCount > 1) { Text("− Kolom") }
         }
         Column(modifier = Modifier.weight(1f).fillMaxWidth()) {
             Row(modifier = Modifier.horizontalScroll(horizontalGrid)) {
@@ -615,6 +631,36 @@ private fun SheetsScreen(
         Text("Sheet dapat ditambah, dipilih, diubah nama, dan dihapus. Ekspor XLSX menyimpan seluruh sheet; CSV hanya sheet aktif. Rumus tersedia: SUM, AVERAGE, MIN, MAX, COUNT, ABS, ROUND, SQRT, POWER.",
             fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+
+/** Remove a row/column and move cell formatting with the remaining cells. */
+private fun remapSheetAfterDelete(
+    rows: List<List<String>>,
+    formats: Map<String, String>,
+    deletedIndex: Int,
+    isRow: Boolean
+): Pair<List<List<String>>, Map<String, String>> {
+    val movedFormats = mutableMapOf<String, String>()
+    val cellPattern = Regex("^([A-Z]+)([0-9]+)$")
+    formats.forEach { (address, format) ->
+        val match = cellPattern.matchEntire(address) ?: return@forEach
+        val column = match.groupValues[1]
+        val row = match.groupValues[2].toIntOrNull()?.minus(1) ?: return@forEach
+        val columnIndex = column.fold(0) { acc, char -> acc * 26 + (char - 'A' + 1) } - 1
+        if (if (isRow) row == deletedIndex else columnIndex == deletedIndex) return@forEach
+        val newRow = if (isRow && row > deletedIndex) row - 1 else row
+        val newColumn = if (!isRow && columnIndex > deletedIndex) columnIndex - 1 else columnIndex
+        var number = newColumn + 1
+        val name = StringBuilder()
+        while (number > 0) {
+            val remainder = (number - 1) % 26
+            name.append(('A'.code + remainder).toChar())
+            number = (number - 1) / 26
+        }
+        movedFormats[name.reverse().toString() + (newRow + 1)] = format
+    }
+    return rows to movedFormats
 }
 
 
