@@ -18,6 +18,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -693,13 +694,52 @@ private fun WriterScreen(
         }
         Text("Pemformatan berlaku untuk seluruh dokumen saat ekspor DOCX.", fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
-        OutlinedTextField(
-            value = text,
-            onValueChange = { changeText(it) },
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            placeholder = { Text("Mulai mengetik dokumen…") },
-            shape = RoundedCornerShape(12.dp)
-        )
+        Column(
+            modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text("Pratinjau halaman", fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Surface(
+                modifier = Modifier.fillMaxWidth().aspectRatio(210f / 297f)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(2.dp)),
+                color = Color.White,
+                shadowElevation = 2.dp,
+                shape = RoundedCornerShape(2.dp)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxSize().padding((marginMm * 0.78f).dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(fileName.substringBeforeLast(".", fileName), fontSize = 8.sp,
+                        color = Color(0xFF777777), maxLines = 1)
+                    BasicTextField(
+                        value = text,
+                        onValueChange = { changeText(it) },
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        textStyle = MaterialTheme.typography.bodySmall.copy(
+                            color = Color(0xFF202124),
+                            fontSize = (fontSize * 0.72f).sp,
+                            fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
+                            fontStyle = if (italic) androidx.compose.ui.text.font.FontStyle.Italic
+                                else androidx.compose.ui.text.font.FontStyle.Normal,
+                            lineHeight = (fontSize * 1.05f).sp
+                        ),
+                        decorationBox = { innerTextField ->
+                            Box {
+                                if (text.isEmpty()) Text("Mulai mengetik dokumen…",
+                                    color = Color(0xFF9AA0A6), fontSize = 10.sp)
+                                innerTextField()
+                            }
+                        }
+                    )
+                    Text("A4 • Margin ${marginMm} mm", fontSize = 7.sp,
+                        color = Color(0xFF888888), modifier = Modifier.align(androidx.compose.ui.Alignment.End))
+                }
+            }
+            Text("Tampilan kertas A4 untuk perkiraan tata letak. Dokumen panjang tetap dapat diedit; hasil akhir mengikuti format ekspor DOCX.",
+                fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         if (findStatus.isNotBlank()) Text(findStatus, color = MaterialTheme.colorScheme.primary)
         if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.primary)
         Text("Penyimpanan menggunakan pemilih file Android. Dokumen disimpan secara lokal.",
