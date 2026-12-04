@@ -514,28 +514,24 @@ private fun SheetsScreen(
                 }
             }
             OutlinedButton(onClick = {
-                val changed = gridRows + listOf(List(columnCount.coerceAtLeast(1)) { "" })
-                replaceActive(newRows = changed)
-                onAddRow()
+                val transformed = transformSheetStructure(gridRows, gridFormats, selectedRow, true, true)
+                replaceActive(newRows = transformed.first, newFormats = transformed.second)
             }) { Text("+ Baris") }
             OutlinedButton(onClick = {
-                val changed = gridRows.map { it + "" }
-                replaceActive(newRows = changed)
-                onAddColumn()
+                val transformed = transformSheetStructure(gridRows, gridFormats, selectedColumn, false, true)
+                replaceActive(newRows = transformed.first, newFormats = transformed.second)
             }) { Text("+ Kolom") }
             OutlinedButton(onClick = {
                 if (gridRows.size > 1) {
-                    val changed = gridRows.filterIndexed { index, _ -> index != selectedRow }
-                    val remapped = remapSheetAfterDelete(changed, gridFormats, selectedRow, true)
-                    replaceActive(newRows = remapped.first, newFormats = remapped.second)
+                    val transformed = transformSheetStructure(gridRows, gridFormats, selectedRow, true, false)
+                    replaceActive(newRows = transformed.first, newFormats = transformed.second)
                     selectedRow = (selectedRow - 1).coerceAtLeast(0)
                 }
             }, enabled = gridRows.size > 1) { Text("− Baris") }
             OutlinedButton(onClick = {
                 if (columnCount > 1) {
-                    val changed = gridRows.map { row -> row.filterIndexed { index, _ -> index != selectedColumn } }
-                    val remapped = remapSheetAfterDelete(changed, gridFormats, selectedColumn, false)
-                    replaceActive(newRows = remapped.first, newFormats = remapped.second)
+                    val transformed = transformSheetStructure(gridRows, gridFormats, selectedColumn, false, false)
+                    replaceActive(newRows = transformed.first, newFormats = transformed.second)
                     selectedColumn = (selectedColumn - 1).coerceAtLeast(0)
                 }
             }, enabled = columnCount > 1) { Text("− Kolom") }
@@ -634,35 +630,109 @@ private fun SheetsScreen(
 }
 
 
-/** Remove a row/column and move cell formatting with the remaining cells. */
-private fun remapSheetAfterDelete(
-    rows: List<List<String>>,
+/** Insert or remove a row/column while keeping cell formats and A1 formula references aligned. */
+private fun transformSheetStructure(
+    sourceRows: List<List<String>>,
     formats: Map<String, String>,
-    deletedIndex: Int,
-    isRow: Boolean
+    index: Int,
+    isRow: Boolean,
+    insert: Boolean
 ): Pair<List<List<String>>, Map<String, String>> {
-    val movedFormats = mutableMapOf<String, String>()
-    val cellPattern = Regex("^([A-Z]+)([0-9]+)$")
-    formats.forEach { (address, format) ->
-        val match = cellPattern.matchEntire(address) ?: return@forEach
-        val column = match.groupValues[1]
-        val row = match.groupValues[2].toIntOrNull()?.minus(1) ?: return@forEach
-        val columnIndex = column.fold(0) { acc, char -> acc * 26 + (char - 'A' + 1) } - 1
-        if (if (isRow) row == deletedIndex else columnIndex == deletedIndex) return@forEach
-        val newRow = if (isRow && row > deletedIndex) row - 1 else row
-        val newColumn = if (!isRow && columnIndex > deletedIndex) columnIndex - 1 else columnIndex
-        var number = newColumn + 1
-        val name = StringBuilder()
-        while (number > 0) {
-            val remainder = (number - 1) % 26
-            name.append(('A'.code + remainder).toChar())
-            number = (number - 1) / 26
+    val width = (sourceRows.maxOfOrNull { it.size } ?: 1).coerceAtLeast(1)
+    val rows = if (isRow) {
+        if (insert) sourceRows.toMutableList().apply { add(index.coerceIn(0, size), List(width) { "" }) }
+        else sourceRows.filterIndexed { rowIndex, _ -> rowIndex != index }
+    } else {
+        sourceRows.map { row ->
+            val padded = row + List((width - row.size).coerceAtLeast(0)) { "" }
+            if (insert) padded.toMutableList().apply { add(index.coerceIn(0, size), "") }
+            else padded.filterIndexed { columnIndex, _ -> columnIndex != index }
         }
-        movedFormats[name.reverse().toString() + (newRow + 1)] = format
     }
-    return rows to movedFormats
+
+    val movedFormats = mutableMapOf<String, String>()
+    val addressPattern = Regex("^([A-Z]+)([0-9]+)$")
+    formats.forEach { (address, format) ->
+        val match = addressPattern.matchEntire(address) ?: return@forEach
+        val columnIndex = match.groupValues[1].fold(0) { acc, char -> acc * 26 + (char - 'A' + 1) } - 1
+        val rowIndex = match.groupValues[2].toIntOrNull()?.minus(1) ?: return@forEach
+        if (isRow && !insert && rowIndex == index) return@forEach
+        if (!isRow && !insert && columnIndex == index) return@forEach
+        val nextRow = when {
+            !isRow -> rowIndex
+            insert && rowIndex >= index -> rowIndex + 1
+            !insert && rowIndex > index -> rowIndex - 1
+            else -> rowIndex
+        }
+        val nextColumn = when {
+            isRow -> columnIndex
+            insert && columnIndex >= index -> columnIndex + 1
+            !insert && columnIndex > index -> columnIndex - 1
+            else -> columnIndex
+        }
+        movedFormats[sheetColumnName(nextColumn + 1) + (nextRow + 1)] = format
+    }
+
+    val adjustedRows = rows.map { row ->
+        row.map { value ->
+            if (value.startsWith("=")) rewriteFormulaReferences(value, index, isRow, insert) else value
+        }
+    }
+    return adjustedRows to movedFormats
 }
 
+/** Rewrite A1 references outside quoted string literals after a structural edit. */
+private fun rewriteFormulaReferences(formula: String, index: Int, isRow: Boolean, insert: Boolean): String {
+    val reference = Regex("(?<![A-Za-z0-9_])(\\$?)([A-Z]{1,3})(\\$?)([1-9][0-9]*)(?![A-Za-z0-9_])")
+    val output = StringBuilder()
+    val segment = StringBuilder()
+    var inString = false
+    fun flushSegment() {
+        val source = segment.toString()
+        if (inString) {
+            output.append(source)
+        } else {
+            output.append(reference.replace(source) { match ->
+                val columnText = match.groupValues[2]
+                val rowNumber = match.groupValues[4].toIntOrNull() ?: return@replace match.value
+                val columnIndex = columnText.fold(0) { acc, char -> acc * 26 + (char - 'A' + 1) } - 1
+                val coordinate = if (isRow) rowNumber - 1 else columnIndex
+                if (!insert && coordinate == index) {
+                    "#REF!"
+                } else {
+                    val adjusted = when {
+                        insert && coordinate >= index -> coordinate + 1
+                        !insert && coordinate > index -> coordinate - 1
+                        else -> coordinate
+                    }
+                    val nextColumn = if (isRow) columnText else sheetColumnName(adjusted + 1)
+                    val nextRow = if (isRow) adjusted + 1 else rowNumber
+                    match.groupValues[1] + nextColumn + match.groupValues[3] + nextRow
+                }
+            })
+        }
+        segment.clear()
+    }
+    var position = 0
+    while (position < formula.length) {
+        val char = formula[position]
+        if (char == '"') {
+            if (inString && position + 1 < formula.length && formula[position + 1] == '"') {
+                segment.append("\"\"")
+                position += 2
+                continue
+            }
+            flushSegment()
+            inString = !inString
+            output.append(char)
+        } else {
+            segment.append(char)
+        }
+        position++
+    }
+    flushSegment()
+    return output.toString()
+}
 
 private fun formatSheetDisplay(value: String?, format: String): String? {
     if (value == null) return null
