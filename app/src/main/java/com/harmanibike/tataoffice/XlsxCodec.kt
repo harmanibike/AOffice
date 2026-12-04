@@ -251,9 +251,31 @@ object XlsxCodec {
                 val rootEnd = xml.indexOf('>')
                 val withProperties = if (rootEnd >= 0) xml.substring(0, rootEnd + 1) + properties +
                     xml.substring(rootEnd + 1) else xml
-                val withProtection = if (sheet.protected) {
-                    withProperties.replace("</sheetData>", "</sheetData>" + protection)
+                val columnsXml = if (sheet.columnWidths.isEmpty()) "" else {
+                    val definitions = sheet.columnWidths.toSortedMap().entries.joinToString("") { entry ->
+                        val column = entry.key + 1
+                        val width = entry.value.coerceIn(48, 320) / 7.0
+                        "<col min=\"$column\" max=\"$column\" width=\"" +
+                            "%.2f".format(java.util.Locale.US, width) + "\" customWidth=\"1\"/>"
+                    }
+                    "<cols>$definitions</cols>"
+                }
+                var withDimensions = if (columnsXml.isNotEmpty()) {
+                    withProperties.replace("<sheetData>", columnsXml + "<sheetData>")
                 } else withProperties
+                if (sheet.rowHeights.isNotEmpty()) {
+                    val rowTag = Regex("<row r=\"([0-9]+)\">")
+                    withDimensions = rowTag.replace(withDimensions) { match ->
+                        val rowNumber = match.groupValues[1].toIntOrNull() ?: 0
+                        val dp = sheet.rowHeights[rowNumber - 1] ?: return@replace match.value
+                        val points = dp.coerceIn(24, 96) * 0.75
+                        "<row r=\"$rowNumber\" ht=\"" +
+                            "%.2f".format(java.util.Locale.US, points) + "\" customHeight=\"1\">"
+                    }
+                }
+                val withProtection = if (sheet.protected) {
+                    withDimensions.replace("</sheetData>", "</sheetData>" + protection)
+                } else withDimensions
                 add(zip, "xl/worksheets/sheet${index + 1}.xml", withProtection)
             }
         }
