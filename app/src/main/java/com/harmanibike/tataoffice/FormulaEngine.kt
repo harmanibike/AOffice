@@ -57,6 +57,41 @@ object FormulaEngine {
                 else -> null
             }
         }
+        if (function in setOf("AND", "OR", "NOT")) {
+            val values = args.map { resolveArgument(it, rows, visiting) ?: return null }
+            fun truth(value: String): Boolean? = when (value.trim().uppercase()) {
+                "TRUE" -> true
+                "FALSE", "" -> false
+                else -> value.toDoubleOrNull()?.let { it != 0.0 }
+            }
+            val flags = values.map { truth(it) ?: return null }
+            return when (function) {
+                "AND" -> if (flags.isNotEmpty() && flags.all { it }) "TRUE" else "FALSE"
+                "OR" -> if (flags.any { it }) "TRUE" else "FALSE"
+                "NOT" -> if (flags.size == 1 && !flags[0]) "TRUE" else if (flags.size == 1) "FALSE" else return null
+                else -> null
+            }
+        }
+        if (function == "COUNTBLANK") {
+            if (args.size != 1) return null
+            val cells = parseRange(args[0]) ?: return null
+            return cells.count { (r, c) -> evaluateCell(rows, r, c, visiting).isNullOrBlank() }.toString()
+        }
+        if (function == "SUMPRODUCT") {
+            if (args.isEmpty()) return null
+            val ranges = args.map { parseRange(it) ?: return null }
+            if (ranges.any { it.size != ranges.first().size }) return null
+            var total = 0.0
+            for (index in ranges.first().indices) {
+                var product = 1.0
+                for (range in ranges) {
+                    val (r, c) = range[index]
+                    product *= evaluateCell(rows, r, c, visiting)?.toDoubleOrNull() ?: 0.0
+                }
+                total += product
+            }
+            return format(total)
+        }
         if (function in setOf("COUNTIF", "SUMIF", "AVERAGEIF")) {
             if (args.size !in 2..3 || (function != "COUNTIF" && args.size == 3 && parseRange(args[0]) == null)) return null
             val criteriaCells = parseRange(args[0]) ?: return null
@@ -76,7 +111,7 @@ object FormulaEngine {
             if (function == "AVERAGEIF" && numbers.isEmpty()) return "#DIV/0!"
             return format(if (function == "SUMIF") numbers.sum() else numbers.average())
         }
-        if (function !in setOf("SUM", "AVERAGE", "MIN", "MAX", "COUNT", "COUNTA", "PRODUCT", "MOD", "ABS", "ROUND", "SQRT", "POWER")) return null
+        if (function !in setOf("SUM", "AVERAGE", "MIN", "MAX", "COUNT", "COUNTA", "PRODUCT", "MOD", "ABS", "ROUND", "ROUNDUP", "ROUNDDOWN", "INT", "TRUNC", "SQRT", "POWER")) return null
         val values = mutableListOf<Double>()
         for (arg in args) {
             val range = Regex("""^([A-Z]+[0-9]+):([A-Z]+[0-9]+)$""", RegexOption.IGNORE_CASE).matchEntire(arg.trim())
@@ -121,11 +156,24 @@ object FormulaEngine {
                 values[0] % values[1]
             }
             "ABS" -> kotlin.math.abs(values.singleOrNull() ?: return null)
-            "ROUND" -> {
+            "ROUND", "ROUNDUP", "ROUNDDOWN" -> {
                 if (values.isEmpty() || values.size > 2) return null
                 val places = values.getOrElse(1) { 0.0 }.toInt().coerceIn(-12, 12)
                 val factor = Math.pow(10.0, places.toDouble())
-                kotlin.math.round(values[0] * factor) / factor
+                val scaled = values[0] * factor
+                val rounded = when (function) {
+                    "ROUNDUP" -> if (scaled >= 0) kotlin.math.ceil(scaled) else kotlin.math.floor(scaled)
+                    "ROUNDDOWN" -> if (scaled >= 0) kotlin.math.floor(scaled) else kotlin.math.ceil(scaled)
+                    else -> kotlin.math.round(scaled)
+                }
+                rounded / factor
+            }
+            "INT" -> kotlin.math.floor(values.singleOrNull() ?: return null)
+            "TRUNC" -> {
+                if (values.isEmpty() || values.size > 2) return null
+                val places = values.getOrElse(1) { 0.0 }.toInt().coerceIn(-12, 12)
+                val factor = Math.pow(10.0, places.toDouble())
+                (if (values[0] >= 0) kotlin.math.floor(values[0] * factor) else kotlin.math.ceil(values[0] * factor)) / factor
             }
             "SQRT" -> {
                 val value = values.singleOrNull() ?: return null
@@ -161,6 +209,13 @@ object FormulaEngine {
         val expected = if (operator == "=" && criteria.startsWith("=")) criteria.drop(1) else criteria.removePrefix(operator)
         val leftNumber = actual.toDoubleOrNull()
         val rightNumber = expected.toDoubleOrNull()
+        if (leftNumber == null && rightNumber == null && (expected.contains("*") || expected.contains("?"))) {
+            val pattern = expected.map { char ->
+                when (char) { '*' -> ".*"; '?' -> "."; else -> Regex.escape(char.toString()) }
+            }.joinToString("")
+            val matched = Regex("^$pattern$", RegexOption.IGNORE_CASE).matches(actual)
+            return if (operator == "<>") !matched else matched
+        }
         val comparison = if (leftNumber != null && rightNumber != null) leftNumber.compareTo(rightNumber)
             else actual.compareTo(expected, ignoreCase = true)
         return when (operator) {
