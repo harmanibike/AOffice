@@ -402,6 +402,7 @@ private fun SheetsScreen(
     var tabs by remember(initialSheets) { mutableStateOf(initialSheets.map { SheetTab(it.name, it.rows, it.formats) }.ifEmpty { listOf(SheetTab("Sheet1", rows, formats)) }) }
     var activeTab by remember { mutableIntStateOf(0) }
     var renameValue by remember { mutableStateOf("Sheet1") }
+    var clipboardCell by remember { mutableStateOf<String?>(null) }
     val active = tabs.getOrNull(activeTab) ?: SheetTab("Sheet1", rows, formats)
     val gridRows = active.rows
     val gridFormats = active.formats
@@ -513,6 +514,10 @@ private fun SheetsScreen(
                     OutlinedButton(onClick = { replaceActive(newFormats = gridFormats + (selectedAddress to format)); onFormatChange(selectedAddress, format) }) { Text(format) }
                 }
             }
+            OutlinedButton(onClick = { clipboardCell = selectedValue }) { Text("Salin") }
+            OutlinedButton(onClick = { clipboardCell = selectedValue; updateCell(selectedRow, selectedColumn, "") }) { Text("Potong") }
+            OutlinedButton(onClick = { clipboardCell?.let { updateCell(selectedRow, selectedColumn, it) } }, enabled = clipboardCell != null) { Text("Tempel") }
+            OutlinedButton(onClick = { updateCell(selectedRow, selectedColumn, "") }, enabled = selectedValue.isNotEmpty()) { Text("Hapus isi") }
             OutlinedButton(onClick = {
                 val transformed = transformSheetStructure(gridRows, gridFormats, selectedRow, true, true)
                 replaceActive(newRows = transformed.first, newFormats = transformed.second)
@@ -624,7 +629,7 @@ private fun SheetsScreen(
             }) { Text("Ubah") }
         }
         if (status.isNotBlank()) Text(status, color = activeColor, fontSize = 12.sp)
-        Text("Sheet dapat ditambah, dipilih, diubah nama, dan dihapus. Ekspor XLSX menyimpan seluruh sheet; CSV hanya sheet aktif. Rumus offline: SUM, AVERAGE, MIN, MAX, COUNT, COUNTA, COUNTIF, SUMIF, AVERAGEIF, IF, IFERROR, PRODUCT, MOD, ABS, ROUND, SQRT, POWER, CONCAT, LEN, LEFT, RIGHT, UPPER, LOWER, TRIM.",
+        Text("Sheet dapat ditambah, dipilih, diubah nama, dan dihapus. Ekspor XLSX menyimpan seluruh sheet; CSV hanya sheet aktif. Rumus offline: SUM, AVERAGE, MIN, MAX, COUNT, COUNTA, COUNTBLANK, COUNTIF, SUMIF, AVERAGEIF, SUMPRODUCT, IF, IFERROR, AND, OR, NOT, PRODUCT, MOD, ABS, ROUND, ROUNDUP, ROUNDDOWN, INT, TRUNC, SQRT, POWER, CONCAT, LEN, LEFT, RIGHT, UPPER, LOWER, TRIM.",
             fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -693,6 +698,9 @@ private fun rewriteFormulaReferences(formula: String, index: Int, isRow: Boolean
             output.append(source)
         } else {
             output.append(reference.replace(source) { match ->
+                val nextChar = source.getOrNull(match.range.last + 1)
+                // Do not treat sheet names (Sheet1!) or function names (LOG10(...)) as cell references.
+                if (nextChar == '!' || nextChar == '(') return@replace match.value
                 val columnText = match.groupValues[2]
                 val rowNumber = match.groupValues[4].toIntOrNull() ?: return@replace match.value
                 val columnIndex = columnText.fold(0) { acc, char -> acc * 26 + (char - 'A' + 1) } - 1
