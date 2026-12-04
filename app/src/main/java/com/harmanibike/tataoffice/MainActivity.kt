@@ -525,7 +525,7 @@ private fun SheetsScreen(
                 horizontalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 Text("‹", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Light,
-                    modifier = Modifier.clickable { onBack }.padding(horizontal = 3.dp))
+                    modifier = Modifier.clickable { onBack() }.padding(horizontal = 3.dp))
                 Surface(color = Color.White, shape = RoundedCornerShape(4.dp)) {
                     Text("X", color = Color(0xFF217346), fontSize = 16.sp, fontWeight = FontWeight.Black,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
@@ -625,44 +625,89 @@ private fun SheetsScreen(
                 }
             }, enabled = searchText.isNotBlank()) { Text("Ganti semua") }
         }
-        Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            listOf("Umum", "Angka", "Rupiah", "Persen").forEach { format ->
-                if (selectedFormat == format) {
-                    Button(onClick = { replaceActive(newFormats = gridFormats + (selectedAddress to format)); onFormatChange(selectedAddress, format) }) { Text(format) }
-                } else {
-                    OutlinedButton(onClick = { replaceActive(newFormats = gridFormats + (selectedAddress to format)); onFormatChange(selectedAddress, format) }) { Text(format) }
+        Column(
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Surface(color = Color(0xFFF8FAFC), shape = RoundedCornerShape(6.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFDDE3E8))) {
+                    Column(Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("Clipboard", fontSize = 10.sp, color = Color(0xFF64748B), fontWeight = FontWeight.SemiBold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            OutlinedButton(onClick = { clipboardCell = selectedValue }) { Text("Salin") }
+                            OutlinedButton(onClick = { clipboardCell = selectedValue; updateCell(selectedRow, selectedColumn, "") }) { Text("Potong") }
+                            OutlinedButton(onClick = { clipboardCell?.let { updateCell(selectedRow, selectedColumn, it) } },
+                                enabled = clipboardCell != null) { Text("Tempel") }
+                            OutlinedButton(onClick = { updateCell(selectedRow, selectedColumn, "") },
+                                enabled = selectedValue.isNotEmpty()) { Text("Hapus isi") }
+                        }
+                    }
+                }
+                Surface(color = Color(0xFFF8FAFC), shape = RoundedCornerShape(6.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFDDE3E8))) {
+                    Column(Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("Number format", fontSize = 10.sp, color = Color(0xFF64748B), fontWeight = FontWeight.SemiBold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            listOf("Umum", "Angka", "Rupiah", "Persen").forEach { format ->
+                                if (selectedFormat == format) {
+                                    Button(onClick = { replaceActive(newFormats = gridFormats + (selectedAddress to format)); onFormatChange(selectedAddress, format) }) { Text(format) }
+                                } else {
+                                    OutlinedButton(onClick = { replaceActive(newFormats = gridFormats + (selectedAddress to format)); onFormatChange(selectedAddress, format) }) { Text(format) }
+                                }
+                            }
+                        }
+                    }
                 }
             }
-            OutlinedButton(onClick = { undoChange() }, enabled = undoHistory.isNotEmpty()) { Text("Urungkan") }
-            OutlinedButton(onClick = { redoChange() }, enabled = redoHistory.isNotEmpty()) { Text("Ulangi") }
-            OutlinedButton(onClick = { clipboardCell = selectedValue }) { Text("Salin") }
-            OutlinedButton(onClick = { clipboardCell = selectedValue; updateCell(selectedRow, selectedColumn, "") }) { Text("Potong") }
-            OutlinedButton(onClick = { clipboardCell?.let { updateCell(selectedRow, selectedColumn, it) } }, enabled = clipboardCell != null) { Text("Tempel") }
-            OutlinedButton(onClick = { updateCell(selectedRow, selectedColumn, "") }, enabled = selectedValue.isNotEmpty()) { Text("Hapus isi") }
-            OutlinedButton(onClick = {
-                val transformed = transformSheetStructure(gridRows, gridFormats, selectedRow, true, true)
-                replaceActive(newRows = transformed.first, newFormats = transformed.second)
-            }) { Text("+ Baris") }
-            OutlinedButton(onClick = {
-                val transformed = transformSheetStructure(gridRows, gridFormats, selectedColumn, false, true)
-                replaceActive(newRows = transformed.first, newFormats = transformed.second)
-            }) { Text("+ Kolom") }
-            OutlinedButton(onClick = {
-                if (gridRows.size > 1) {
-                    val transformed = transformSheetStructure(gridRows, gridFormats, selectedRow, true, false)
-                    replaceActive(newRows = transformed.first, newFormats = transformed.second)
-                    selectedRow = (selectedRow - 1).coerceAtLeast(0)
+            Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Surface(color = Color(0xFFF8FAFC), shape = RoundedCornerShape(6.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFDDE3E8))) {
+                    Column(Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("Cells", fontSize = 10.sp, color = Color(0xFF64748B), fontWeight = FontWeight.SemiBold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            OutlinedButton(onClick = {
+                                val transformed = transformSheetStructure(gridRows, gridFormats, selectedRow, true, true)
+                                replaceActive(newRows = transformed.first, newFormats = transformed.second)
+                            }) { Text("+ Baris") }
+                            OutlinedButton(onClick = {
+                                val transformed = transformSheetStructure(gridRows, gridFormats, selectedColumn, false, true)
+                                replaceActive(newRows = transformed.first, newFormats = transformed.second)
+                            }) { Text("+ Kolom") }
+                            OutlinedButton(onClick = {
+                                if (gridRows.size > 1) {
+                                    val transformed = transformSheetStructure(gridRows, gridFormats, selectedRow, true, false)
+                                    replaceActive(newRows = transformed.first, newFormats = transformed.second)
+                                    selectedRow = (selectedRow - 1).coerceAtLeast(0)
+                                }
+                            }, enabled = gridRows.size > 1) { Text("− Baris") }
+                            OutlinedButton(onClick = {
+                                if (columnCount > 1) {
+                                    val transformed = transformSheetStructure(gridRows, gridFormats, selectedColumn, false, false)
+                                    replaceActive(newRows = transformed.first, newFormats = transformed.second)
+                                    selectedColumn = (selectedColumn - 1).coerceAtLeast(0)
+                                }
+                            }, enabled = columnCount > 1) { Text("− Kolom") }
+                        }
+                    }
                 }
-            }, enabled = gridRows.size > 1) { Text("− Baris") }
-            OutlinedButton(onClick = {
-                if (columnCount > 1) {
-                    val transformed = transformSheetStructure(gridRows, gridFormats, selectedColumn, false, false)
-                    replaceActive(newRows = transformed.first, newFormats = transformed.second)
-                    selectedColumn = (selectedColumn - 1).coerceAtLeast(0)
+                Surface(color = Color(0xFFF8FAFC), shape = RoundedCornerShape(6.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFDDE3E8))) {
+                    Column(Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("Editing", fontSize = 10.sp, color = Color(0xFF64748B), fontWeight = FontWeight.SemiBold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            OutlinedButton(onClick = { undoChange() }, enabled = undoHistory.isNotEmpty()) { Text("↶ Undo") }
+                            OutlinedButton(onClick = { redoChange() }, enabled = redoHistory.isNotEmpty()) { Text("↷ Redo") }
+                        }
+                    }
                 }
-            }, enabled = columnCount > 1) { Text("− Kolom") }
+            }
         }
         Column(modifier = Modifier.weight(1f).fillMaxWidth()) {
             Row(modifier = Modifier.horizontalScroll(horizontalGrid)) {
