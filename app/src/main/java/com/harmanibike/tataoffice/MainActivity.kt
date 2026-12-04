@@ -74,6 +74,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun AOfficeApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val screenWidthDp = LocalConfiguration.current.screenWidthDp
     var selectedUri by remember { mutableStateOf<Uri?>(null) }
     var selectedName by remember { mutableStateOf<String?>(null) }
     var selectedMime by remember { mutableStateOf<String?>(null) }
@@ -273,7 +274,8 @@ private fun AOfficeApp() {
                 onBack = { showPdfReader = false }
             )
             else -> Column(
-                modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp),
+                modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).verticalScroll(rememberScrollState())
+                    .padding(horizontal = if (screenWidthDp >= 840) 36.dp else if (screenWidthDp <= 360) 12.dp else 18.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -305,25 +307,46 @@ private fun AOfficeApp() {
                     Text("4 aplikasi", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 5.dp))
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OfficeToolCard("📝", "Writer", "Dokumen • DOCX / TXT", Modifier.weight(1f), onClick = {
-                        writerText = ""; writerBold = false; writerItalic = false; writerFontSize = 12; writerMarginMm = 25
-                        writerFileName = "Dokumen Baru.txt"; statusMessage = ""; showWriter = true
-                    })
-                    OfficeToolCard("▦", "Sheets", "Spreadsheet • XLSX / CSV", Modifier.weight(1f), onClick = {
-                        sheetRows = listOf(listOf("", "", ""), listOf("", "", ""), listOf("", "", ""))
-                        sheetFormats = emptyMap(); workbookSheets = listOf(XlsxSheet("Sheet1", sheetRows))
-                        statusMessage = ""; showSheets = true
-                    })
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OfficeToolCard("▤", "Slides", "Presentasi • PPTX", Modifier.weight(1f), onClick = {
-                        presentationSlides = listOf(OfficeSlide("Presentasi Baru", ""))
-                        statusMessage = ""; showSlides = true
-                    })
-                    OfficeToolCard("▧", "PDF", "Pembaca dokumen PDF", Modifier.weight(1f), onClick = {
-                        openDocument.launch(arrayOf("application/pdf"))
-                    })
+                if (screenWidthDp >= 840) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        OfficeToolCard("📝", "Writer", "Dokumen • DOCX / TXT", Modifier.weight(1f), onClick = {
+                            writerText = ""; writerBold = false; writerItalic = false; writerFontSize = 12; writerMarginMm = 25
+                            writerFileName = "Dokumen Baru.txt"; statusMessage = ""; showWriter = true
+                        })
+                        OfficeToolCard("▦", "Sheets", "Spreadsheet • XLSX / CSV", Modifier.weight(1f), onClick = {
+                            sheetRows = listOf(listOf("", "", ""), listOf("", "", ""), listOf("", "", ""))
+                            sheetFormats = emptyMap(); workbookSheets = listOf(XlsxSheet("Sheet1", sheetRows))
+                            statusMessage = ""; showSheets = true
+                        })
+                        OfficeToolCard("▤", "Slides", "Presentasi • PPTX", Modifier.weight(1f), onClick = {
+                            presentationSlides = listOf(OfficeSlide("Presentasi Baru", ""))
+                            statusMessage = ""; showSlides = true
+                        })
+                        OfficeToolCard("▧", "PDF", "Pembaca dokumen PDF", Modifier.weight(1f), onClick = {
+                            openDocument.launch(arrayOf("application/pdf"))
+                        })
+                    }
+                } else {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OfficeToolCard("📝", "Writer", "Dokumen • DOCX / TXT", Modifier.weight(1f), onClick = {
+                            writerText = ""; writerBold = false; writerItalic = false; writerFontSize = 12; writerMarginMm = 25
+                            writerFileName = "Dokumen Baru.txt"; statusMessage = ""; showWriter = true
+                        })
+                        OfficeToolCard("▦", "Sheets", "Spreadsheet • XLSX / CSV", Modifier.weight(1f), onClick = {
+                            sheetRows = listOf(listOf("", "", ""), listOf("", "", ""), listOf("", "", ""))
+                            sheetFormats = emptyMap(); workbookSheets = listOf(XlsxSheet("Sheet1", sheetRows))
+                            statusMessage = ""; showSheets = true
+                        })
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OfficeToolCard("▤", "Slides", "Presentasi • PPTX", Modifier.weight(1f), onClick = {
+                            presentationSlides = listOf(OfficeSlide("Presentasi Baru", ""))
+                            statusMessage = ""; showSlides = true
+                        })
+                        OfficeToolCard("▧", "PDF", "Pembaca dokumen PDF", Modifier.weight(1f), onClick = {
+                            openDocument.launch(arrayOf("application/pdf"))
+                        })
+                    }
                 }
                 Text("Akses file", fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
