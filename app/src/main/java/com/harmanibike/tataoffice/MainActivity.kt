@@ -403,6 +403,8 @@ private fun SheetsScreen(
     var activeTab by remember { mutableIntStateOf(0) }
     var renameValue by remember { mutableStateOf("Sheet1") }
     var clipboardCell by remember { mutableStateOf<String?>(null) }
+    var undoHistory by remember { mutableStateOf<List<List<SheetTab>>>(emptyList()) }
+    var redoHistory by remember { mutableStateOf<List<List<SheetTab>>>(emptyList()) }
     val active = tabs.getOrNull(activeTab) ?: SheetTab("Sheet1", rows, formats)
     val gridRows = active.rows
     val gridFormats = active.formats
@@ -424,6 +426,10 @@ private fun SheetsScreen(
         val updated = tabs.mapIndexed { index, tab ->
             if (index == activeTab) tab.copy(rows = newRows, formats = newFormats) else tab
         }
+        if (updated != tabs) {
+            undoHistory = (undoHistory + listOf(tabs)).takeLast(50)
+            redoHistory = emptyList()
+        }
         tabs = updated
         onWorkbookChange(updated.map { XlsxSheet(it.name, it.rows, it.formats) })
         // Keep the parent document state synchronized so CSV export always saves the active sheet.
@@ -435,6 +441,32 @@ private fun SheetsScreen(
         }
         replaceActive(newRows = changed)
         onCellChange(row, column, value)
+    }
+    fun undoChange() {
+        val previous = undoHistory.lastOrNull() ?: return
+        redoHistory = (redoHistory + listOf(tabs)).takeLast(50)
+        undoHistory = undoHistory.dropLast(1)
+        tabs = previous
+        activeTab = activeTab.coerceIn(0, tabs.lastIndex)
+        val target = tabs[activeTab]
+        selectedRow = selectedRow.coerceIn(0, (target.rows.size - 1).coerceAtLeast(0))
+        selectedColumn = selectedColumn.coerceIn(0, ((target.rows.maxOfOrNull { it.size } ?: 1) - 1).coerceAtLeast(0))
+        renameValue = target.name
+        onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats) })
+        onLoadSheet(target.rows, target.formats)
+    }
+    fun redoChange() {
+        val next = redoHistory.lastOrNull() ?: return
+        undoHistory = (undoHistory + listOf(tabs)).takeLast(50)
+        redoHistory = redoHistory.dropLast(1)
+        tabs = next
+        activeTab = activeTab.coerceIn(0, tabs.lastIndex)
+        val target = tabs[activeTab]
+        selectedRow = selectedRow.coerceIn(0, (target.rows.size - 1).coerceAtLeast(0))
+        selectedColumn = selectedColumn.coerceIn(0, ((target.rows.maxOfOrNull { it.size } ?: 1) - 1).coerceAtLeast(0))
+        renameValue = target.name
+        onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats) })
+        onLoadSheet(target.rows, target.formats)
     }
     fun chooseTab(index: Int) {
         activeTab = index
@@ -516,6 +548,8 @@ private fun SheetsScreen(
                     OutlinedButton(onClick = { replaceActive(newFormats = gridFormats + (selectedAddress to format)); onFormatChange(selectedAddress, format) }) { Text(format) }
                 }
             }
+            OutlinedButton(onClick = { undoChange() }, enabled = undoHistory.isNotEmpty()) { Text("Urungkan") }
+            OutlinedButton(onClick = { redoChange() }, enabled = redoHistory.isNotEmpty()) { Text("Ulangi") }
             OutlinedButton(onClick = { clipboardCell = selectedValue }) { Text("Salin") }
             OutlinedButton(onClick = { clipboardCell = selectedValue; updateCell(selectedRow, selectedColumn, "") }) { Text("Potong") }
             OutlinedButton(onClick = { clipboardCell?.let { updateCell(selectedRow, selectedColumn, it) } }, enabled = clipboardCell != null) { Text("Tempel") }
