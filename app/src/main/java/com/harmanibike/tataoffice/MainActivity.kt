@@ -667,8 +667,9 @@ private fun WriterScreen(
     var showFindReplace by remember { mutableStateOf(false) }
     var writerRibbonTab by remember { mutableStateOf("Home") }
     var findStatus by remember { mutableStateOf("") }
-    val history = remember { mutableStateListOf(text) }
-    var historyIndex by remember { mutableIntStateOf(0) }
+    // Keep undo history isolated per document; switching files must not reuse the previous document's edits.
+    val history = remember(fileName) { mutableStateListOf(text) }
+    var historyIndex by remember(fileName) { mutableIntStateOf(0) }
     fun changeText(next: String) {
         if (next == text) return
         while (history.lastIndex > historyIndex) history.removeAt(history.lastIndex)
