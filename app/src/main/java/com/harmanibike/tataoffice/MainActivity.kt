@@ -82,7 +82,8 @@ private fun AOfficeApp() {
     var showWriter by remember { mutableStateOf(false) }
     var showSheets by remember { mutableStateOf(false) }
     var showSlides by remember { mutableStateOf(false) }
-    var presentationSlides by remember { mutableStateOf(listOf(OfficeSlide("Presentasi Baru", ""))) }\n    var presentationTheme by remember { mutableStateOf(SlideTheme("Indigo", "FFFFFF", "EEF2FF", "312E81", "4F46E5")) }
+    var presentationSlides by remember { mutableStateOf(listOf(OfficeSlide("Presentasi Baru", ""))) }
+    var presentationTheme by remember { mutableStateOf(SlideTheme("Indigo", "FFFFFF", "EEF2FF", "312E81", "4F46E5")) }
     var showVectorStudio by remember { mutableStateOf(false) }
     var vectorItems by remember { mutableStateOf(CdrStudioCodec.newDocument().toList()) }
     var pendingSvg by remember { mutableStateOf("") }
