@@ -32,9 +32,20 @@ object FormulaEngine {
     ): String? {
         val match = Regex("""^([A-Za-z]+)\((.*)\)$""").matchEntire(expression.trim()) ?: return evaluateArithmetic(expression, rows, visiting)
         val function = match.groupValues[1].uppercase()
+        val args = splitArguments(match.groupValues[2])
+        if (function == "IF") {
+            if (args.size !in 2..3) return null
+            val condition = evaluateCondition(args[0], rows, visiting) ?: return null
+            val selected = if (condition) args[1] else args.getOrElse(2) { "FALSE" }
+            return resolveArgument(selected, rows, visiting)
+        }
+        if (function == "IFERROR") {
+            if (args.size != 2) return null
+            val primary = resolveArgument(args[0], rows, visiting)
+            return if (primary == null || primary.startsWith("#")) resolveArgument(args[1], rows, visiting) else primary
+        }
         if (function !in setOf("SUM", "AVERAGE", "MIN", "MAX", "COUNT", "ABS", "ROUND", "SQRT", "POWER")) return null
         val values = mutableListOf<Double>()
-        val args = splitArguments(match.groupValues[2])
         for (arg in args) {
             val range = Regex("""^([A-Z]+[0-9]+):([A-Z]+[0-9]+)$""", RegexOption.IGNORE_CASE).matchEntire(arg.trim())
             if (range != null) {
@@ -85,6 +96,42 @@ object FormulaEngine {
             else -> return null
         }
         return format(result)
+    }
+
+    private fun evaluateCondition(source: String, rows: List<List<String>>, visiting: MutableSet<String>): Boolean? {
+        val operators = listOf(">=", "<=", "<>", "=", ">", "<")
+        val operator = operators.firstOrNull { source.contains(it) } ?: return null
+        val parts = source.split(operator, limit = 2)
+        if (parts.size != 2) return null
+        val left = resolveArgument(parts[0], rows, visiting) ?: return null
+        val right = resolveArgument(parts[1], rows, visiting) ?: return null
+        val leftNumber = left.toDoubleOrNull()
+        val rightNumber = right.toDoubleOrNull()
+        val comparison = if (leftNumber != null && rightNumber != null) {
+            leftNumber.compareTo(rightNumber)
+        } else {
+            left.compareTo(right, ignoreCase = true)
+        }
+        return when (operator) {
+            ">=" -> comparison >= 0
+            "<=" -> comparison <= 0
+            "<>" -> comparison != 0
+            "=" -> comparison == 0
+            ">" -> comparison > 0
+            "<" -> comparison < 0
+            else -> null
+        }
+    }
+
+    private fun resolveArgument(source: String, rows: List<List<String>>, visiting: MutableSet<String>): String? {
+        val value = source.trim()
+        if (value.length >= 2 && value.first() == '"' && value.last() == '"') {
+            return value.substring(1, value.length - 1).replace("\"\"", "\"")
+        }
+        val reference = parseReference(value)
+        if (reference != null) return evaluateCell(rows, reference.first, reference.second, visiting)
+        if (value.startsWith("=")) return evaluateFormula(value.drop(1), rows, visiting)
+        return value
     }
 
     private fun evaluateArithmetic(
