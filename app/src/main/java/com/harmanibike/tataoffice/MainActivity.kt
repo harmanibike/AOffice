@@ -716,19 +716,20 @@ private fun SheetsScreen(
                 }
             }, enabled = tabs.size > 1) { Text("Hapus") }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            OutlinedTextField(value = renameValue, onValueChange = { renameValue = it.take(31) },
-                modifier = Modifier.weight(1f), singleLine = true, label = { Text("Nama sheet aktif") })
-            OutlinedButton(onClick = {
-                val clean = renameValue.trim().ifBlank { active.name }.replace(Regex("[\\\\/?*\\[\\]:]"), "_")
-                tabs = tabs.mapIndexed { index, tab -> if (index == activeTab) tab.copy(name = clean) else tab }
-                onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats) })
-                renameValue = clean
-            }) { Text("Ubah") }
+        if (ribbonTab == "Insert") {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                OutlinedTextField(value = renameValue, onValueChange = { renameValue = it.take(31) },
+                    modifier = Modifier.weight(1f), singleLine = true, label = { Text("Nama sheet aktif") })
+                OutlinedButton(onClick = {
+                    val clean = renameValue.trim().ifBlank { active.name }.replace(Regex("[\\\\/?*\\[\\]:]"), "_")
+                    tabs = tabs.mapIndexed { index, tab -> if (index == activeTab) tab.copy(name = clean) else tab }
+                    onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats) })
+                    renameValue = clean
+                }) { Text("Ubah nama") }
+            }
         }
-        if (status.isNotBlank()) Text(status, color = activeColor, fontSize = 12.sp)
-        Text("Sheet dapat ditambah, dipilih, diubah nama, dan dihapus. Ekspor XLSX menyimpan seluruh sheet; CSV hanya sheet aktif. Rumus offline: SUM, AVERAGE, MIN, MAX, COUNT, COUNTA, COUNTBLANK, COUNTIF, SUMIF, AVERAGEIF, SUMPRODUCT, IF, IFERROR, AND, OR, NOT, PRODUCT, MOD, ABS, ROUND, ROUNDUP, ROUNDDOWN, INT, TRUNC, SQRT, POWER, CONCAT, LEN, LEFT, RIGHT, UPPER, LOWER, TRIM.",
-            fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (status.isNotBlank()) Text(status, color = activeColor, fontSize = 11.sp)
+
     }
 }
 
