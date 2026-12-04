@@ -345,7 +345,7 @@ private fun AOfficeApp() {
                         Text(statusMessage, Modifier.padding(12.dp), color = MaterialTheme.colorScheme.onSecondaryContainer, fontSize = 13.sp)
                     }
                 }
-                Text("AOffice 0.6.1 • Bekerja offline • File tersimpan di perangkat",
+                Text("AOffice 0.6.2 • Bekerja offline • File tersimpan di perangkat",
                     color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
             }
         }
@@ -372,6 +372,7 @@ private fun SheetsScreen(
 ) {
     var selectedRow by remember { mutableIntStateOf(0) }
     var selectedColumn by remember { mutableIntStateOf(0) }
+    var ribbonTab by remember { mutableStateOf("Home") }
     var tabs by remember(initialSheets) { mutableStateOf(initialSheets.map { SheetTab(it.name, it.rows, it.formats) }.ifEmpty { listOf(SheetTab("Sheet1", rows, formats)) }) }
     var activeTab by remember { mutableIntStateOf(0) }
     var renameValue by remember { mutableStateOf("Sheet1") }
@@ -425,6 +426,19 @@ private fun SheetsScreen(
                 Button(onClick = { onSaveXlsx(tabs.map { XlsxSheet(it.name, it.rows, it.formats) }) }) { Text("XLSX") }
             }
         }
+        OfficeRibbon(
+            tabs = listOf("File", "Home", "Insert", "Formulas", "Data", "View"),
+            selected = ribbonTab,
+            onSelect = { ribbonTab = it },
+            commands = when (ribbonTab) {
+                "File" -> listOf("Buka", "Simpan CSV", "Simpan XLSX")
+                "Insert" -> listOf("Baris", "Kolom", "Sheet")
+                "Formulas" -> listOf("fx", "SUM", "AVERAGE", "MIN", "MAX", "COUNT")
+                "Data" -> listOf("Format angka", "Rupiah", "Persen", "Kelola sheet")
+                "View" -> listOf("Grid", "Sel aktif", "Lembar kerja")
+                else -> listOf("Potong", "Salin", "Tempel", "Format sel", "Tambah baris", "Tambah kolom")
+            }
+        )
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("${gridRows.size} baris  •  $columnCount kolom", fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -591,6 +605,7 @@ private fun WriterScreen(
     var findText by remember { mutableStateOf("") }
     var replaceText by remember { mutableStateOf("") }
     var showFindReplace by remember { mutableStateOf(false) }
+    var writerRibbonTab by remember { mutableStateOf("Home") }
     var findStatus by remember { mutableStateOf("") }
     val history = remember { mutableStateListOf(text) }
     var historyIndex by remember { mutableIntStateOf(0) }
@@ -616,6 +631,20 @@ private fun WriterScreen(
         OutlinedButton(onClick = onSaveDocx, modifier = Modifier.fillMaxWidth()) { Text("Simpan sebagai DOCX (Word)") }
         Text("Writer", fontSize = 26.sp, fontWeight = FontWeight.Bold)
         Text(fileName, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        OfficeRibbon(
+            tabs = listOf("File", "Home", "Insert", "Layout", "References", "Review", "View"),
+            selected = writerRibbonTab,
+            onSelect = { writerRibbonTab = it },
+            commands = when (writerRibbonTab) {
+                "File" -> listOf("Dokumen baru", "Buka", "Simpan TXT", "Ekspor DOCX")
+                "Insert" -> listOf("Tabel", "Gambar", "Nomor halaman", "Header", "Footer")
+                "Layout" -> listOf("Ukuran A4", "Margin", "Orientasi", "Kolom")
+                "References" -> listOf("Daftar isi", "Catatan kaki", "Referensi")
+                "Review" -> listOf("Ejaan", "Cari", "Ganti", "Word count")
+                "View" -> listOf("Tampilan halaman", "Zoom", "Navigasi")
+                else -> listOf("Undo", "Redo", "Bold", "Italic", "Ukuran font", "Paragraf")
+            }
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             OutlinedButton(onClick = {
                 if (canUndo) { historyIndex--; onTextChange(history[historyIndex]) }
