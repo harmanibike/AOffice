@@ -68,9 +68,13 @@ object PptxCodec {
 @Composable
 fun SlidesStudioScreen(slides: List<OfficeSlide>, onSlidesChange: (List<OfficeSlide>) -> Unit, onExport: (SlideTheme) -> Unit, onBack: () -> Unit) {
     var selected by remember { mutableIntStateOf(0) }
-    var ribbonTab by remember { mutableStateOf("Home") }\n    var selectedTheme by remember { mutableStateOf(slideThemes.first()) }
+    var ribbonTab by remember { mutableStateOf("Home") }
+    var selectedTheme by remember { mutableStateOf(slideThemes.first()) }
     val current = slides.getOrNull(selected) ?: OfficeSlide("Presentasi Baru", "")
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val screenWidthDp = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+    val wideWorkspace = screenWidthDp >= 840
+    Column(Modifier.fillMaxSize().padding(horizontal = if (wideWorkspace) 28.dp else if (screenWidthDp <= 360) 8.dp else 14.dp,
+        vertical = if (wideWorkspace) 18.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             OutlinedButton(onClick = onBack) { Text("Kembali") }
             Text("AOffice Slides", fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -91,19 +95,25 @@ fun SlidesStudioScreen(slides: List<OfficeSlide>, onSlidesChange: (List<OfficeSl
                 else -> listOf("Slide baru", "Judul", "Isi", "Duplikat", "Hapus")
             }
         )
-        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+        Card(Modifier.fillMaxWidth(if (wideWorkspace) 0.92f else 1f), shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).padding(14.dp)) {
                 Text("Pratinjau slide ${selected + 1}", fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
                 Surface(Modifier.fillMaxWidth().aspectRatio(16f / 9f), color = Color(android.graphics.Color.parseColor("#${selectedTheme.background}")), shape = RoundedCornerShape(10.dp)) {
                     Column(Modifier.fillMaxSize().background(Color(android.graphics.Color.parseColor("#${selectedTheme.panel}")), RoundedCornerShape(10.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(current.title.ifBlank { "Judul slide" }, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                        Text(current.body.ifBlank { "Isi presentasi..." }, fontSize = 15.sp)
+                        Text(current.title.ifBlank { "Judul slide" }, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color(android.graphics.Color.parseColor("#${selectedTheme.title}")))
+                        Text(current.body.ifBlank { "Isi presentasi..." }, fontSize = 15.sp, color = if (selectedTheme.name == "Dark") Color.White else Color.DarkGray)
                     }
                 }
             }
         }
-        Text("Tema presentasi", fontWeight = FontWeight.SemiBold)\n        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {\n            slideThemes.forEach { theme ->\n                OutlinedButton(onClick = { selectedTheme = theme }, enabled = selectedTheme.name != theme.name) { Text(theme.name) }\n            }\n        }\n        OutlinedTextField(value = current.title, onValueChange = { v -> onSlidesChange(slides.mapIndexed { i, s -> if (i == selected) s.copy(title = v) else s }) }, modifier = Modifier.fillMaxWidth(), label = { Text("Judul slide") }, singleLine = true)
+        Text("Tema presentasi", fontWeight = FontWeight.SemiBold)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            slideThemes.forEach { theme ->
+                OutlinedButton(onClick = { selectedTheme = theme }, enabled = selectedTheme.name != theme.name) { Text(theme.name) }
+            }
+        }
+        OutlinedTextField(value = current.title, onValueChange = { v -> onSlidesChange(slides.mapIndexed { i, s -> if (i == selected) s.copy(title = v) else s }) }, modifier = Modifier.fillMaxWidth(), label = { Text("Judul slide") }, singleLine = true)
         OutlinedTextField(value = current.body, onValueChange = { v -> onSlidesChange(slides.mapIndexed { i, s -> if (i == selected) s.copy(body = v) else s }) }, modifier = Modifier.weight(1f).fillMaxWidth(), label = { Text("Isi slide (satu baris per poin)") })
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedButton(onClick = { selected = (selected - 1).coerceAtLeast(0) }, enabled = selected > 0) { Text("‹") }
