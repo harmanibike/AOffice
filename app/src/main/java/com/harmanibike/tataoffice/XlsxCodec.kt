@@ -14,18 +14,25 @@ object XlsxCodec {
 
     fun readDocument(bytes: ByteArray): XlsxDocument {
         val entries = mutableMapOf<String, String>()
+        val required = setOf("xl/worksheets/sheet1.xml", "xl/sharedStrings.xml", "xl/styles.xml")
         ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: break
-                if (!entry.isDirectory && entry.name in setOf("xl/worksheets/sheet1.xml", "xl/sharedStrings.xml", "xl/styles.xml")) {
+                if (!entry.isDirectory && entry.name in required) {
                     entries[entry.name] = zip.readBytes().toString(Charsets.UTF_8)
                 }
                 zip.closeEntry()
             }
         }
         val sheet = entries["xl/worksheets/sheet1.xml"] ?: error("Sheet pertama XLSX tidak ditemukan")
-        val shared = entries["xl/sharedStrings.xml"]?.let(::readSharedStrings).orEmpty()
-        val styleMap = readStyles(entries["xl/styles.xml"].orEmpty())
+        return parseSheet(sheet, entries["xl/sharedStrings.xml"].orEmpty(), entries["xl/styles.xml"].orEmpty())
+    }
+
+    private fun parseSheet(sheet: String, sharedXml: String, stylesXml: String): XlsxDocument {
+        val shared = sharedXml.takeIf { it.isNotEmpty() }?.let(::readSharedStrings).orEmpty()
+        val styleMap = readStyles(stylesXml)
+        val shared = shared
+        val styleMap = styleMap
         val data = sortedMapOf<Int, MutableMap<Int, String>>()
         val formats = mutableMapOf<String, String>()
         val rowRegex = Regex("<row\\b[^>]*>(.*?)</row>", setOf(RegexOption.DOT_MATCHES_ALL))
@@ -54,6 +61,8 @@ object XlsxCodec {
         val maxCol = data.values.maxOfOrNull { it.keys.maxOrNull() ?: 1 } ?: 1
         val rows = (1..maxRow).map { r -> (1..maxCol).map { c -> data[r]?.get(c).orEmpty() } }
         return XlsxDocument(rows, formats)
+    }
+
     }
 
     fun write(rows: List<List<String>>, formats: Map<String, String> = emptyMap()): ByteArray {
@@ -88,22 +97,28 @@ object XlsxCodec {
 
 
     fun readWorkbook(bytes: ByteArray): List<XlsxSheet> {
+        // Ignore media, drawings, thumbnails and other ZIP parts not needed to populate the grid.
         val entries = mutableMapOf<String, ByteArray>()
         ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: break
-                if (!entry.isDirectory) entries[entry.name] = zip.readBytes()
+                val name = entry.name
+                val needed = name == "xl/workbook.xml" ||
+                    name == "xl/_rels/workbook.xml.rels" ||
+                    name == "xl/sharedStrings.xml" ||
+                    name == "xl/styles.xml" ||
+                    (name.startsWith("xl/worksheets/") && name.endsWith(".xml"))
+                if (!entry.isDirectory && needed) entries[name] = zip.readBytes()
                 zip.closeEntry()
             }
         }
         val workbook = entries["xl/workbook.xml"]?.toString(Charsets.UTF_8)
             ?: return listOf(XlsxSheet("Sheet1", readDocument(bytes).rows, readDocument(bytes).formats))
         val rels = entries["xl/_rels/workbook.xml.rels"]?.toString(Charsets.UTF_8).orEmpty()
-        val relMap = Regex("""<Relationship\b([^>]*)/?>""").findAll(rels).associate { match ->
+        val relMap = Regex("""<Relationship\\b([^>]*)/?>""").findAll(rels).associate { match ->
             val attrs = match.groupValues[1]
             val id = Regex("""Id="([^"]+)"""").find(attrs)?.groupValues?.get(1).orEmpty()
             val target = Regex("""Target="([^"]+)"""").find(attrs)?.groupValues?.get(1).orEmpty()
-            // Resolve package paths safely for different XLSX producers.
             val packagePath = if (target.startsWith("/")) target.removePrefix("/") else "xl/$target"
             val normalized = mutableListOf<String>()
             packagePath.split('/').forEach { segment ->
@@ -115,23 +130,28 @@ object XlsxCodec {
             }
             id to normalized.joinToString("/")
         }
-        val sheetMatches = Regex("""<sheet\b([^>]*)/?>""").findAll(workbook).toList()
-        if (sheetMatches.isEmpty()) return listOf(XlsxSheet("Sheet1", readDocument(bytes).rows, readDocument(bytes).formats))
-        return sheetMatches.mapIndexedNotNull { index, match ->
+        val sheetMatches = Regex("""<sheet\\b([^>]*)/?>""").findAll(workbook).toList()
+        if (sheetMatches.isEmpty()) {
+            val fallback = readDocument(bytes)
+            return listOf(XlsxSheet("Sheet1", fallback.rows, fallback.formats))
+        }
+        val sharedXml = entries["xl/sharedStrings.xml"]?.toString(Charsets.UTF_8).orEmpty()
+        val stylesXml = entries["xl/styles.xml"]?.toString(Charsets.UTF_8).orEmpty()
+        val result = sheetMatches.mapIndexedNotNull { index, match ->
             val attrs = match.groupValues[1]
-            val name = Regex("""name="([^"]+)"""").find(attrs)?.groupValues?.get(1)?.let(::decode) ?: "Sheet" + (index + 1)
-            val rid = Regex("""r:id="([^"]+)"""").find(attrs)?.groupValues?.get(1) ?: return@mapIndexedNotNull null
+            val name = Regex("""name="([^"]+)"""").find(attrs)?.groupValues?.get(1)?.let(::decode)
+                ?: "Sheet" + (index + 1)
+            val rid = Regex("""r:id="([^"]+)"""").find(attrs)?.groupValues?.get(1)
+                ?: return@mapIndexedNotNull null
             val target = relMap[rid] ?: return@mapIndexedNotNull null
-            val sheetXml = entries[target] ?: return@mapIndexedNotNull null
-            val one = ByteArrayOutputStream()
-            ZipOutputStream(one).use { out ->
-                add(out, "xl/worksheets/sheet1.xml", sheetXml.toString(Charsets.UTF_8))
-                entries["xl/sharedStrings.xml"]?.let { add(out, "xl/sharedStrings.xml", it.toString(Charsets.UTF_8)) }
-                entries["xl/styles.xml"]?.let { add(out, "xl/styles.xml", it.toString(Charsets.UTF_8)) }
-            }
-            val doc = readDocument(one.toByteArray())
+            val sheetXml = entries[target]?.toString(Charsets.UTF_8)
+                ?: return@mapIndexedNotNull null
+            val doc = parseSheet(sheetXml, sharedXml, stylesXml)
             XlsxSheet(name, doc.rows, doc.formats)
-        }.ifEmpty { listOf(XlsxSheet("Sheet1", readDocument(bytes).rows, readDocument(bytes).formats)) }
+        }
+        if (result.isNotEmpty()) return result
+        val fallback = readDocument(bytes)
+        return listOf(XlsxSheet("Sheet1", fallback.rows, fallback.formats))
     }
 
     fun writeWorkbook(sheets: List<XlsxSheet>): ByteArray {
