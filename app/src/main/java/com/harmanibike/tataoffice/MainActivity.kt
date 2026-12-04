@@ -28,7 +28,12 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.awaitPointerEventScope
+import androidx.compose.ui.input.pointer.consume
+import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
@@ -438,6 +443,7 @@ private fun SheetsScreen(
 ) {
     var selectedRow by remember { mutableIntStateOf(0) }
     var selectedColumn by remember { mutableIntStateOf(0) }
+    var sheetZoom by remember { mutableStateOf(1f) }
     var ribbonTab by remember { mutableStateOf("Home") }
     var tabs by remember(initialSheets) { mutableStateOf(initialSheets.map { SheetTab(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells) }.ifEmpty { listOf(SheetTab("Sheet1", rows, formats)) }) }
     var activeTab by remember { mutableIntStateOf(0) }
@@ -473,12 +479,11 @@ private fun SheetsScreen(
     val verticalGrid = rememberScrollState()
     val columnCount = gridRows.maxOfOrNull { it.size } ?: 1
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
-    val rowHeaderWidth = when { screenWidthDp <= 360 -> 36.dp; screenWidthDp >= 700 -> 52.dp; else -> 48.dp }
+    val rowHeaderWidth = (when { screenWidthDp <= 360 -> 36.dp; screenWidthDp >= 700 -> 52.dp; else -> 48.dp }) * sheetZoom
     // Isi lebar layar untuk beberapa kolom pertama; workbook lebar tetap dapat digeser seperti Excel.
     val visibleFitColumns = columnCount.coerceIn(1, 4)
-    val cellWidth = maxOf(92, ((screenWidthDp - rowHeaderWidth.value.toInt() - 8) / visibleFitColumns))
-        .coerceAtMost(if (screenWidthDp >= 700) 220 else screenWidthDp)
-        .dp
+    val cellWidth = (maxOf(92, ((screenWidthDp - rowHeaderWidth.value.toInt() - 8) / visibleFitColumns))
+        .coerceAtMost(if (screenWidthDp >= 700) 220 else screenWidthDp)).dp * sheetZoom
     val isTabletLayout = screenWidthDp >= 700
     val borderColor = MaterialTheme.colorScheme.outlineVariant
     val activeColor = MaterialTheme.colorScheme.primary
@@ -967,13 +972,24 @@ private fun SheetsScreen(
                 }
             }
         }
-        Column(modifier = Modifier.weight(1f).fillMaxWidth()) {
+        Column(modifier = Modifier.weight(1f).fillMaxWidth()
+            .pointerInput(Unit) { detectTransformGestures { _, _, zoomChange, _ ->
+                sheetZoom = (sheetZoom * zoomChange).coerceIn(0.55f, 2.25f)
+            } }
+            .pointerInput(Unit) { awaitPointerEventScope { while (true) {
+                val event = awaitPointerEvent()
+                if (event.type == PointerEventType.Scroll && event.keyboardModifiers.isCtrlPressed) {
+                    val delta = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
+                    sheetZoom = (sheetZoom - delta * 0.05f).coerceIn(0.55f, 2.25f)
+                    event.changes.forEach { it.consume() }
+                }
+            } } }) {
             Row(modifier = Modifier.horizontalScroll(horizontalGrid)) {
-                Box(modifier = Modifier.width(rowHeaderWidth).height(if (isTabletLayout) 34.dp else 28.dp)
+                Box(modifier = Modifier.width(rowHeaderWidth).height((if (isTabletLayout) 34.dp else 28.dp) * sheetZoom)
                     .background(MaterialTheme.colorScheme.surfaceVariant).border(0.5.dp, borderColor),
                     contentAlignment = androidx.compose.ui.Alignment.Center) { Text("⌗", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
                 repeat(columnCount) { column ->
-                    Box(modifier = Modifier.width((customColumnWidths[column] ?: cellWidth.value.toInt()).dp).height(if (isTabletLayout) 34.dp else 28.dp)
+                    Box(modifier = Modifier.width((customColumnWidths[column] ?: cellWidth.value.toInt()).dp * sheetZoom).height((if (isTabletLayout) 34.dp else 28.dp) * sheetZoom)
                         .background(MaterialTheme.colorScheme.surfaceVariant).border(0.5.dp, borderColor),
                         contentAlignment = androidx.compose.ui.Alignment.Center) {
                         Text(sheetColumnName(column + 1), fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -1004,7 +1020,7 @@ private fun SheetsScreen(
                                 .coerceAtLeast(1).coerceAtMost(10)
                             (lines * 18 + 8).coerceAtLeast(baseRowHeight)
                         } ?: baseRowHeight
-                        val sharedRowHeight = (customRowHeights[rowIndex] ?: calculatedRowHeight).coerceIn(28, 180).dp
+                        val sharedRowHeight = (customRowHeights[rowIndex] ?: calculatedRowHeight).coerceIn(28, 180).dp * sheetZoom
                         Box(modifier = Modifier.width(rowHeaderWidth).height(sharedRowHeight)
                             .background(MaterialTheme.colorScheme.surfaceVariant).border(0.5.dp, borderColor),
                             contentAlignment = androidx.compose.ui.Alignment.Center) {
@@ -1055,7 +1071,7 @@ private fun SheetsScreen(
                             val isSelected = selectedRow == rowIndex && selectedColumn == columnIndex
                             val rowHeight = sharedRowHeight
                             val mergedWidth = (span.first..span.last).sumOf { customColumnWidths[it] ?: cellWidth.value.toInt() }
-                            val columnWidth = mergedWidth.dp
+                            val columnWidth = mergedWidth.dp * sheetZoom
                             Box(modifier = Modifier.width(columnWidth).height(rowHeight)
                                 .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f) else MaterialTheme.colorScheme.surface)
                                 .border(if (isSelected) 1.5.dp else 0.5.dp, if (isSelected) activeColor else borderColor)
