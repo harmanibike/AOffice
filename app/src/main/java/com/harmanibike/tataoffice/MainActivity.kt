@@ -893,6 +893,18 @@ private fun SheetsScreen(
                 Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Text("Kolom ${sheetColumnName(selectedColumn + 1)}", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    OutlinedButton(onClick = {
+                        val longest = gridRows.maxOfOrNull { it.getOrNull(selectedColumn).orEmpty().length } ?: 0
+                        val fitted = ((longest.coerceAtMost(42) * 7) + 28).coerceIn(72, 320)
+                        updateDimensions(widths = customColumnWidths + (selectedColumn to fitted))
+                    }) { Text("Otomatis") }
+                    OutlinedButton(onClick = {
+                        val fittedWidths = (0 until columnCount).associateWith { col ->
+                            val longest = gridRows.maxOfOrNull { it.getOrNull(col).orEmpty().length } ?: 0
+                            ((longest.coerceAtMost(42) * 7) + 28).coerceIn(72, 320)
+                        }
+                        updateDimensions(widths = fittedWidths)
+                    }) { Text("Semua kolom") }
                     OutlinedButton(onClick = { updateDimensions(widths = customColumnWidths + (selectedColumn to ((customColumnWidths[selectedColumn] ?: cellWidth.value.toInt()) - 16).coerceAtLeast(48))) }) { Text("− Lebar") }
                     OutlinedButton(onClick = { updateDimensions(widths = customColumnWidths + (selectedColumn to ((customColumnWidths[selectedColumn] ?: cellWidth.value.toInt()) + 16).coerceAtMost(320))) }) { Text("+ Lebar") }
                     OutlinedButton(onClick = { updateDimensions(widths = customColumnWidths - selectedColumn) }) { Text("Reset") }
