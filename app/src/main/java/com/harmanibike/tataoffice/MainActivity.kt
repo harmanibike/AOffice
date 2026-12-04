@@ -833,7 +833,10 @@ private fun PdfReaderScreen(uri: Uri, fileName: String, onBack: () -> Unit) {
     val pageBitmap by produceState<Bitmap?>(initialValue = null, key1 = uri, key2 = pageIndex) {
         value = withContext(Dispatchers.IO) { renderPdfPage(context, uri, pageIndex) }
     }
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val screenWidthDp = LocalConfiguration.current.screenWidthDp
+    val wideWorkspace = screenWidthDp >= 840
+    Column(modifier = Modifier.fillMaxSize().padding(horizontal = if (wideWorkspace) 28.dp else if (screenWidthDp <= 360) 8.dp else 14.dp,
+        vertical = if (wideWorkspace) 18.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             OutlinedButton(onClick = onBack) { Text("Kembali") }
             Text(if (pageCount > 0) "${pageIndex + 1} / $pageCount" else "Memuat PDF",
@@ -853,7 +856,8 @@ private fun PdfReaderScreen(uri: Uri, fileName: String, onBack: () -> Unit) {
         )
         if (pageBitmap != null) {
             Image(bitmap = pageBitmap!!.asImageBitmap(), contentDescription = "Halaman ${pageIndex + 1}",
-                modifier = Modifier.weight(1f).fillMaxWidth())
+                modifier = Modifier.weight(1f).fillMaxWidth(if (wideWorkspace) 0.78f else 1f)
+                    .align(if (wideWorkspace) androidx.compose.ui.Alignment.CenterHorizontally else androidx.compose.ui.Alignment.Start))
         } else {
             Text(if (pageCount == 0) "Tidak dapat membuka PDF atau file tidak memiliki halaman." else "Memuat halaman PDF…",
                 modifier = Modifier.weight(1f))
