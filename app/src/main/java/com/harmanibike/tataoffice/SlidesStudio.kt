@@ -73,8 +73,9 @@ fun SlidesStudioScreen(slides: List<OfficeSlide>, onSlidesChange: (List<OfficeSl
     val current = slides.getOrNull(selected) ?: OfficeSlide("Presentasi Baru", "")
     val screenWidthDp = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
     val wideWorkspace = screenWidthDp >= 840
-    Column(Modifier.fillMaxSize().padding(horizontal = if (wideWorkspace) 28.dp else if (screenWidthDp <= 360) 8.dp else 14.dp,
-        vertical = if (wideWorkspace) 18.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxSize().background(Color(0xFFF4F6F8))
+        .padding(horizontal = if (wideWorkspace) 28.dp else if (screenWidthDp <= 360) 8.dp else 14.dp,
+            vertical = if (wideWorkspace) 18.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             OutlinedButton(onClick = onBack) { Text("Kembali") }
             Text("AOffice Slides", fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -95,8 +96,14 @@ fun SlidesStudioScreen(slides: List<OfficeSlide>, onSlidesChange: (List<OfficeSl
                 else -> listOf("Slide baru", "Judul", "Isi", "Duplikat", "Hapus")
             }
         )
-        Card(Modifier.fillMaxWidth(if (wideWorkspace) 0.92f else 1f), shape = RoundedCornerShape(16.dp)) {
-            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).padding(14.dp)) {
+        Card(
+            Modifier.fillMaxWidth(if (wideWorkspace) 0.92f else 1f),
+            shape = RoundedCornerShape(8.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFDADCE0)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        ) {
+            Column(Modifier.fillMaxWidth().background(Color.White).padding(if (wideWorkspace) 20.dp else 12.dp)) {
                 Text("Pratinjau slide ${selected + 1}", fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
                 Surface(Modifier.fillMaxWidth().aspectRatio(16f / 9f), color = Color(android.graphics.Color.parseColor("#${selectedTheme.background}")), shape = RoundedCornerShape(10.dp)) {
