@@ -952,10 +952,10 @@ private fun SheetsScreen(
                             val width = customColumnWidths[col] ?: cellWidth.value.toInt()
                             val charsPerLine = (width / 7).coerceAtLeast(8)
                             val lines = ((row.getOrNull(col).orEmpty().length + charsPerLine - 1) / charsPerLine)
-                                .coerceAtLeast(1).coerceAtMost(5)
+                                .coerceAtLeast(1).coerceAtMost(10)
                             (lines * 18 + 8).coerceAtLeast(baseRowHeight)
                         } ?: baseRowHeight
-                        val sharedRowHeight = (customRowHeights[rowIndex] ?: calculatedRowHeight).coerceAtMost(120).dp
+                        val sharedRowHeight = (customRowHeights[rowIndex] ?: calculatedRowHeight).coerceIn(28, 180).dp
                         Box(modifier = Modifier.width(rowHeaderWidth).height(sharedRowHeight)
                             .background(MaterialTheme.colorScheme.surfaceVariant).border(0.5.dp, borderColor),
                             contentAlignment = androidx.compose.ui.Alignment.Center) {
@@ -1017,11 +1017,11 @@ private fun SheetsScreen(
                                     value = value,
                                     onValueChange = { updateCell(rowIndex, cellColumnIndex, it) },
                                     singleLine = false,
-                                    maxLines = 4,
+                                    maxLines = 10,
                                     textStyle = MaterialTheme.typography.bodySmall.copy(
                                         color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp
                                     ),
-                                    modifier = Modifier.fillMaxWidth().heightIn(min = (rowHeight - 4.dp), max = 116.dp).onFocusChanged { focus ->
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = (rowHeight - 4.dp), max = 176.dp).onFocusChanged { focus ->
                                         if (focus.isFocused) { selectedRow = rowIndex; selectedColumn = cellColumnIndex }
                                     }
                                 )
