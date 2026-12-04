@@ -58,7 +58,11 @@ object FormulaEngine {
             }
         }
         if (function in setOf("AND", "OR", "NOT")) {
-            val values = args.map { resolveArgument(it, rows, visiting) ?: return null }
+            val values = args.map { argument ->
+                val condition = evaluateCondition(argument, rows, visiting)
+                if (condition != null) condition.toString().uppercase()
+                else resolveArgument(argument, rows, visiting) ?: return null
+            }
             fun truth(value: String): Boolean? = when (value.trim().uppercase()) {
                 "TRUE" -> true
                 "FALSE", "" -> false
