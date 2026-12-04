@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -408,7 +409,7 @@ private fun AOfficeApp() {
     }
 }
 
-private data class SheetTab(val name: String, val rows: List<List<String>>, val formats: Map<String, String>)
+private data class SheetTab(val name: String, val rows: List<List<String>>, val formats: Map<String, String>, val hidden: Boolean = false, val protected: Boolean = false, val tabColor: Long = 0xFF217346)
 
 @Composable
 private fun SheetsScreen(
@@ -432,6 +433,7 @@ private fun SheetsScreen(
     var tabs by remember(initialSheets) { mutableStateOf(initialSheets.map { SheetTab(it.name, it.rows, it.formats) }.ifEmpty { listOf(SheetTab("Sheet1", rows, formats)) }) }
     var activeTab by remember { mutableIntStateOf(0) }
     var renameValue by remember { mutableStateOf("Sheet1") }
+    var workbookNotice by remember { mutableStateOf("") }
     var clipboardCell by remember { mutableStateOf<String?>(null) }
     var searchText by remember { mutableStateOf("") }
     var replaceText by remember { mutableStateOf("") }
@@ -469,6 +471,8 @@ private fun SheetsScreen(
         onLoadSheet(newRows, newFormats)
     }
     fun updateCell(row: Int, column: Int, value: String) {
+        if (active.protected) { workbookNotice = "Sheet dilindungi. Nonaktifkan proteksi untuk mengedit sel."; return }
+        workbookNotice = ""
         // Rows in imported workbooks can have different lengths. Extend the selected row
         // before writing so editing an apparently blank cell never silently loses input.
         val changed = gridRows.mapIndexed { r, oldRow ->
@@ -549,6 +553,31 @@ private fun SheetsScreen(
         val moved = updated.removeAt(activeTab)
         updated.add(destination, moved)
         publishWorkbook(updated, destination)
+    }
+    fun hideActiveSheet() {
+        if (tabs.count { !it.hidden } <= 1) { workbookNotice = "Workbook harus menyisakan minimal satu sheet terlihat."; return }
+        val updated = tabs.mapIndexed { index, tab -> if (index == activeTab) tab.copy(hidden = true) else tab }
+        val nextIndex = updated.indices.firstOrNull { !updated[it].hidden } ?: return
+        publishWorkbook(updated, nextIndex)
+        workbookNotice = "Sheet disembunyikan."
+    }
+    fun showHiddenSheets() {
+        val hidden = tabs.indices.filter { tabs[it].hidden }
+        if (hidden.isEmpty()) { workbookNotice = "Tidak ada sheet tersembunyi."; return }
+        val index = hidden.first()
+        val updated = tabs.mapIndexed { i, tab -> if (i == index) tab.copy(hidden = false) else tab }
+        publishWorkbook(updated, index)
+        workbookNotice = "Sheet " + tabs[index].name + " ditampilkan kembali."
+    }
+    fun toggleSheetProtection() {
+        val updated = tabs.mapIndexed { index, tab -> if (index == activeTab) tab.copy(protected = !tab.protected) else tab }
+        publishWorkbook(updated, activeTab)
+        workbookNotice = if (tabs[activeTab].protected) "Proteksi edit sheet diaktifkan." else "Proteksi edit sheet dinonaktifkan."
+    }
+    fun setActiveTabColor(color: Long) {
+        val updated = tabs.mapIndexed { index, tab -> if (index == activeTab) tab.copy(tabColor = color) else tab }
+        publishWorkbook(updated, activeTab)
+        workbookNotice = "Warna tab diperbarui."
     }
 
     Column(
@@ -855,8 +884,11 @@ private fun SheetsScreen(
         Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             tabs.forEachIndexed { index, tab ->
-                if (index == activeTab) Button(onClick = { chooseTab(index) }) { Text(tab.name) }
-                else OutlinedButton(onClick = { chooseTab(index) }) { Text(tab.name) }
+                if (!tab.hidden) {
+                    val tabLabel = if (tab.protected) "🔒 " + tab.name else tab.name
+                    if (index == activeTab) Button(onClick = { chooseTab(index) }) { Text(tabLabel, color = Color(tab.tabColor)) }
+                    else OutlinedButton(onClick = { chooseTab(index) }) { Text(tabLabel, color = Color(tab.tabColor)) }
+                }
             }
             OutlinedButton(onClick = {
                 val name = "Sheet${tabs.size + 1}"
@@ -879,6 +911,25 @@ private fun SheetsScreen(
                 }
             }, enabled = tabs.size > 1) { Text("Hapus") }
         }
+        if (ribbonTab == "View" || ribbonTab == "Review" || ribbonTab == "Insert") {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    OutlinedButton(onClick = { hideActiveSheet() }, enabled = !active.hidden) { Text("Sembunyikan sheet") }
+                    OutlinedButton(onClick = { showHiddenSheets() }, enabled = tabs.any { it.hidden }) { Text("Tampilkan sheet") }
+                    OutlinedButton(onClick = { toggleSheetProtection() }) {
+                        Text(if (active.protected) "Buka proteksi" else "Lindungi sheet")
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text("Warna tab", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    listOf(0xFF217346L, 0xFF4472C4L, 0xFFFFC000L, 0xFFC00000L, 0xFF7030A0L, 0xFF00A6A6L).forEach { color ->
+                        Surface(modifier = Modifier.size(25.dp).clickable { setActiveTabColor(color) },
+                            color = Color(color), shape = RoundedCornerShape(5.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, borderColor)) {}
+                    }
+                }
+            }
+        }
         if (ribbonTab == "Insert") {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 OutlinedTextField(value = renameValue, onValueChange = { renameValue = it.take(31) },
@@ -891,6 +942,7 @@ private fun SheetsScreen(
                 }) { Text("Ubah nama") }
             }
         }
+        if (workbookNotice.isNotBlank()) Text(workbookNotice, color = activeColor, fontSize = 11.sp)
         if (status.isNotBlank()) Text(status, color = activeColor, fontSize = 11.sp)
 
     }
