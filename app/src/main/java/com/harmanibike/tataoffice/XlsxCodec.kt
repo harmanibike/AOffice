@@ -6,7 +6,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
-data class XlsxDocument(val rows: List<List<String>>, val formats: Map<String, String>)
+data class XlsxDocument(val rows: List<List<String>>, val formats: Map<String, String>, val columnWidths: Map<Int, Int> = emptyMap(), val rowHeights: Map<Int, Int> = emptyMap())
 data class XlsxSheet(val name: String, val rows: List<List<String>>, val formats: Map<String, String> = emptyMap(), val hidden: Boolean = false, val protected: Boolean = false, val tabColor: Long = 0xFF217346, val columnWidths: Map<Int, Int> = emptyMap(), val rowHeights: Map<Int, Int> = emptyMap())
 
 object XlsxCodec {
@@ -61,11 +61,28 @@ object XlsxCodec {
                 styleMap[style]?.let { formats[address] = it }
             }
         }
-        if (data.isEmpty()) return XlsxDocument(listOf(listOf("")), formats)
+        val columnWidths = mutableMapOf<Int, Int>()
+        val colRegex = Regex("<col\\b([^>]*)/?>")
+        for (match in colRegex.findAll(sheet)) {
+            val attrs = match.groupValues[1]
+            val first = Regex("min=\"([0-9]+)\"").find(attrs)?.groupValues?.get(1)?.toIntOrNull() ?: continue
+            val last = Regex("max=\"([0-9]+)\"").find(attrs)?.groupValues?.get(1)?.toIntOrNull() ?: first
+            val width = Regex("width=\"([0-9.]+)\"").find(attrs)?.groupValues?.get(1)?.toDoubleOrNull() ?: continue
+            for (column in first..last) columnWidths[column - 1] = (width * 7.0).toInt().coerceIn(48, 320)
+        }
+        val rowHeights = mutableMapOf<Int, Int>()
+        val heightRegex = Regex("<row\\b([^>]*)/?>")
+        for (match in heightRegex.findAll(sheet)) {
+            val attrs = match.groupValues[1]
+            val row = Regex("r=\"([0-9]+)\"").find(attrs)?.groupValues?.get(1)?.toIntOrNull()?.minus(1) ?: continue
+            val points = Regex("ht=\"([0-9.]+)\"").find(attrs)?.groupValues?.get(1)?.toDoubleOrNull() ?: continue
+            rowHeights[row] = (points / 0.75).toInt().coerceIn(24, 96)
+        }
+        if (data.isEmpty()) return XlsxDocument(listOf(listOf("")), formats, columnWidths, rowHeights)
         val maxRow = data.lastKey()
         val maxCol = data.values.maxOfOrNull { it.keys.maxOrNull() ?: 1 } ?: 1
         val rows = (1..maxRow).map { r -> (1..maxCol).map { c -> data[r]?.get(c).orEmpty() } }
-        return XlsxDocument(rows, formats)
+        return XlsxDocument(rows, formats, columnWidths, rowHeights)
     }
 
     fun write(rows: List<List<String>>, formats: Map<String, String> = emptyMap()): ByteArray {
@@ -157,6 +174,8 @@ object XlsxCodec {
                 name = name,
                 rows = doc.rows,
                 formats = doc.formats,
+                columnWidths = doc.columnWidths,
+                rowHeights = doc.rowHeights,
                 hidden = Regex("""state="(hidden|veryHidden)"""").containsMatchIn(attrs),
                 protected = Regex("""<sheetProtection\b""").containsMatchIn(sheetXml),
                 tabColor = Regex("""<tabColor\b[^>]*rgb="(?:FF)?([0-9A-Fa-f]{6})"""")
