@@ -804,13 +804,17 @@ private fun SheetsScreen(
                     Column(Modifier.padding(10.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                             OutlinedButton(onClick = {
-                                val result = transformSheetStructure(gridRows, gridFormats, selectedRow, true, true)
-                                replaceActive(newRows = result.first, newFormats = result.second)
-                            }) { Text("Sisipkan baris") }
+                                if (gridRows.size < SHEET_MAX_ROWS) {
+                                    val result = transformSheetStructure(gridRows, gridFormats, selectedRow, true, true)
+                                    replaceActive(newRows = result.first, newFormats = result.second)
+                                } else workbookNotice = "Batas maksimum 1.048.576 baris sudah tercapai."
+                            }, enabled = gridRows.size < SHEET_MAX_ROWS) { Text("Sisipkan baris") }
                             OutlinedButton(onClick = {
-                                val result = transformSheetStructure(gridRows, gridFormats, selectedColumn, false, true)
-                                replaceActive(newRows = result.first, newFormats = result.second)
-                            }) { Text("Sisipkan kolom") }
+                                if (columnCount < SHEET_MAX_COLUMNS) {
+                                    val result = transformSheetStructure(gridRows, gridFormats, selectedColumn, false, true)
+                                    replaceActive(newRows = result.first, newFormats = result.second)
+                                } else workbookNotice = "Batas maksimum 16.384 kolom (XFD) sudah tercapai."
+                            }, enabled = columnCount < SHEET_MAX_COLUMNS) { Text("Sisipkan kolom") }
                             OutlinedButton(onClick = {
                                 val name = "Sheet${tabs.size + 1}"
                                 val next = SheetTab(name, List(100) { List(12) { "" } }, emptyMap())
@@ -841,13 +845,17 @@ private fun SheetsScreen(
             Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 OutlinedButton(onClick = {
-                    val transformed = transformSheetStructure(gridRows, gridFormats, selectedRow, true, true)
-                    replaceActive(newRows = transformed.first, newFormats = transformed.second)
-                }) { Text("+ Baris") }
+                    if (gridRows.size < SHEET_MAX_ROWS) {
+                        val transformed = transformSheetStructure(gridRows, gridFormats, selectedRow, true, true)
+                        replaceActive(newRows = transformed.first, newFormats = transformed.second)
+                    } else workbookNotice = "Batas maksimum 1.048.576 baris sudah tercapai."
+                }, enabled = gridRows.size < SHEET_MAX_ROWS) { Text("+ Baris") }
                 OutlinedButton(onClick = {
-                    val transformed = transformSheetStructure(gridRows, gridFormats, selectedColumn, false, true)
-                    replaceActive(newRows = transformed.first, newFormats = transformed.second)
-                }) { Text("+ Kolom") }
+                    if (columnCount < SHEET_MAX_COLUMNS) {
+                        val transformed = transformSheetStructure(gridRows, gridFormats, selectedColumn, false, true)
+                        replaceActive(newRows = transformed.first, newFormats = transformed.second)
+                    } else workbookNotice = "Batas maksimum 16.384 kolom (XFD) sudah tercapai."
+                }, enabled = columnCount < SHEET_MAX_COLUMNS) { Text("+ Kolom") }
                 OutlinedButton(onClick = {
                     val name = "Sheet${tabs.size + 1}"
                     val next = SheetTab(name, List(100) { List(12) { "" } }, emptyMap())
