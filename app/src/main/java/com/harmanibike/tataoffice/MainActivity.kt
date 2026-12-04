@@ -435,7 +435,7 @@ private fun SheetsScreen(
     var selectedRow by remember { mutableIntStateOf(0) }
     var selectedColumn by remember { mutableIntStateOf(0) }
     var ribbonTab by remember { mutableStateOf("Home") }
-    var tabs by remember(initialSheets) { mutableStateOf(initialSheets.map { SheetTab(it.name, it.rows, it.formats) }.ifEmpty { listOf(SheetTab("Sheet1", rows, formats)) }) }
+    var tabs by remember(initialSheets) { mutableStateOf(initialSheets.map { SheetTab(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor) }.ifEmpty { listOf(SheetTab("Sheet1", rows, formats)) }) }
     var activeTab by remember { mutableIntStateOf(0) }
     var renameValue by remember { mutableStateOf("Sheet1") }
     var workbookNotice by remember { mutableStateOf("") }
@@ -471,7 +471,7 @@ private fun SheetsScreen(
             redoHistory = emptyList()
         }
         tabs = updated
-        onWorkbookChange(updated.map { XlsxSheet(it.name, it.rows, it.formats) })
+        onWorkbookChange(updated.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor) })
         // Keep the parent document state synchronized so CSV export always saves the active sheet.
         onLoadSheet(newRows, newFormats)
     }
@@ -501,7 +501,7 @@ private fun SheetsScreen(
         selectedRow = selectedRow.coerceIn(0, (target.rows.size - 1).coerceAtLeast(0))
         selectedColumn = selectedColumn.coerceIn(0, ((target.rows.maxOfOrNull { it.size } ?: 1) - 1).coerceAtLeast(0))
         renameValue = target.name
-        onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats) })
+        onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor) })
         onLoadSheet(target.rows, target.formats)
     }
     fun redoChange() {
@@ -514,7 +514,7 @@ private fun SheetsScreen(
         selectedRow = selectedRow.coerceIn(0, (target.rows.size - 1).coerceAtLeast(0))
         selectedColumn = selectedColumn.coerceIn(0, ((target.rows.maxOfOrNull { it.size } ?: 1) - 1).coerceAtLeast(0))
         renameValue = target.name
-        onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats) })
+        onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor) })
         onLoadSheet(target.rows, target.formats)
     }
     fun chooseTab(index: Int) {
@@ -534,7 +534,7 @@ private fun SheetsScreen(
         renameValue = target.name
         selectedRow = 0
         selectedColumn = 0
-        onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats) })
+        onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor) })
         onLoadSheet(target.rows, target.formats)
     }
     fun duplicateActiveSheet() {
@@ -614,7 +614,7 @@ private fun SheetsScreen(
                 Text("CSV", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.clickable { onSave() }.padding(horizontal = 5.dp, vertical = 8.dp))
                 Text("Simpan", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clickable { onSaveXlsx(tabs.map { XlsxSheet(it.name, it.rows, it.formats) }) }
+                    modifier = Modifier.clickable { onSaveXlsx(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor) }) }
                         .background(Color(0xFF185C37), RoundedCornerShape(5.dp))
                         .padding(horizontal = 9.dp, vertical = 8.dp))
             }
@@ -708,7 +708,7 @@ private fun SheetsScreen(
                                 val name = "Sheet${tabs.size + 1}"
                                 val next = SheetTab(name, List(3) { List(3) { "" } }, emptyMap())
                                 tabs = tabs + next; activeTab = tabs.lastIndex; renameValue = name
-                                onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats) })
+                                onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor) })
                                 onLoadSheet(next.rows, next.formats)
                             }) { Text("Lembar baru") }
                         }
@@ -724,7 +724,7 @@ private fun SheetsScreen(
                         OutlinedButton(onClick = {
                             val clean = renameValue.trim().ifBlank { active.name }.replace(Regex("[\\\\/?*\\[\\]:]"), "_")
                             tabs = tabs.mapIndexed { index, tab -> if (index == activeTab) tab.copy(name = clean) else tab }
-                            onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats) }); renameValue = clean
+                            onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor) }); renameValue = clean
                         }) { Text("Terapkan nama") }
                     }
                 }
@@ -745,7 +745,7 @@ private fun SheetsScreen(
                     val name = "Sheet${tabs.size + 1}"
                     val next = SheetTab(name, List(3) { List(3) { "" } }, emptyMap())
                     tabs = tabs + next; activeTab = tabs.lastIndex; selectedRow = 0; selectedColumn = 0
-                    renameValue = name; onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats) })
+                    renameValue = name; onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor) })
                     onLoadSheet(next.rows, next.formats)
                 }) { Text("+ Sheet") }
             }
@@ -899,7 +899,7 @@ private fun SheetsScreen(
                 val name = "Sheet${tabs.size + 1}"
                 val next = SheetTab(name, List(3) { List(3) { "" } }, emptyMap())
                 tabs = tabs + next
-                onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats) })
+                onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor) })
                 activeTab = tabs.lastIndex
                 selectedRow = 0
                 selectedColumn = 0
@@ -942,7 +942,7 @@ private fun SheetsScreen(
                 OutlinedButton(onClick = {
                     val clean = renameValue.trim().ifBlank { active.name }.replace(Regex("[\\\\/?*\\[\\]:]"), "_")
                     tabs = tabs.mapIndexed { index, tab -> if (index == activeTab) tab.copy(name = clean) else tab }
-                    onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats) })
+                    onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor) })
                     renameValue = clean
                 }) { Text("Ubah nama") }
             }
