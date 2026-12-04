@@ -82,7 +82,8 @@ object XlsxCodec {
         val maxRow = data.lastKey()
         val maxCol = data.values.maxOfOrNull { it.keys.maxOrNull() ?: 1 } ?: 1
         val rows = (1..maxRow).map { r -> (1..maxCol).map { c -> data[r]?.get(c).orEmpty() } }
-        val mergedCells = Regex("""<mergeCell\b[^>]*ref="([A-Z]+[0-9]+:[A-Z]+[0-9]+)"[^>]*/?>""").findAll(sheet).map { it.groupValues[1] }.toList()\n        return XlsxDocument(rows, formats, columnWidths, rowHeights, mergedCells)
+        val mergedCells = Regex("""<mergeCell\b[^>]*ref="([A-Z]+[0-9]+:[A-Z]+[0-9]+)"[^>]*/?>""").findAll(sheet).map { it.groupValues[1] }.toList()
+        return XlsxDocument(rows, formats, columnWidths, rowHeights, mergedCells)
     }
 
     fun write(rows: List<List<String>>, formats: Map<String, String> = emptyMap(), mergedCells: List<String> = emptyList()): ByteArray {
@@ -110,7 +111,12 @@ object XlsxCodec {
                 }.joinToString("")
                 "<row r=\"" + (ri + 1) + "\">" + cells + "</row>"
             }.joinToString("")
-            val mergesXml = if (mergedCells.isEmpty()) "" else "<mergeCells count=\\"${mergedCells.size}\\">" + mergedCells.joinToString("") { "<mergeCell ref=\\"" + escape(it) + "\\"/>" } + "</mergeCells>"\n            add(zip, "xl/worksheets/sheet1.xml", """<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>$sheetRows</sheetData>$mergesXml</worksheet>""")
+            val mergesXml = if (mergedCells.isEmpty()) "" else buildString {
+                append("""<mergeCells count="${mergedCells.size}">""")
+                mergedCells.forEach { append("""<mergeCell ref="${escape(it)}"/>""") }
+                append("</mergeCells>")
+            }
+            add(zip, "xl/worksheets/sheet1.xml", """<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>$sheetRows</sheetData>$mergesXml</worksheet>""")
         }
         return output.toByteArray()
     }
@@ -175,7 +181,8 @@ object XlsxCodec {
                 rows = doc.rows,
                 formats = doc.formats,
                 columnWidths = doc.columnWidths,
-                rowHeights = doc.rowHeights,\n                mergedCells = doc.mergedCells,
+                rowHeights = doc.rowHeights,
+                mergedCells = doc.mergedCells,
                 hidden = Regex("""state="(hidden|veryHidden)"""").containsMatchIn(attrs),
                 protected = Regex("""<sheetProtection\b""").containsMatchIn(sheetXml),
                 tabColor = Regex("""<tabColor\b[^>]*rgb="(?:FF)?([0-9A-Fa-f]{6})"""")
