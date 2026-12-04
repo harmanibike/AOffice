@@ -514,13 +514,32 @@ private fun SheetsScreen(
                 vertical = if (screenWidthDp >= 840) 18.dp else 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            OutlinedButton(onClick = onBack) { Text("‹ Kembali") }
-            Text("AOffice Sheets", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                OutlinedButton(onClick = onSave) { Text("CSV") }
-                Button(onClick = { onSaveXlsx(tabs.map { XlsxSheet(it.name, it.rows, it.formats) }) }) { Text("XLSX") }
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = Color(0xFF217346),
+            shape = RoundedCornerShape(7.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 9.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                Text("‹", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Light,
+                    modifier = Modifier.clickable { onBack }.padding(horizontal = 3.dp))
+                Surface(color = Color.White, shape = RoundedCornerShape(4.dp)) {
+                    Text("X", color = Color(0xFF217346), fontSize = 16.sp, fontWeight = FontWeight.Black,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text("AOffice Sheets", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text("Buku kerja • ${tabs.size} sheet", color = Color(0xFFDCEFE3), fontSize = 10.sp)
+                }
+                Text("CSV", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clickable { onSave() }.padding(horizontal = 5.dp, vertical = 8.dp))
+                Text("Simpan", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable { onSaveXlsx(tabs.map { XlsxSheet(it.name, it.rows, it.formats) }) }
+                        .background(Color(0xFF185C37), RoundedCornerShape(5.dp))
+                        .padding(horizontal = 9.dp, vertical = 8.dp))
             }
         }
         OfficeRibbon(
