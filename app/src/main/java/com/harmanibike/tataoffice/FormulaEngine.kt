@@ -44,6 +44,19 @@ object FormulaEngine {
             val primary = resolveArgument(args[0], rows, visiting)
             return if (primary == null || primary.startsWith("#")) resolveArgument(args[1], rows, visiting) else primary
         }
+        if (function in setOf("CONCAT", "CONCATENATE", "LEN", "UPPER", "LOWER", "TRIM", "LEFT", "RIGHT")) {
+            val values = args.map { resolveArgument(it, rows, visiting) ?: return null }
+            return when (function) {
+                "CONCAT", "CONCATENATE" -> values.joinToString("")
+                "LEN" -> if (values.size == 1) values[0].length.toString() else null
+                "UPPER" -> if (values.size == 1) values[0].uppercase(Locale.ROOT) else null
+                "LOWER" -> if (values.size == 1) values[0].lowercase(Locale.ROOT) else null
+                "TRIM" -> if (values.size == 1) values[0].trim().replace(Regex("\\s+"), " ") else null
+                "LEFT" -> if (values.size in 1..2) values[0].take(values.getOrElse(1) { "1" }.toIntOrNull()?.coerceAtLeast(0) ?: return null) else null
+                "RIGHT" -> if (values.size in 1..2) values[0].takeLast(values.getOrElse(1) { "1" }.toIntOrNull()?.coerceAtLeast(0) ?: return null) else null
+                else -> null
+            }
+        }
         if (function in setOf("COUNTIF", "SUMIF", "AVERAGEIF")) {
             if (args.size !in 2..3 || (function != "COUNTIF" && args.size == 3 && parseRange(args[0]) == null)) return null
             val criteriaCells = parseRange(args[0]) ?: return null
@@ -63,7 +76,7 @@ object FormulaEngine {
             if (function == "AVERAGEIF" && numbers.isEmpty()) return "#DIV/0!"
             return format(if (function == "SUMIF") numbers.sum() else numbers.average())
         }
-        if (function !in setOf("SUM", "AVERAGE", "MIN", "MAX", "COUNT", "ABS", "ROUND", "SQRT", "POWER")) return null
+        if (function !in setOf("SUM", "AVERAGE", "MIN", "MAX", "COUNT", "COUNTA", "PRODUCT", "MOD", "ABS", "ROUND", "SQRT", "POWER")) return null
         val values = mutableListOf<Double>()
         for (arg in args) {
             val range = Regex("""^([A-Z]+[0-9]+):([A-Z]+[0-9]+)$""", RegexOption.IGNORE_CASE).matchEntire(arg.trim())
@@ -96,6 +109,17 @@ object FormulaEngine {
             "MIN" -> values.minOrNull() ?: return null
             "MAX" -> values.maxOrNull() ?: return null
             "COUNT" -> values.size.toDouble()
+            "COUNTA" -> args.sumOf { arg ->
+                val range = parseRange(arg)
+                if (range != null) range.count { coordinate ->
+                    !evaluateCell(rows, coordinate.first, coordinate.second, visiting).isNullOrBlank()
+                }.toDouble() else if (resolveArgument(arg, rows, visiting).isNullOrBlank()) 0.0 else 1.0
+            }
+            "PRODUCT" -> values.fold(1.0) { acc, value -> acc * value }
+            "MOD" -> {
+                if (values.size != 2 || values[1] == 0.0) return "#DIV/0!"
+                values[0] % values[1]
+            }
             "ABS" -> kotlin.math.abs(values.singleOrNull() ?: return null)
             "ROUND" -> {
                 if (values.isEmpty() || values.size > 2) return null
@@ -290,15 +314,27 @@ object FormulaEngine {
         val result = mutableListOf<String>()
         var start = 0
         var depth = 0
-        source.forEachIndexed { index, char ->
-            when (char) {
-                '(' -> depth++
-                ')' -> depth--
-                ',' , ';' -> if (depth == 0) {
-                    result.add(source.substring(start, index))
-                    start = index + 1
+        var inString = false
+        var index = 0
+        while (index < source.length) {
+            val char = source[index]
+            if (char == '"') {
+                if (inString && index + 1 < source.length && source[index + 1] == '"') {
+                    index += 2
+                    continue
+                }
+                inString = !inString
+            } else if (!inString) {
+                when (char) {
+                    '(' -> depth++
+                    ')' -> depth--
+                    ',', ';' -> if (depth == 0) {
+                        result.add(source.substring(start, index))
+                        start = index + 1
+                    }
                 }
             }
+            index++
         }
         result.add(source.substring(start))
         return result
