@@ -47,6 +47,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -58,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import java.text.NumberFormat
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
@@ -94,6 +96,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun AOfficeApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
     var selectedUri by remember { mutableStateOf<Uri?>(null) }
     var selectedName by remember { mutableStateOf<String?>(null) }
@@ -205,23 +208,29 @@ private fun AOfficeApp() {
             val isXlsx = selectedName?.endsWith(".xlsx", ignoreCase = true) == true || selectedMime == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             val isCsv = selectedName?.endsWith(".csv", ignoreCase = true) == true || selectedMime == "text/csv"
             if (isXlsx || isCsv) {
-                try {
-                    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: byteArrayOf()
-                    if (isXlsx) {
-                        workbookSheets = XlsxCodec.readWorkbook(bytes)
-                        sheetRows = workbookSheets.firstOrNull()?.rows ?: listOf(listOf(""))
-                        sheetFormats = workbookSheets.firstOrNull()?.formats ?: emptyMap()
-                    } else {
-                        sheetRows = CsvCodec.parse(bytes.toString(Charsets.UTF_8))
-                        sheetFormats = emptyMap()
-                        workbookSheets = listOf(XlsxSheet("Sheet1", sheetRows, sheetFormats))
+                // File reading and XLSX decompression/parsing must not block Compose's main thread.
+                statusMessage = if (isXlsx) "Membuka workbook XLSX…" else "Membuka file CSV…"
+                coroutineScope.launch {
+                    try {
+                        val loaded = withContext(Dispatchers.IO) {
+                            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                                ?: error("File tidak dapat dibaca dari penyimpanan.")
+                            if (isXlsx) {
+                                XlsxCodec.readWorkbook(bytes)
+                            } else {
+                                listOf(XlsxSheet("Sheet1", CsvCodec.parse(bytes.toString(Charsets.UTF_8))))
+                            }
+                        }
+                        workbookSheets = loaded
+                        sheetRows = loaded.firstOrNull()?.rows ?: listOf(listOf(""))
+                        sheetFormats = loaded.firstOrNull()?.formats ?: emptyMap()
+                        showSheets = true
+                        showPdfReader = false
+                        showWriter = false
+                        statusMessage = if (isXlsx) "Workbook XLSX dibuka: ${loaded.size} sheet." else "File CSV dibuka."
+                    } catch (error: Exception) {
+                        statusMessage = "Tidak dapat membaca lembar kerja: ${error.localizedMessage ?: "format tidak didukung"}"
                     }
-                    showSheets = true
-                    showPdfReader = false
-                    showWriter = false
-                    statusMessage = if (isXlsx) "Workbook XLSX dibuka: ${workbookSheets.size} sheet." else "File CSV dibuka."
-                } catch (error: Exception) {
-                    statusMessage = "Tidak dapat membaca lembar kerja: ${error.localizedMessage ?: "format tidak didukung"}"
                 }
             } else if (isDocx || selectedName?.endsWith(".txt", ignoreCase = true) == true || selectedMime == "text/plain") {
                 try {
