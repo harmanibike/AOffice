@@ -268,78 +268,82 @@ private fun AOfficeApp() {
                 onBack = { showPdfReader = false }
             )
             else -> Column(
-                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("AOffice", fontSize = 30.sp, fontWeight = FontWeight.Bold)
-                    Text("Semua dokumen kerja dalam satu tempat.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("AOffice", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        Text("Ruang kerja dan produktivitas", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                    }
+                    Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.secondaryContainer) {
+                        Text("OFFLINE", modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                    }
                 }
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(22.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
                 ) {
-                    Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("Mulai bekerja", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Buat dokumen teks baru atau buka file dari penyimpanan perangkat.")
-                        Button(onClick = {
-                            writerText = ""
-                            writerBold = false
-                            writerItalic = false
-                            writerFontSize = 12
-                            writerFileName = "Dokumen Baru.txt"
-                            statusMessage = ""
-                            showWriter = true
-                        }, modifier = Modifier.fillMaxWidth()) { Text("Dokumen teks baru") }
-                        OutlinedButton(onClick = { openDocument.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) {
-                            Text("Buka dokumen")
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Apa yang ingin Anda buat?", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text("Buat dokumen baru atau lanjutkan pekerjaan dari file perangkat.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                        Button(onClick = { openDocument.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Buka file dari perangkat")
                         }
-                        OutlinedButton(onClick = {
-                            presentationSlides = listOf(OfficeSlide("Presentasi Baru", ""))
-                            statusMessage = ""
-                            showSlides = true
-                        }, modifier = Modifier.fillMaxWidth()) { Text("Buat presentasi baru") }
-                        OutlinedButton(onClick = {
-                            sheetRows = listOf(listOf("", "", ""), listOf("", "", ""), listOf("", "", ""))
-                            sheetFormats = emptyMap()
-                            statusMessage = ""
-                            showSheets = true
-                        }, modifier = Modifier.fillMaxWidth()) { Text("Lembar kerja baru (CSV)") }
                     }
                 }
-                Text("Alat Office", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OfficeToolCard("Writer", "TXT • DOCX", Modifier.weight(1f))
-                    OfficeToolCard("Sheets", "XLSX • XLS • CSV", Modifier.weight(1f))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Buat baru", fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    Text("4 aplikasi", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 5.dp))
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OfficeToolCard("Slides", "PPTX • PPT", Modifier.weight(1f))
-                    OfficeToolCard("PDF", "Baca dokumen", Modifier.weight(1f))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OfficeToolCard("📝", "Writer", "Dokumen • DOCX / TXT", Modifier.weight(1f), onClick = {
+                        writerText = ""; writerBold = false; writerItalic = false; writerFontSize = 12
+                        writerFileName = "Dokumen Baru.txt"; statusMessage = ""; showWriter = true
+                    })
+                    OfficeToolCard("▦", "Sheets", "Spreadsheet • XLSX / CSV", Modifier.weight(1f), onClick = {
+                        sheetRows = listOf(listOf("", "", ""), listOf("", "", ""), listOf("", "", ""))
+                        sheetFormats = emptyMap(); workbookSheets = listOf(XlsxSheet("Sheet1", sheetRows))
+                        statusMessage = ""; showSheets = true
+                    })
                 }
-                Text("Dokumen terakhir", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                if (selectedUri == null) {
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Text("Belum ada dokumen dibuka. Pilih Buka dokumen untuk mulai.", modifier = Modifier.padding(16.dp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                } else {
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(selectedName ?: "Dokumen dipilih", fontWeight = FontWeight.SemiBold)
-                            Text(selectedMime ?: "Jenis file tidak diketahui", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            if (selectedMime == "application/pdf" || selectedName?.endsWith(".pdf", true) == true) {
-                                Button(onClick = { showPdfReader = true }) { Text("Baca PDF") }
-                            } else {
-                                Text("File dipilih. Editor format ini akan ditambahkan bertahap.",
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OfficeToolCard("▤", "Slides", "Presentasi • PPTX", Modifier.weight(1f), onClick = {
+                        presentationSlides = listOf(OfficeSlide("Presentasi Baru", ""))
+                        statusMessage = ""; showSlides = true
+                    })
+                    OfficeToolCard("▧", "PDF", "Pembaca dokumen PDF", Modifier.weight(1f), onClick = {
+                        openDocument.launch(arrayOf("application/pdf"))
+                    })
+                }
+                Text("Akses file", fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column(Modifier.weight(1f)) {
+                                Text(selectedName ?: "Belum ada file dibuka", fontWeight = FontWeight.SemiBold)
+                                Text(if (selectedUri == null) "Pilih file DOCX, XLSX, PPTX, TXT, CSV atau PDF dari penyimpanan."
+                                    else selectedMime ?: "File lokal", fontSize = 12.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
+                            Text("›", fontSize = 24.sp, color = MaterialTheme.colorScheme.primary)
+                        }
+                        if (selectedUri != null && (selectedMime == "application/pdf" || selectedName?.endsWith(".pdf", true) == true)) {
+                            OutlinedButton(onClick = { showPdfReader = true }, modifier = Modifier.fillMaxWidth()) { Text("Lanjutkan membaca PDF") }
                         }
                     }
                 }
-                if (statusMessage.isNotBlank()) Text(statusMessage, color = MaterialTheme.colorScheme.primary)
-                Spacer(modifier = Modifier.height(12.dp))
-                Text("AOffice 0.5.0 • Offline-first", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                if (statusMessage.isNotBlank()) {
+                    Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(12.dp)) {
+                        Text(statusMessage, Modifier.padding(12.dp), color = MaterialTheme.colorScheme.onSecondaryContainer, fontSize = 13.sp)
+                    }
+                }
+                Text("AOffice 0.6.1 • Bekerja offline • File tersimpan di perangkat",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
             }
         }
     }
@@ -660,11 +664,13 @@ private fun WriterScreen(
 }
 
 @Composable
-private fun OfficeToolCard(title: String, subtitle: String, modifier: Modifier = Modifier) {
-    Card(modifier = modifier, shape = RoundedCornerShape(18.dp)) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(title, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-            Text(subtitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun OfficeToolCard(icon: String, title: String, subtitle: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Card(modifier = modifier.clickable(onClick = onClick), shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(icon, fontSize = 25.sp, color = MaterialTheme.colorScheme.primary)
+            Text(title, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            Text(subtitle, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
