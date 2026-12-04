@@ -930,11 +930,15 @@ private fun SheetsScreen(
                         Text(sheetColumnName(column + 1), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         Box(modifier = Modifier.align(androidx.compose.ui.Alignment.CenterEnd)
                             .width(10.dp).fillMaxHeight()
-                            .pointerInput(column, customColumnWidths[column]) {
-                                detectDragGestures { change, dragAmount ->
+                            .pointerInput(column) {
+                                val initialWidth = customColumnWidths[column] ?: cellWidth.value.toInt()
+                                var totalDrag = 0f
+                                detectDragGestures(
+                                    onDragStart = { totalDrag = 0f }
+                                ) { change, dragAmount ->
                                     change.consume()
-                                    val currentWidth = customColumnWidths[column] ?: cellWidth.value.toInt()
-                                    updateDimensions(widths = customColumnWidths + (column to (currentWidth + dragAmount.x.toInt()).coerceIn(48, 420)))
+                                    totalDrag += dragAmount.x
+                                    updateDimensions(widths = customColumnWidths + (column to (initialWidth + totalDrag.toInt()).coerceIn(48, 420)))
                                 }
                             })
                     }
@@ -958,11 +962,15 @@ private fun SheetsScreen(
                             Text((rowIndex + 1).toString(), fontSize = 12.sp, fontWeight = FontWeight.Medium)
                             Box(modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter)
                                 .fillMaxWidth().height(9.dp)
-                                .pointerInput(rowIndex, customRowHeights[rowIndex]) {
-                                    detectDragGestures { change, dragAmount ->
+                                .pointerInput(rowIndex) {
+                                    val initialHeight = customRowHeights[rowIndex] ?: calculatedRowHeight
+                                    var totalDrag = 0f
+                                    detectDragGestures(
+                                        onDragStart = { totalDrag = 0f }
+                                    ) { change, dragAmount ->
                                         change.consume()
-                                        val currentHeight = customRowHeights[rowIndex] ?: calculatedRowHeight
-                                        updateDimensions(heights = customRowHeights + (rowIndex to (currentHeight + dragAmount.y.toInt()).coerceIn(28, 180)))
+                                        totalDrag += dragAmount.y
+                                        updateDimensions(heights = customRowHeights + (rowIndex to (initialHeight + totalDrag.toInt()).coerceIn(28, 180)))
                                     }
                                 })
                         }
