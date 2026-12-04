@@ -33,8 +33,8 @@ object XlsxCodec {
         val styleMap = readStyles(stylesXml)
         val data = sortedMapOf<Int, MutableMap<Int, String>>()
         val formats = mutableMapOf<String, String>()
-        val rowRegex = Regex("<row\\b[^>]*>(.*?)</row>", setOf(RegexOption.DOT_MATCHES_ALL))
-        val cellRegex = Regex("<c\\b([^>]*)>(.*?)</c>", setOf(RegexOption.DOT_MATCHES_ALL))
+        val rowRegex = Regex("<row\b[^>]*>(.*?)</row>", setOf(RegexOption.DOT_MATCHES_ALL))
+        val cellRegex = Regex("<c\b([^>]*)>(.*?)</c>", setOf(RegexOption.DOT_MATCHES_ALL))
         val rowNumberRegex = Regex("""r="([0-9]+)"""")
         val cellReferenceRegex = Regex("""r="([A-Z]+)([0-9]+)"""")
         val typeRegex = Regex("""t="([^"]+)"""")
@@ -158,8 +158,8 @@ object XlsxCodec {
                 rows = doc.rows,
                 formats = doc.formats,
                 hidden = Regex("""state="(hidden|veryHidden)"""").containsMatchIn(attrs),
-                protected = Regex("""<sheetProtection\\b""").containsMatchIn(sheetXml),
-                tabColor = Regex("""<tabColor\\b[^>]*rgb="(?:FF)?([0-9A-Fa-f]{6})"""")
+                protected = Regex("""<sheetProtection\b""").containsMatchIn(sheetXml),
+                tabColor = Regex("""<tabColor\b[^>]*rgb="(?:FF)?([0-9A-Fa-f]{6})"""")
                     .find(sheetXml)?.groupValues?.get(1)?.let { (0xFF000000L or it.toLong(16)) } ?: 0xFF217346
             )
         }
@@ -258,7 +258,7 @@ object XlsxCodec {
     }
 
     private fun readSharedStrings(xml: String): List<String> =
-        Regex("<si\\b[^>]*>(.*?)</si>", setOf(RegexOption.DOT_MATCHES_ALL)).findAll(xml).map { m ->
+        Regex("<si\b[^>]*>(.*?)</si>", setOf(RegexOption.DOT_MATCHES_ALL)).findAll(xml).map { m ->
             Regex("<t[^>]*>(.*?)</t>", setOf(RegexOption.DOT_MATCHES_ALL)).findAll(m.groupValues[1]).joinToString("") { decode(it.groupValues[1]) }
         }.toList()
 
