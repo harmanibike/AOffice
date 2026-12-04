@@ -526,6 +526,25 @@ private fun SheetsScreen(
         // Keep the parent document state synchronized so CSV export always saves the active sheet.
         onLoadSheet(newRows, newFormats)
     }
+    fun copyRange(cut: Boolean) {
+        val match = Regex("^([A-Z]+)([1-9][0-9]*):([A-Z]+)([1-9][0-9]*)$").matchEntire(mergeRangeText.trim().uppercase())
+        if (match == null) { workbookNotice = "Rentang tidak valid. Contoh A1:C3."; return }
+        fun colNumber(value: String): Int = value.fold(0) { acc, ch -> acc * 26 + (ch.code - 64) } - 1
+        val aCol = colNumber(match.groupValues[1]); val aRow = match.groupValues[2].toInt() - 1
+        val bCol = colNumber(match.groupValues[3]); val bRow = match.groupValues[4].toInt() - 1
+        val top = minOf(aRow, bRow); val bottom = maxOf(aRow, bRow)
+        val left = minOf(aCol, bCol); val right = maxOf(aCol, bCol)
+        val matrix = (top..bottom).map { r -> (left..right).map { c -> gridRows.getOrNull(r)?.getOrNull(c).orEmpty() } }
+        clipboardCell = matrix.joinToString("\\n") { it.joinToString("\\t") }
+        if (cut) {
+            if (active.protected) { workbookNotice = "Sheet dilindungi. Nonaktifkan proteksi untuk memotong."; return }
+            val changed = gridRows.mapIndexed { r, row ->
+                row.mapIndexed { c, value -> if (r in top..bottom && c in left..right) "" else value }
+            }
+            replaceActive(newRows = changed)
+        }
+        workbookNotice = if (cut) "Rentang dipotong dan siap ditempel." else "Rentang disalin ke clipboard AOffice."
+    }
     fun updateCell(row: Int, column: Int, value: String) {
         if (active.protected) { workbookNotice = "Sheet dilindungi. Nonaktifkan proteksi untuk mengedit sel."; return }
         workbookNotice = ""
@@ -827,6 +846,12 @@ private fun SheetsScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     OutlinedButton(onClick = { updateMergedRanges(true) }) { Text("Gabungkan") }
                     OutlinedButton(onClick = { updateMergedRanges(false) }) { Text("Pisahkan") }
+                }
+                Text("Salin atau potong rentang memakai alamat di atas.", fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedButton(onClick = { copyRange(false) }) { Text("Salin rentang") }
+                    OutlinedButton(onClick = { copyRange(true) }) { Text("Potong rentang") }
                 }
                 if (active.mergedCells.isNotEmpty()) {
                     Text("Rentang tergabung: " + active.mergedCells.joinToString(", "), fontSize = 11.sp)
