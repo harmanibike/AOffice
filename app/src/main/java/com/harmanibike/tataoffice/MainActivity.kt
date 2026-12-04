@@ -278,8 +278,12 @@ private fun AOfficeApp() {
                         if (r == rowIndex) row.mapIndexed { c, old -> if (c == columnIndex) value else old } else row
                     }
                 },
-                onAddRow = { sheetRows = sheetRows + listOf(List(sheetRows.firstOrNull()?.size ?: 1) { "" }) },
-                onAddColumn = { sheetRows = sheetRows.map { it + "" } },
+                onAddRow = {
+                    if (sheetRows.size < 1_048_576) sheetRows = sheetRows + listOf(List((sheetRows.firstOrNull()?.size ?: 12).coerceAtMost(16_384)) { "" })
+                },
+                onAddColumn = {
+                    if ((sheetRows.maxOfOrNull { it.size } ?: 0) < 16_384) sheetRows = sheetRows.map { it + "" }
+                },
                 onSave = { saveCsv.launch("Lembar Kerja.csv") },
                 onSaveXlsx = { saveXlsx.launch("Lembar Kerja.xlsx") },
                 onBack = { showSheets = false },
@@ -419,6 +423,9 @@ private fun AOfficeApp() {
     }
 }
 
+private const val SHEET_MAX_ROWS = 1_048_576
+private const val SHEET_MAX_COLUMNS = 16_384
+
 private data class SheetTab(val name: String, val rows: List<List<String>>, val formats: Map<String, String>, val hidden: Boolean = false, val protected: Boolean = false, val tabColor: Long = 0xFF217346, val columnWidths: Map<Int, Int> = emptyMap(), val rowHeights: Map<Int, Int> = emptyMap(), val mergedCells: List<String> = emptyList())
 
 @Composable
@@ -457,11 +464,13 @@ private fun SheetsScreen(
     // Keep the worksheet canvas Excel-like even when an imported sheet only contains A1:C3.
     // The backing data grows to this visible baseline when the user edits or pastes into the blank area.
     val gridRows = run {
-        val source = active.rows
-        val rowCount = maxOf(100, source.size)
-        val columnCount = maxOf(12, source.maxOfOrNull { it.size } ?: 1)
+        // Batas kompatibel Excel: 1.048.576 baris dan 16.384 kolom (A–XFD).
+        // Hanya data yang terpakai + kanvas awal 100 × 12 yang dibuat di memori.
+        val source = active.rows.take(SHEET_MAX_ROWS)
+        val rowCount = maxOf(100, source.size).coerceAtMost(SHEET_MAX_ROWS)
+        val columnCount = maxOf(12, source.maxOfOrNull { it.size } ?: 1).coerceAtMost(SHEET_MAX_COLUMNS)
         List(rowCount) { rowIndex ->
-            val row = source.getOrNull(rowIndex).orEmpty()
+            val row = source.getOrNull(rowIndex).orEmpty().take(SHEET_MAX_COLUMNS)
             if (row.size >= columnCount) row else row + List(columnCount - row.size) { "" }
         }
     }
@@ -556,6 +565,10 @@ private fun SheetsScreen(
         workbookNotice = if (cut) "Rentang dipotong dan siap ditempel." else "Rentang disalin ke clipboard AOffice."
     }
     fun updateCell(row: Int, column: Int, value: String) {
+        if (row !in 0 until SHEET_MAX_ROWS || column !in 0 until SHEET_MAX_COLUMNS) {
+            workbookNotice = "Batas maksimum Excel: 1.048.576 baris (1–1.048.576) dan 16.384 kolom (A–XFD)."
+            return
+        }
         if (active.protected) { workbookNotice = "Sheet dilindungi. Nonaktifkan proteksi untuk mengedit sel."; return }
         workbookNotice = ""
         // Rows in imported workbooks can have different lengths. Extend the selected row
@@ -970,8 +983,7 @@ private fun SheetsScreen(
         Column(modifier = Modifier.weight(1f).fillMaxWidth()
             .pointerInput(Unit) { detectTransformGestures { _, _, zoomChange, _ ->
                 sheetZoom = (sheetZoom * zoomChange).coerceIn(0.55f, 2.25f)
-            } }
-            }) {
+            } }) {
             Row(modifier = Modifier.horizontalScroll(horizontalGrid)) {
                 Box(modifier = Modifier.width(rowHeaderWidth).height((if (isTabletLayout) 34.dp else 28.dp) * sheetZoom)
                     .background(MaterialTheme.colorScheme.surfaceVariant).border(0.5.dp, borderColor),
