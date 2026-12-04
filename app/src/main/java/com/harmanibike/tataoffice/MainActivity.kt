@@ -516,6 +516,40 @@ private fun SheetsScreen(
         val target = tabs[index]
         onLoadSheet(target.rows, target.formats)
     }
+    fun publishWorkbook(updated: List<SheetTab>, selectedIndex: Int) {
+        undoHistory = (undoHistory + listOf(tabs)).takeLast(50)
+        redoHistory = emptyList()
+        tabs = updated
+        activeTab = selectedIndex.coerceIn(0, updated.lastIndex)
+        val target = tabs[activeTab]
+        renameValue = target.name
+        selectedRow = 0
+        selectedColumn = 0
+        onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats) })
+        onLoadSheet(target.rows, target.formats)
+    }
+    fun duplicateActiveSheet() {
+        val source = tabs[activeTab]
+        val base = (source.name + " - Salinan").take(31)
+        var name = base
+        var suffix = 2
+        while (tabs.any { it.name.equals(name, ignoreCase = true) }) {
+            val ending = " ($suffix)"
+            name = base.take(31 - ending.length) + ending
+            suffix++
+        }
+        val copy = source.copy(name = name, rows = source.rows.map { it.toList() }, formats = source.formats.toMap())
+        val updated = tabs.toMutableList().apply { add(activeTab + 1, copy) }
+        publishWorkbook(updated, activeTab + 1)
+    }
+    fun moveActiveSheet(offset: Int) {
+        val destination = activeTab + offset
+        if (destination !in tabs.indices) return
+        val updated = tabs.toMutableList()
+        val moved = updated.removeAt(activeTab)
+        updated.add(destination, moved)
+        publishWorkbook(updated, destination)
+    }
 
     Column(
         modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)
@@ -835,16 +869,13 @@ private fun SheetsScreen(
                 renameValue = name
                 onLoadSheet(next.rows, next.formats)
             }) { Text("+ Sheet") }
+            OutlinedButton(onClick = { duplicateActiveSheet() }, enabled = tabs.isNotEmpty()) { Text("Duplikat") }
+            OutlinedButton(onClick = { moveActiveSheet(-1) }, enabled = activeTab > 0) { Text("←") }
+            OutlinedButton(onClick = { moveActiveSheet(1) }, enabled = activeTab < tabs.lastIndex) { Text("→") }
             OutlinedButton(onClick = {
                 if (tabs.size > 1) {
-                    tabs = tabs.filterIndexed { index, _ -> index != activeTab }
-                    onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats) })
-                    activeTab = (activeTab - 1).coerceAtLeast(0)
-                    val target = tabs[activeTab]
-                    renameValue = target.name
-                    selectedRow = 0
-                    selectedColumn = 0
-                    onLoadSheet(target.rows, target.formats)
+                    val updated = tabs.filterIndexed { index, _ -> index != activeTab }
+                    publishWorkbook(updated, (activeTab - 1).coerceAtLeast(0))
                 }
             }, enabled = tabs.size > 1) { Text("Hapus") }
         }
