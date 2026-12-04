@@ -44,6 +44,25 @@ object FormulaEngine {
             val primary = resolveArgument(args[0], rows, visiting)
             return if (primary == null || primary.startsWith("#")) resolveArgument(args[1], rows, visiting) else primary
         }
+        if (function in setOf("COUNTIF", "SUMIF", "AVERAGEIF")) {
+            if (args.size !in 2..3 || (function != "COUNTIF" && args.size == 3 && parseRange(args[0]) == null)) return null
+            val criteriaCells = parseRange(args[0]) ?: return null
+            val criteria = resolveArgument(args[1], rows, visiting) ?: return null
+            val sumCells = if (function == "COUNTIF" || args.size == 2) criteriaCells else parseRange(args[2]) ?: return null
+            if (function != "COUNTIF" && sumCells.size != criteriaCells.size) return null
+            val matched = criteriaCells.indices.filter { index ->
+                val coordinate = criteriaCells[index]
+                val actual = evaluateCell(rows, coordinate.first, coordinate.second, visiting).orEmpty()
+                matchesCriteria(actual, criteria)
+            }
+            if (function == "COUNTIF") return matched.size.toString()
+            val numbers = matched.mapNotNull { index ->
+                val coordinate = sumCells[index]
+                evaluateCell(rows, coordinate.first, coordinate.second, visiting)?.toDoubleOrNull()
+            }
+            if (function == "AVERAGEIF" && numbers.isEmpty()) return "#DIV/0!"
+            return format(if (function == "SUMIF") numbers.sum() else numbers.average())
+        }
         if (function !in setOf("SUM", "AVERAGE", "MIN", "MAX", "COUNT", "ABS", "ROUND", "SQRT", "POWER")) return null
         val values = mutableListOf<Double>()
         for (arg in args) {
@@ -96,6 +115,38 @@ object FormulaEngine {
             else -> return null
         }
         return format(result)
+    }
+
+    private fun parseRange(source: String): List<Pair<Int, Int>>? {
+        val match = Regex("""^([A-Z]+[0-9]+):([A-Z]+[0-9]+)$""", RegexOption.IGNORE_CASE).matchEntire(source.trim())
+            ?: return null
+        val start = parseReference(match.groupValues[1]) ?: return null
+        val end = parseReference(match.groupValues[2]) ?: return null
+        val minRow = minOf(start.first, end.first)
+        val maxRow = maxOf(start.first, end.first)
+        val minColumn = minOf(start.second, end.second)
+        val maxColumn = maxOf(start.second, end.second)
+        return buildList {
+            for (row in minRow..maxRow) for (column in minColumn..maxColumn) add(row to column)
+        }
+    }
+
+    private fun matchesCriteria(actual: String, criteria: String): Boolean {
+        val operators = listOf(">=", "<=", "<>", ">", "<", "=")
+        val operator = operators.firstOrNull { criteria.startsWith(it) } ?: "="
+        val expected = if (operator == "=" && criteria.startsWith("=")) criteria.drop(1) else criteria.removePrefix(operator)
+        val leftNumber = actual.toDoubleOrNull()
+        val rightNumber = expected.toDoubleOrNull()
+        val comparison = if (leftNumber != null && rightNumber != null) leftNumber.compareTo(rightNumber)
+            else actual.compareTo(expected, ignoreCase = true)
+        return when (operator) {
+            ">=" -> comparison >= 0
+            "<=" -> comparison <= 0
+            "<>" -> comparison != 0
+            ">" -> comparison > 0
+            "<" -> comparison < 0
+            else -> comparison == 0
+        }
     }
 
     private fun evaluateCondition(source: String, rows: List<List<String>>, visiting: MutableSet<String>): Boolean? {
