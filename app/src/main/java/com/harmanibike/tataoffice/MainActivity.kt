@@ -442,6 +442,7 @@ private fun SheetsScreen(
     var clipboardCell by remember { mutableStateOf<String?>(null) }
     var searchText by remember { mutableStateOf("") }
     var replaceText by remember { mutableStateOf("") }
+    var mergeRangeText by remember { mutableStateOf("A1:B2") }
     var undoHistory by remember { mutableStateOf<List<List<SheetTab>>>(emptyList()) }
     var redoHistory by remember { mutableStateOf<List<List<SheetTab>>>(emptyList()) }
     var customColumnWidths by remember(activeTab, initialSheets) { mutableStateOf(tabs.getOrNull(activeTab)?.columnWidths.orEmpty()) }
@@ -471,6 +472,32 @@ private fun SheetsScreen(
             if (index == activeTab) tab.copy(columnWidths = widths, rowHeights = heights) else tab
         }
         onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells) })
+    }
+    fun updateMergedRanges(addRange: Boolean) {
+        val range = mergeRangeText.trim().uppercase()
+        val valid = Regex("^[A-Z]+[1-9][0-9]*:[A-Z]+[1-9][0-9]*$").matches(range)
+        if (!valid) {
+            workbookNotice = "Format rentang tidak valid. Contoh: A1:B2."
+            return
+        }
+        val parts = range.split(":")
+        if (parts[0] == parts[1]) {
+            workbookNotice = "Pilih minimal dua sel untuk digabung."
+            return
+        }
+        val current = active.mergedCells
+        val updatedRanges = if (addRange) {
+            if (range in current) current else current + range
+        } else current.filterNot { it.equals(range, ignoreCase = true) }
+        if (updatedRanges == current) {
+            workbookNotice = if (addRange) "Rentang sudah digabung." else "Rentang tersebut tidak ditemukan."
+            return
+        }
+        tabs = tabs.mapIndexed { index, tab ->
+            if (index == activeTab) tab.copy(mergedCells = updatedRanges) else tab
+        }
+        onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells) })
+        workbookNotice = if (addRange) "Rentang $range ditandai untuk digabung dan disimpan ke XLSX." else "Penggabungan $range dibatalkan."
     }
     fun replaceActive(newRows: List<List<String>> = gridRows, newFormats: Map<String, String> = gridFormats) {
         val updated = tabs.mapIndexed { index, tab ->
@@ -758,6 +785,24 @@ private fun SheetsScreen(
                     renameValue = name; onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells) })
                     onLoadSheet(next.rows, next.formats)
                 }) { Text("+ Sheet") }
+            }
+        }
+        if (ribbonTab == "Insert") {
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                OutlinedTextField(
+                    value = mergeRangeText,
+                    onValueChange = { mergeRangeText = it.uppercase().filter { ch -> ch.isLetterOrDigit() || ch == ':' }.take(24) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("Rentang gabung sel (contoh A1:B2)") }
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedButton(onClick = { updateMergedRanges(true) }) { Text("Gabungkan") }
+                    OutlinedButton(onClick = { updateMergedRanges(false) }) { Text("Pisahkan") }
+                }
+                if (active.mergedCells.isNotEmpty()) {
+                    Text("Rentang tergabung: " + active.mergedCells.joinToString(", "), fontSize = 11.sp)
+                }
             }
         }
         if (ribbonTab == "Data" && isTabletLayout) {
