@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
@@ -925,6 +927,15 @@ private fun SheetsScreen(
                         .background(MaterialTheme.colorScheme.surfaceVariant).border(0.5.dp, borderColor),
                         contentAlignment = androidx.compose.ui.Alignment.Center) {
                         Text(sheetColumnName(column + 1), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Box(modifier = Modifier.align(androidx.compose.ui.Alignment.CenterEnd)
+                            .width(10.dp).fillMaxHeight()
+                            .pointerInput(column, customColumnWidths[column]) {
+                                detectDragGestures { change, dragAmount ->
+                                    change.consume()
+                                    val currentWidth = customColumnWidths[column] ?: cellWidth.value.toInt()
+                                    updateDimensions(widths = customColumnWidths + (column to (currentWidth + dragAmount.x.toInt()).coerceIn(48, 420)))
+                                }
+                            })
                     }
                 }
             }
