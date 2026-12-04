@@ -49,8 +49,8 @@ object FormulaEngine {
             return when (function) {
                 "CONCAT", "CONCATENATE" -> values.joinToString("")
                 "LEN" -> if (values.size == 1) values[0].length.toString() else null
-                "UPPER" -> if (values.size == 1) values[0].uppercase(Locale.ROOT) else null
-                "LOWER" -> if (values.size == 1) values[0].lowercase(Locale.ROOT) else null
+                "UPPER" -> if (values.size == 1) values[0].uppercase() else null
+                "LOWER" -> if (values.size == 1) values[0].lowercase() else null
                 "TRIM" -> if (values.size == 1) values[0].trim().replace(Regex("\\s+"), " ") else null
                 "LEFT" -> if (values.size in 1..2) values[0].take(values.getOrElse(1) { "1" }.toIntOrNull()?.coerceAtLeast(0) ?: return null) else null
                 "RIGHT" -> if (values.size in 1..2) values[0].takeLast(values.getOrElse(1) { "1" }.toIntOrNull()?.coerceAtLeast(0) ?: return null) else null
