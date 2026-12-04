@@ -465,15 +465,17 @@ private fun SheetsScreen(
     val active = tabs.getOrNull(activeTab) ?: SheetTab("Sheet1", rows, formats)
     // Keep the worksheet canvas Excel-like even when an imported sheet only contains A1:C3.
     // The backing data grows to this visible baseline when the user edits or pastes into the blank area.
-    val gridRows = run {
-        // Batas kompatibel Excel: 1.048.576 baris dan 16.384 kolom (A–XFD).
-        // Hanya data yang terpakai + kanvas awal 100 × 12 yang dibuat di memori.
-        val source = active.rows.take(SHEET_MAX_ROWS)
-        val rowCount = maxOf(100, source.size).coerceAtMost(SHEET_MAX_ROWS)
-        val columnCount = maxOf(12, source.maxOfOrNull { it.size } ?: 1).coerceAtMost(SHEET_MAX_COLUMNS)
-        List(rowCount) { rowIndex ->
-            val row = source.getOrNull(rowIndex).orEmpty().take(SHEET_MAX_COLUMNS)
-            if (row.size >= columnCount) row else row + List(columnCount - row.size) { "" }
+    // AbstractList membentuk baris dan sel kosong hanya saat baris diminta UI/rumus.
+    // Ini menghindari menyalin dan mengisi padding seluruh workbook setiap recomposition.
+    val sourceRows = active.rows
+    val rowCount = maxOf(100, sourceRows.size).coerceAtMost(SHEET_MAX_ROWS)
+    val columnCount = maxOf(12, sourceRows.maxOfOrNull { it.size } ?: 1).coerceAtMost(SHEET_MAX_COLUMNS)
+    val gridRows = object : AbstractList<List<String>>() {
+        override val size: Int = rowCount
+        override fun get(index: Int): List<String> {
+            if (index !in 0 until size) throw IndexOutOfBoundsException("Row $index outside 0 until $size")
+            val row = sourceRows.getOrNull(index).orEmpty().take(SHEET_MAX_COLUMNS)
+            return if (row.size >= columnCount) row else row + List(columnCount - row.size) { "" }
         }
     }
     val gridFormats = active.formats
@@ -483,7 +485,6 @@ private fun SheetsScreen(
     val selectedResult = FormulaEngine.evaluateCell(gridRows, selectedRow, selectedColumn)
     val displayedResult = formatSheetDisplay(selectedResult, gridFormats[selectedAddress] ?: "Umum")
     val horizontalGrid = rememberScrollState()
-    val columnCount = gridRows.maxOfOrNull { it.size } ?: 1
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
     val rowHeaderWidth = (when { screenWidthDp <= 360 -> 36.dp; screenWidthDp >= 700 -> 52.dp; else -> 48.dp }) * sheetZoom
     // Lebar kolom standar seperti spreadsheet desktop; 12 kolom awal digeser horizontal.
