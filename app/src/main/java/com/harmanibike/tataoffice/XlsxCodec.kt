@@ -162,7 +162,7 @@ object XlsxCodec {
         val sheetMatches = Regex("""<sheet\b([^>]*)/?>""").findAll(workbook).toList()
         if (sheetMatches.isEmpty()) {
             val fallback = readDocument(bytes)
-            return listOf(XlsxSheet("Sheet1", fallback.rows, fallback.formats))
+            return listOf(XlsxSheet("Sheet1", fallback.rows, fallback.formats, columnWidths = fallback.columnWidths, rowHeights = fallback.rowHeights, mergedCells = fallback.mergedCells))
         }
         val sharedXml = entries["xl/sharedStrings.xml"]?.toString(Charsets.UTF_8).orEmpty()
         val stylesXml = entries["xl/styles.xml"]?.toString(Charsets.UTF_8).orEmpty()
