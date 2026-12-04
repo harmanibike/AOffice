@@ -891,8 +891,9 @@ private fun WriterScreen(
     val wideWorkspace = screenWidthDp >= 840
     val wordCount = text.trim().split(Regex("\\s+")).count { it.isNotBlank() }
     Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = if (wideWorkspace) 28.dp else if (screenWidthDp <= 360) 8.dp else 14.dp,
-            vertical = if (wideWorkspace) 18.dp else 12.dp),
+        modifier = Modifier.fillMaxSize().background(Color(0xFFF4F6F8))
+            .padding(horizontal = if (wideWorkspace) 28.dp else if (screenWidthDp <= 360) 8.dp else 14.dp,
+                vertical = if (wideWorkspace) 18.dp else 12.dp),
         verticalArrangement = Arrangement.spacedBy(if (wideWorkspace) 14.dp else 9.dp)
     ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -965,8 +966,11 @@ private fun WriterScreen(
         Text("Pemformatan berlaku untuk seluruh dokumen saat ekspor DOCX.", fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         Column(
-            modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            modifier = Modifier.weight(1f).fillMaxWidth()
+                .background(Color(0xFFE9EDF2), RoundedCornerShape(8.dp))
+                .padding(if (wideWorkspace) 18.dp else 8.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text("Pratinjau halaman", fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1044,8 +1048,9 @@ private fun PdfReaderScreen(uri: Uri, fileName: String, onBack: () -> Unit) {
     }
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
     val wideWorkspace = screenWidthDp >= 840
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = if (wideWorkspace) 28.dp else if (screenWidthDp <= 360) 8.dp else 14.dp,
-        vertical = if (wideWorkspace) 18.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier = Modifier.fillMaxSize().background(Color(0xFFF4F6F8))
+        .padding(horizontal = if (wideWorkspace) 28.dp else if (screenWidthDp <= 360) 8.dp else 14.dp,
+            vertical = if (wideWorkspace) 18.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             OutlinedButton(onClick = onBack) { Text("Kembali") }
             Text(if (pageCount > 0) "${pageIndex + 1} / $pageCount" else "Memuat PDF",
@@ -1064,9 +1069,16 @@ private fun PdfReaderScreen(uri: Uri, fileName: String, onBack: () -> Unit) {
             }
         )
         if (pageBitmap != null) {
-            Image(bitmap = pageBitmap!!.asImageBitmap(), contentDescription = "Halaman ${pageIndex + 1}",
+            Surface(
                 modifier = Modifier.weight(1f).fillMaxWidth(if (wideWorkspace) 0.78f else 1f)
-                    .align(if (wideWorkspace) androidx.compose.ui.Alignment.CenterHorizontally else androidx.compose.ui.Alignment.Start))
+                    .align(if (wideWorkspace) androidx.compose.ui.Alignment.CenterHorizontally else androidx.compose.ui.Alignment.Start),
+                color = Color.White, shape = RoundedCornerShape(3.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFDADCE0)),
+                shadowElevation = 2.dp
+            ) {
+                Image(bitmap = pageBitmap!!.asImageBitmap(), contentDescription = "Halaman ${pageIndex + 1}",
+                    modifier = Modifier.fillMaxSize())
+            }
         } else {
             Text(if (pageCount == 0) "Tidak dapat membuka PDF atau file tidak memiliki halaman." else "Memuat halaman PDF…",
                 modifier = Modifier.weight(1f))
