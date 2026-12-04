@@ -918,7 +918,16 @@ private fun SheetsScreen(
             Column(modifier = Modifier.weight(1f).horizontalScroll(horizontalGrid).verticalScroll(verticalGrid)) {
                 gridRows.forEachIndexed { rowIndex, row ->
                     Row {
-                        Box(modifier = Modifier.width(rowHeaderWidth).height(if (isTabletLayout) 38.dp else 32.dp)
+                        val baseRowHeight = if (isTabletLayout) 38 else 32
+                        val calculatedRowHeight = row.indices.maxOfOrNull { col ->
+                            val width = customColumnWidths[col] ?: cellWidth.value.toInt()
+                            val charsPerLine = (width / 7).coerceAtLeast(8)
+                            val lines = ((row.getOrNull(col).orEmpty().length + charsPerLine - 1) / charsPerLine)
+                                .coerceAtLeast(1).coerceAtMost(5)
+                            (lines * 18 + 8).coerceAtLeast(baseRowHeight)
+                        } ?: baseRowHeight
+                        val sharedRowHeight = (customRowHeights[rowIndex] ?: calculatedRowHeight).coerceAtMost(120).dp
+                        Box(modifier = Modifier.width(rowHeaderWidth).height(sharedRowHeight)
                             .background(MaterialTheme.colorScheme.surfaceVariant).border(0.5.dp, borderColor),
                             contentAlignment = androidx.compose.ui.Alignment.Center) {
                             Text((rowIndex + 1).toString(), fontSize = 12.sp, fontWeight = FontWeight.Medium)
@@ -953,10 +962,10 @@ private fun SheetsScreen(
                             val cellColumnIndex = columnIndex
                             val value = row.getOrNull(cellColumnIndex).orEmpty()
                             val isSelected = selectedRow == rowIndex && selectedColumn == columnIndex
-                            val rowHeight = (customRowHeights[rowIndex] ?: if (isTabletLayout) 38 else 32).dp
+                            val rowHeight = sharedRowHeight
                             val mergedWidth = (span.first..span.last).sumOf { customColumnWidths[it] ?: cellWidth.value.toInt() }
                             val columnWidth = mergedWidth.dp
-                            Box(modifier = Modifier.width(columnWidth).heightIn(min = rowHeight, max = 120.dp)
+                            Box(modifier = Modifier.width(columnWidth).height(rowHeight)
                                 .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f) else MaterialTheme.colorScheme.surface)
                                 .border(if (isSelected) 1.5.dp else 0.5.dp, if (isSelected) activeColor else borderColor)
                                 .clickable { selectedRow = rowIndex; selectedColumn = cellColumnIndex }
