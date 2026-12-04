@@ -78,6 +78,8 @@ private fun AOfficeApp() {
     var showPdfReader by remember { mutableStateOf(false) }
     var showWriter by remember { mutableStateOf(false) }
     var showSheets by remember { mutableStateOf(false) }
+    var showSlides by remember { mutableStateOf(false) }
+    var presentationSlides by remember { mutableStateOf(listOf(OfficeSlide("Presentasi Baru", ""))) }
     var showVectorStudio by remember { mutableStateOf(false) }
     var vectorItems by remember { mutableStateOf(CdrStudioCodec.newDocument().toList()) }
     var pendingSvg by remember { mutableStateOf("") }
@@ -151,6 +153,20 @@ private fun AOfficeApp() {
         }
     }
 
+    val savePptx = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.presentationml.presentation")
+    ) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(PptxCodec.write(presentationSlides)) }
+                    ?: error("Tidak dapat membuka lokasi penyimpanan")
+                statusMessage = "Presentasi PPTX berhasil disimpan."
+            } catch (error: Exception) {
+                statusMessage = "Gagal menyimpan PPTX: ${error.localizedMessage ?: "kesalahan file"}"
+            }
+        }
+    }
+
     val openDocument = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -199,6 +215,12 @@ private fun AOfficeApp() {
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         when {
+            showSlides -> SlidesStudioScreen(
+                slides = presentationSlides,
+                onSlidesChange = { presentationSlides = it },
+                onExport = { savePptx.launch("Presentasi Baru.pptx") },
+                onBack = { showSlides = false }
+            )
             showSheets -> SheetsScreen(
                 rows = sheetRows,
                 formats = sheetFormats,
@@ -273,6 +295,11 @@ private fun AOfficeApp() {
                         OutlinedButton(onClick = { openDocument.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) {
                             Text("Buka dokumen")
                         }
+                        OutlinedButton(onClick = {
+                            presentationSlides = listOf(OfficeSlide("Presentasi Baru", ""))
+                            statusMessage = ""
+                            showSlides = true
+                        }, modifier = Modifier.fillMaxWidth()) { Text("Buat presentasi baru") }
                         OutlinedButton(onClick = {
                             sheetRows = listOf(listOf("", "", ""), listOf("", "", ""), listOf("", "", ""))
                             sheetFormats = emptyMap()
