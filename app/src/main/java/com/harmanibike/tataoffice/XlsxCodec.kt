@@ -115,7 +115,7 @@ object XlsxCodec {
         val workbook = entries["xl/workbook.xml"]?.toString(Charsets.UTF_8)
             ?: return listOf(XlsxSheet("Sheet1", readDocument(bytes).rows, readDocument(bytes).formats))
         val rels = entries["xl/_rels/workbook.xml.rels"]?.toString(Charsets.UTF_8).orEmpty()
-        val relMap = Regex("""<Relationship\\b([^>]*)/?>""").findAll(rels).associate { match ->
+        val relMap = Regex("""<Relationship\b([^>]*)/?>""").findAll(rels).associate { match ->
             val attrs = match.groupValues[1]
             val id = Regex("""Id="([^"]+)"""").find(attrs)?.groupValues?.get(1).orEmpty()
             val target = Regex("""Target="([^"]+)"""").find(attrs)?.groupValues?.get(1).orEmpty()
@@ -130,7 +130,7 @@ object XlsxCodec {
             }
             id to normalized.joinToString("/")
         }
-        val sheetMatches = Regex("""<sheet\\b([^>]*)/?>""").findAll(workbook).toList()
+        val sheetMatches = Regex("""<sheet\b([^>]*)/?>""").findAll(workbook).toList()
         if (sheetMatches.isEmpty()) {
             val fallback = readDocument(bytes)
             return listOf(XlsxSheet("Sheet1", fallback.rows, fallback.formats))
