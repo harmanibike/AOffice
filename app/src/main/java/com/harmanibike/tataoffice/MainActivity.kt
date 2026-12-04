@@ -30,8 +30,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
@@ -478,10 +476,9 @@ private fun SheetsScreen(
     val columnCount = gridRows.maxOfOrNull { it.size } ?: 1
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
     val rowHeaderWidth = (when { screenWidthDp <= 360 -> 36.dp; screenWidthDp >= 700 -> 52.dp; else -> 48.dp }) * sheetZoom
-    // Isi lebar layar untuk beberapa kolom pertama; workbook lebar tetap dapat digeser seperti Excel.
-    val visibleFitColumns = columnCount.coerceIn(1, 4)
-    val cellWidth = (maxOf(92, ((screenWidthDp - rowHeaderWidth.value.toInt() - 8) / visibleFitColumns))
-        .coerceAtMost(if (screenWidthDp >= 700) 220 else screenWidthDp)).dp * sheetZoom
+    // Lebar kolom standar seperti spreadsheet desktop; 12 kolom awal digeser horizontal.
+    val baseCellWidth = 108.dp
+    val cellWidth = baseCellWidth * sheetZoom
     val isTabletLayout = screenWidthDp >= 700
     val borderColor = MaterialTheme.colorScheme.outlineVariant
     val activeColor = MaterialTheme.colorScheme.primary
@@ -960,8 +957,8 @@ private fun SheetsScreen(
                         }
                         updateDimensions(widths = fittedWidths)
                     }) { Text("Semua kolom") }
-                    OutlinedButton(onClick = { updateDimensions(widths = customColumnWidths + (selectedColumn to ((customColumnWidths[selectedColumn] ?: cellWidth.value.toInt()) - 16).coerceAtLeast(48))) }) { Text("− Lebar") }
-                    OutlinedButton(onClick = { updateDimensions(widths = customColumnWidths + (selectedColumn to ((customColumnWidths[selectedColumn] ?: cellWidth.value.toInt()) + 16).coerceAtMost(320))) }) { Text("+ Lebar") }
+                    OutlinedButton(onClick = { updateDimensions(widths = customColumnWidths + (selectedColumn to ((customColumnWidths[selectedColumn] ?: baseCellWidth.value.toInt()) - 16).coerceAtLeast(48))) }) { Text("− Lebar") }
+                    OutlinedButton(onClick = { updateDimensions(widths = customColumnWidths + (selectedColumn to ((customColumnWidths[selectedColumn] ?: baseCellWidth.value.toInt()) + 16).coerceAtMost(320))) }) { Text("+ Lebar") }
                     OutlinedButton(onClick = { updateDimensions(widths = customColumnWidths - selectedColumn) }) { Text("Reset") }
                     Text("Baris ${selectedRow + 1}", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     OutlinedButton(onClick = { updateDimensions(heights = customRowHeights + (selectedRow to ((customRowHeights[selectedRow] ?: if (isTabletLayout) 38 else 32) - 8).coerceAtLeast(24))) }) { Text("− Tinggi") }
@@ -974,27 +971,20 @@ private fun SheetsScreen(
             .pointerInput(Unit) { detectTransformGestures { _, _, zoomChange, _ ->
                 sheetZoom = (sheetZoom * zoomChange).coerceIn(0.55f, 2.25f)
             } }
-            .pointerInput(Unit) { awaitPointerEventScope { while (true) {
-                val event = awaitPointerEvent()
-                if (event.type == PointerEventType.Scroll && event.keyboardModifiers.isCtrlPressed) {
-                    val delta = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
-                    sheetZoom = (sheetZoom - delta * 0.05f).coerceIn(0.55f, 2.25f)
-                    event.changes.forEach { it.consume() }
-                }
-            } } }) {
+            }) {
             Row(modifier = Modifier.horizontalScroll(horizontalGrid)) {
                 Box(modifier = Modifier.width(rowHeaderWidth).height((if (isTabletLayout) 34.dp else 28.dp) * sheetZoom)
                     .background(MaterialTheme.colorScheme.surfaceVariant).border(0.5.dp, borderColor),
                     contentAlignment = androidx.compose.ui.Alignment.Center) { Text("⌗", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
                 repeat(columnCount) { column ->
-                    Box(modifier = Modifier.width((customColumnWidths[column] ?: cellWidth.value.toInt()).dp * sheetZoom).height((if (isTabletLayout) 34.dp else 28.dp) * sheetZoom)
+                    Box(modifier = Modifier.width((customColumnWidths[column] ?: baseCellWidth.value.toInt()).dp * sheetZoom).height((if (isTabletLayout) 34.dp else 28.dp) * sheetZoom)
                         .background(MaterialTheme.colorScheme.surfaceVariant).border(0.5.dp, borderColor),
                         contentAlignment = androidx.compose.ui.Alignment.Center) {
                         Text(sheetColumnName(column + 1), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         Box(modifier = Modifier.align(androidx.compose.ui.Alignment.CenterEnd)
                             .width(10.dp).fillMaxHeight()
                             .pointerInput(column) {
-                                val initialWidth = customColumnWidths[column] ?: cellWidth.value.toInt()
+                                val initialWidth = customColumnWidths[column] ?: baseCellWidth.value.toInt()
                                 var totalDrag = 0f
                                 detectDragGestures(
                                     onDragStart = { totalDrag = 0f }
@@ -1012,7 +1002,7 @@ private fun SheetsScreen(
                     Row {
                         val baseRowHeight = if (isTabletLayout) 38 else 32
                         val calculatedRowHeight = row.indices.maxOfOrNull { col ->
-                            val width = customColumnWidths[col] ?: cellWidth.value.toInt()
+                            val width = customColumnWidths[col] ?: baseCellWidth.value.toInt()
                             val charsPerLine = (width / 7).coerceAtLeast(8)
                             val lines = ((row.getOrNull(col).orEmpty().length + charsPerLine - 1) / charsPerLine)
                                 .coerceAtLeast(1).coerceAtMost(10)
@@ -1068,7 +1058,7 @@ private fun SheetsScreen(
                             val value = row.getOrNull(cellColumnIndex).orEmpty()
                             val isSelected = selectedRow == rowIndex && selectedColumn == columnIndex
                             val rowHeight = sharedRowHeight
-                            val mergedWidth = (span.first..span.last).sumOf { customColumnWidths[it] ?: cellWidth.value.toInt() }
+                            val mergedWidth = (span.first..span.last).sumOf { customColumnWidths[it] ?: baseCellWidth.value.toInt() }
                             val columnWidth = mergedWidth.dp * sheetZoom
                             Box(modifier = Modifier.width(columnWidth).height(rowHeight)
                                 .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f) else MaterialTheme.colorScheme.surface)
