@@ -414,7 +414,7 @@ private fun AOfficeApp() {
     }
 }
 
-private data class SheetTab(val name: String, val rows: List<List<String>>, val formats: Map<String, String>, val hidden: Boolean = false, val protected: Boolean = false, val tabColor: Long = 0xFF217346)
+private data class SheetTab(val name: String, val rows: List<List<String>>, val formats: Map<String, String>, val hidden: Boolean = false, val protected: Boolean = false, val tabColor: Long = 0xFF217346, val columnWidths: Map<Int, Int> = emptyMap(), val rowHeights: Map<Int, Int> = emptyMap())
 
 @Composable
 private fun SheetsScreen(
@@ -435,7 +435,7 @@ private fun SheetsScreen(
     var selectedRow by remember { mutableIntStateOf(0) }
     var selectedColumn by remember { mutableIntStateOf(0) }
     var ribbonTab by remember { mutableStateOf("Home") }
-    var tabs by remember(initialSheets) { mutableStateOf(initialSheets.map { SheetTab(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor) }.ifEmpty { listOf(SheetTab("Sheet1", rows, formats)) }) }
+    var tabs by remember(initialSheets) { mutableStateOf(initialSheets.map { SheetTab(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights) }.ifEmpty { listOf(SheetTab("Sheet1", rows, formats)) }) }
     var activeTab by remember { mutableIntStateOf(0) }
     var renameValue by remember { mutableStateOf("Sheet1") }
     var workbookNotice by remember { mutableStateOf("") }
@@ -444,8 +444,8 @@ private fun SheetsScreen(
     var replaceText by remember { mutableStateOf("") }
     var undoHistory by remember { mutableStateOf<List<List<SheetTab>>>(emptyList()) }
     var redoHistory by remember { mutableStateOf<List<List<SheetTab>>>(emptyList()) }
-    var customColumnWidths by remember { mutableStateOf<Map<Int, Int>>(emptyMap()) }
-    var customRowHeights by remember { mutableStateOf<Map<Int, Int>>(emptyMap()) }
+    var customColumnWidths by remember(activeTab, initialSheets) { mutableStateOf(tabs.getOrNull(activeTab)?.columnWidths.orEmpty()) }
+    var customRowHeights by remember(activeTab, initialSheets) { mutableStateOf(tabs.getOrNull(activeTab)?.rowHeights.orEmpty()) }
     val active = tabs.getOrNull(activeTab) ?: SheetTab("Sheet1", rows, formats)
     val gridRows = active.rows
     val gridFormats = active.formats
@@ -464,6 +464,14 @@ private fun SheetsScreen(
     val borderColor = MaterialTheme.colorScheme.outlineVariant
     val activeColor = MaterialTheme.colorScheme.primary
 
+    fun updateDimensions(widths: Map<Int, Int> = customColumnWidths, heights: Map<Int, Int> = customRowHeights) {
+        customColumnWidths = widths
+        customRowHeights = heights
+        tabs = tabs.mapIndexed { index, tab ->
+            if (index == activeTab) tab.copy(columnWidths = widths, rowHeights = heights) else tab
+        }
+        onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights) })
+    }
     fun replaceActive(newRows: List<List<String>> = gridRows, newFormats: Map<String, String> = gridFormats) {
         val updated = tabs.mapIndexed { index, tab ->
             if (index == activeTab) tab.copy(rows = newRows, formats = newFormats) else tab
@@ -473,7 +481,7 @@ private fun SheetsScreen(
             redoHistory = emptyList()
         }
         tabs = updated
-        onWorkbookChange(updated.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor) })
+        onWorkbookChange(updated.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights) })
         // Keep the parent document state synchronized so CSV export always saves the active sheet.
         onLoadSheet(newRows, newFormats)
     }
@@ -829,13 +837,13 @@ private fun SheetsScreen(
                 Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Text("Kolom ${sheetColumnName(selectedColumn + 1)}", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                    OutlinedButton(onClick = { customColumnWidths = customColumnWidths + (selectedColumn to ((customColumnWidths[selectedColumn] ?: cellWidth.value.toInt()) - 16).coerceAtLeast(48)) }) { Text("− Lebar") }
-                    OutlinedButton(onClick = { customColumnWidths = customColumnWidths + (selectedColumn to ((customColumnWidths[selectedColumn] ?: cellWidth.value.toInt()) + 16).coerceAtMost(320)) }) { Text("+ Lebar") }
-                    OutlinedButton(onClick = { customColumnWidths = customColumnWidths - selectedColumn }) { Text("Reset") }
+                    OutlinedButton(onClick = { updateDimensions(widths = customColumnWidths + (selectedColumn to ((customColumnWidths[selectedColumn] ?: cellWidth.value.toInt()) - 16).coerceAtLeast(48))) }) { Text("− Lebar") }
+                    OutlinedButton(onClick = { updateDimensions(widths = customColumnWidths + (selectedColumn to ((customColumnWidths[selectedColumn] ?: cellWidth.value.toInt()) + 16).coerceAtMost(320))) }) { Text("+ Lebar") }
+                    OutlinedButton(onClick = { updateDimensions(widths = customColumnWidths - selectedColumn) }) { Text("Reset") }
                     Text("Baris ${selectedRow + 1}", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                    OutlinedButton(onClick = { customRowHeights = customRowHeights + (selectedRow to ((customRowHeights[selectedRow] ?: if (isTabletLayout) 38 else 32) - 8).coerceAtLeast(24)) }) { Text("− Tinggi") }
-                    OutlinedButton(onClick = { customRowHeights = customRowHeights + (selectedRow to ((customRowHeights[selectedRow] ?: if (isTabletLayout) 38 else 32) + 8).coerceAtMost(96)) }) { Text("+ Tinggi") }
-                    OutlinedButton(onClick = { customRowHeights = customRowHeights - selectedRow }) { Text("Reset baris") }
+                    OutlinedButton(onClick = { updateDimensions(heights = customRowHeights + (selectedRow to ((customRowHeights[selectedRow] ?: if (isTabletLayout) 38 else 32) - 8).coerceAtLeast(24))) }) { Text("− Tinggi") }
+                    OutlinedButton(onClick = { updateDimensions(heights = customRowHeights + (selectedRow to ((customRowHeights[selectedRow] ?: if (isTabletLayout) 38 else 32) + 8).coerceAtMost(96))) }) { Text("+ Tinggi") }
+                    OutlinedButton(onClick = { updateDimensions(heights = customRowHeights - selectedRow) }) { Text("Reset baris") }
                 }
             }
         }
