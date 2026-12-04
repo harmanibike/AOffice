@@ -481,6 +481,12 @@ private fun SheetsScreen(
             return
         }
         val parts = range.split(":")
+        val rowA = Regex("[0-9]+$").find(parts[0])?.value?.toIntOrNull()
+        val rowB = Regex("[0-9]+$").find(parts[1])?.value?.toIntOrNull()
+        if (rowA != rowB) {
+            workbookNotice = "Untuk saat ini, gabung horizontal dalam satu baris (contoh A1:C1)."
+            return
+        }
         if (parts[0] == parts[1]) {
             workbookNotice = "Pilih minimal dua sel untuk digabung."
             return
@@ -913,11 +919,38 @@ private fun SheetsScreen(
                             contentAlignment = androidx.compose.ui.Alignment.Center) {
                             Text((rowIndex + 1).toString(), fontSize = 12.sp, fontWeight = FontWeight.Medium)
                         }
-                        repeat(columnCount) { columnIndex ->
+                        var columnIndex = 0
+                        while (columnIndex < columnCount) {
+                            val merge = active.mergedCells.firstNotNullOfOrNull { ref ->
+                                val match = Regex("^([A-Z]+)([0-9]+):([A-Z]+)([0-9]+)$").matchEntire(ref.uppercase())
+                                val groups = match?.groupValues ?: return@firstNotNullOfOrNull null
+                                fun colNumber(value: String): Int = value.fold(0) { acc, ch -> acc * 26 + (ch.code - 64) }
+                                val startCol = colNumber(groups[1]) - 1
+                                val startRow = groups[2].toIntOrNull()?.minus(1)
+                                val endCol = colNumber(groups[3]) - 1
+                                val endRow = groups[4].toIntOrNull()?.minus(1)
+                                if (startRow == rowIndex && endRow == rowIndex && startCol == columnIndex && endCol > startCol) startCol..endCol else null
+                            }
+                            val coveredByMerge = active.mergedCells.any { ref ->
+                                val match = Regex("^([A-Z]+)([0-9]+):([A-Z]+)([0-9]+)$").matchEntire(ref.uppercase())
+                                val groups = match?.groupValues ?: return@any false
+                                fun colNumber(value: String): Int = value.fold(0) { acc, ch -> acc * 26 + (ch.code - 64) }
+                                val startCol = colNumber(groups[1]) - 1
+                                val startRow = groups[2].toIntOrNull()?.minus(1)
+                                val endCol = colNumber(groups[3]) - 1
+                                val endRow = groups[4].toIntOrNull()?.minus(1)
+                                startRow == rowIndex && endRow == rowIndex && columnIndex in (startCol + 1)..endCol
+                            }
+                            if (coveredByMerge) {
+                                columnIndex++
+                                continue
+                            }
+                            val span = merge ?: (columnIndex..columnIndex)
                             val value = row.getOrNull(columnIndex).orEmpty()
                             val isSelected = selectedRow == rowIndex && selectedColumn == columnIndex
                             val rowHeight = (customRowHeights[rowIndex] ?: if (isTabletLayout) 38 else 32).dp
-                            val columnWidth = (customColumnWidths[columnIndex] ?: cellWidth.value.toInt()).dp
+                            val mergedWidth = (span.first..span.last).sumOf { customColumnWidths[it] ?: cellWidth.value.toInt() }
+                            val columnWidth = mergedWidth.dp
                             Box(modifier = Modifier.width(columnWidth).height(rowHeight)
                                 .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f) else MaterialTheme.colorScheme.surface)
                                 .border(if (isSelected) 1.5.dp else 0.5.dp, if (isSelected) activeColor else borderColor)
@@ -936,6 +969,7 @@ private fun SheetsScreen(
                                     }
                                 )
                             }
+                            columnIndex = span.last + 1
                         }
                     }
                 }
