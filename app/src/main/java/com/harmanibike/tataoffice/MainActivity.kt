@@ -383,6 +383,8 @@ private fun SheetsScreen(
     val selectedAddress = "${sheetColumnName(selectedColumn + 1)}${selectedRow + 1}"
     val selectedValue = gridRows.getOrNull(selectedRow)?.getOrNull(selectedColumn).orEmpty()
     val selectedFormat = gridFormats[selectedAddress] ?: "Umum"
+    val selectedResult = FormulaEngine.evaluateCell(gridRows, selectedRow, selectedColumn)
+    val displayedResult = formatSheetDisplay(selectedResult, gridFormats[selectedAddress] ?: "Umum")
     val horizontalGrid = rememberScrollState()
     val verticalGrid = rememberScrollState()
     val columnCount = gridRows.maxOfOrNull { it.size } ?: 1
@@ -459,6 +461,19 @@ private fun SheetsScreen(
                 modifier = Modifier.weight(1f), singleLine = true,
                 label = { Text("fx  Nilai atau rumus") }
             )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant,
+                RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+        ) {
+            Text("Hasil", fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(displayedResult ?: if (selectedValue.isBlank()) "—" else "#VALUE!",
+                fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                color = if (displayedResult == null && selectedValue.isNotBlank())
+                    MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
         }
         Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -571,6 +586,22 @@ private fun SheetsScreen(
         if (status.isNotBlank()) Text(status, color = activeColor, fontSize = 12.sp)
         Text("Sheet dapat ditambah, dipilih, diubah nama, dan dihapus. Ekspor XLSX menyimpan seluruh sheet; CSV hanya sheet aktif. Rumus tersedia: SUM, AVERAGE, MIN, MAX, COUNT, ABS, ROUND, SQRT, POWER.",
             fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+
+private fun formatSheetDisplay(value: String?, format: String): String? {
+    if (value == null) return null
+    val number = value.toDoubleOrNull() ?: return value
+    return when (format) {
+        "Rupiah" -> NumberFormat.getCurrencyInstance(Locale("id", "ID")).format(number)
+        "Persen" -> NumberFormat.getPercentInstance(Locale("id", "ID")).apply {
+            maximumFractionDigits = 2
+        }.format(number)
+        "Angka" -> NumberFormat.getNumberInstance(Locale("id", "ID")).apply {
+            maximumFractionDigits = 6
+        }.format(number)
+        else -> value
     }
 }
 
