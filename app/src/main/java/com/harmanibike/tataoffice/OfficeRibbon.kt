@@ -3,6 +3,7 @@ package com.harmanibike.tataoffice
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,10 +30,12 @@ fun OfficeRibbon(
     onSelect: (String) -> Unit,
     commands: List<String>
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    BoxWithConstraints {
+        val wide = maxWidth >= 720.dp
+        Column(verticalArrangement = Arrangement.spacedBy(if (wide) 8.dp else 6.dp)) {
         Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(18.dp)
+            modifier = if (wide) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = if (wide) Arrangement.SpaceBetween else Arrangement.spacedBy(18.dp)
         ) {
             tabs.forEach { tab ->
                 Column(
@@ -63,13 +66,14 @@ fun OfficeRibbon(
             shape = RoundedCornerShape(10.dp)
         ) {
             Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 9.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                modifier = (if (wide) Modifier.fillMaxWidth() else Modifier.horizontalScroll(rememberScrollState())).padding(horizontal = 10.dp, vertical = 9.dp),
+                horizontalArrangement = if (wide) Arrangement.SpaceEvenly else Arrangement.spacedBy(16.dp)
             ) {
                 commands.forEach { command ->
                     Text(command, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
                 }
             }
+        }
         }
     }
 }
