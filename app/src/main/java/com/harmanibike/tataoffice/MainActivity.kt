@@ -444,6 +444,8 @@ private fun SheetsScreen(
     var replaceText by remember { mutableStateOf("") }
     var undoHistory by remember { mutableStateOf<List<List<SheetTab>>>(emptyList()) }
     var redoHistory by remember { mutableStateOf<List<List<SheetTab>>>(emptyList()) }
+    var customColumnWidths by remember { mutableStateOf<Map<Int, Int>>(emptyMap()) }
+    var customRowHeights by remember { mutableStateOf<Map<Int, Int>>(emptyMap()) }
     val active = tabs.getOrNull(activeTab) ?: SheetTab("Sheet1", rows, formats)
     val gridRows = active.rows
     val gridFormats = active.formats
@@ -821,8 +823,21 @@ private fun SheetsScreen(
             }
         }
         if (ribbonTab == "View") {
-            Text("${gridRows.size} baris • $columnCount kolom • Sel aktif $selectedAddress",
-                fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("${gridRows.size} baris • $columnCount kolom • Sel aktif $selectedAddress",
+                    fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text("Kolom ${sheetColumnName(selectedColumn + 1)}", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    OutlinedButton(onClick = { customColumnWidths = customColumnWidths + (selectedColumn to ((customColumnWidths[selectedColumn] ?: cellWidth.value.toInt()) - 16).coerceAtLeast(48)) }) { Text("− Lebar") }
+                    OutlinedButton(onClick = { customColumnWidths = customColumnWidths + (selectedColumn to ((customColumnWidths[selectedColumn] ?: cellWidth.value.toInt()) + 16).coerceAtMost(320)) }) { Text("+ Lebar") }
+                    OutlinedButton(onClick = { customColumnWidths = customColumnWidths - selectedColumn }) { Text("Reset") }
+                    Text("Baris ${selectedRow + 1}", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    OutlinedButton(onClick = { customRowHeights = customRowHeights + (selectedRow to ((customRowHeights[selectedRow] ?: if (isTabletLayout) 38 else 32) - 8).coerceAtLeast(24)) }) { Text("− Tinggi") }
+                    OutlinedButton(onClick = { customRowHeights = customRowHeights + (selectedRow to ((customRowHeights[selectedRow] ?: if (isTabletLayout) 38 else 32) + 8).coerceAtMost(96)) }) { Text("+ Tinggi") }
+                    OutlinedButton(onClick = { customRowHeights = customRowHeights - selectedRow }) { Text("Reset baris") }
+                }
+            }
         }
         Column(modifier = Modifier.weight(1f).fillMaxWidth()) {
             Row(modifier = Modifier.horizontalScroll(horizontalGrid)) {
@@ -830,7 +845,7 @@ private fun SheetsScreen(
                     .background(MaterialTheme.colorScheme.surfaceVariant).border(0.5.dp, borderColor),
                     contentAlignment = androidx.compose.ui.Alignment.Center) { Text("⌗", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
                 repeat(columnCount) { column ->
-                    Box(modifier = Modifier.width(cellWidth).height(if (isTabletLayout) 34.dp else 28.dp)
+                    Box(modifier = Modifier.width((customColumnWidths[column] ?: cellWidth.value.toInt()).dp).height(if (isTabletLayout) 34.dp else 28.dp)
                         .background(MaterialTheme.colorScheme.surfaceVariant).border(0.5.dp, borderColor),
                         contentAlignment = androidx.compose.ui.Alignment.Center) {
                         Text(sheetColumnName(column + 1), fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -848,7 +863,9 @@ private fun SheetsScreen(
                         repeat(columnCount) { columnIndex ->
                             val value = row.getOrNull(columnIndex).orEmpty()
                             val isSelected = selectedRow == rowIndex && selectedColumn == columnIndex
-                            Box(modifier = Modifier.width(cellWidth).height(if (isTabletLayout) 38.dp else 32.dp)
+                            val rowHeight = (customRowHeights[rowIndex] ?: if (isTabletLayout) 38 else 32).dp
+                            val columnWidth = (customColumnWidths[columnIndex] ?: cellWidth.value.toInt()).dp
+                            Box(modifier = Modifier.width(columnWidth).height(rowHeight)
                                 .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f) else MaterialTheme.colorScheme.surface)
                                 .border(if (isSelected) 1.5.dp else 0.5.dp, if (isSelected) activeColor else borderColor)
                                 .clickable { selectedRow = rowIndex; selectedColumn = columnIndex }
