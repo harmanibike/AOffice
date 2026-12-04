@@ -275,11 +275,6 @@ private fun AOfficeApp() {
                 onWorkbookChange = { workbookSheets = it },
                 onFormatChange = { address, format -> sheetFormats = sheetFormats + (address to format) },
                 status = statusMessage,
-                onCellChange = { rowIndex, columnIndex, value ->
-                    sheetRows = sheetRows.mapIndexed { r, row ->
-                        if (r == rowIndex) row.mapIndexed { c, old -> if (c == columnIndex) value else old } else row
-                    }
-                },
                 onAddRow = {
                     if (sheetRows.size < 1_048_576) sheetRows = sheetRows + listOf(List((sheetRows.firstOrNull()?.size ?: 12).coerceAtMost(16_384)) { "" })
                 },
@@ -436,7 +431,6 @@ private fun SheetsScreen(
     formats: Map<String, String>,
     onFormatChange: (String, String) -> Unit,
     status: String,
-    onCellChange: (Int, Int, String) -> Unit,
     onAddRow: () -> Unit,
     onAddColumn: () -> Unit,
     onSave: () -> Unit,
@@ -577,16 +571,15 @@ private fun SheetsScreen(
         workbookNotice = ""
         // Rows in imported workbooks can have different lengths. Extend the selected row
         // before writing so editing an apparently blank cell never silently loses input.
-        val changed = gridRows.mapIndexed { r, oldRow ->
-            if (r != row) oldRow else {
-                val expanded = oldRow.toMutableList()
-                while (expanded.size <= column) expanded.add("")
-                expanded[column] = value
-                expanded
-            }
-        }
+        // Simpan hanya sampai sel yang diedit; kanvas kosong 100 × 12 tetap virtual.
+        // Jangan materialisasikan 100 baris × 12 kolom saat pengguna baru mengisi satu sel.
+        val changed = sourceRows.toMutableList()
+        while (changed.size <= row) changed.add(emptyList())
+        val editedRow = changed[row].toMutableList()
+        while (editedRow.size <= column) editedRow.add("")
+        editedRow[column] = value
+        changed[row] = editedRow
         replaceActive(newRows = changed)
-        onCellChange(row, column, value)
     }
     fun undoChange() {
         val previous = undoHistory.lastOrNull() ?: return
