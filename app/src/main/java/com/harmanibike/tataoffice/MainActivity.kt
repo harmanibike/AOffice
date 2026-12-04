@@ -426,6 +426,8 @@ private fun SheetsScreen(
         }
         tabs = updated
         onWorkbookChange(updated.map { XlsxSheet(it.name, it.rows, it.formats) })
+        // Keep the parent document state synchronized so CSV export always saves the active sheet.
+        onLoadSheet(newRows, newFormats)
     }
     fun updateCell(row: Int, column: Int, value: String) {
         val changed = gridRows.mapIndexed { r, oldRow ->
