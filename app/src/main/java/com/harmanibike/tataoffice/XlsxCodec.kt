@@ -139,7 +139,7 @@ object XlsxCodec {
         val usedNames = mutableSetOf<String>()
         val normalized = safeSheets.mapIndexed { index, sheet ->
             val baseName = sheet.name.trim()
-                .map { if (it in charArrayOf('\\\\', '/', '?', '*', '[', ']', ':')) '_' else it }
+                .map { if (it in charArrayOf('\\', '/', '?', '*', '[', ']', ':')) '_' else it }
                 .joinToString("")
                 .removePrefix("'").removeSuffix("'").trim()
                 .ifBlank { "Sheet" + (index + 1) }
