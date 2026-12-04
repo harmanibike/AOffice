@@ -49,6 +49,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.font.FontWeight
@@ -388,8 +389,9 @@ private fun SheetsScreen(
     val horizontalGrid = rememberScrollState()
     val verticalGrid = rememberScrollState()
     val columnCount = gridRows.maxOfOrNull { it.size } ?: 1
-    val cellWidth = 112.dp
-    val rowHeaderWidth = 42.dp
+    val screenWidthDp = LocalConfiguration.current.screenWidthDp
+    val cellWidth = when { screenWidthDp >= 1000 -> 150.dp; screenWidthDp >= 700 -> 128.dp; screenWidthDp <= 360 -> 92.dp; else -> 112.dp }
+    val rowHeaderWidth = if (screenWidthDp <= 360) 36.dp else 48.dp
     val borderColor = MaterialTheme.colorScheme.outlineVariant
     val activeColor = MaterialTheme.colorScheme.primary
 
@@ -417,7 +419,9 @@ private fun SheetsScreen(
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).padding(10.dp),
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)
+            .padding(horizontal = if (screenWidthDp >= 840) 28.dp else if (screenWidthDp <= 360) 6.dp else 10.dp,
+                vertical = if (screenWidthDp >= 840) 18.dp else 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
@@ -651,10 +655,13 @@ private fun WriterScreen(
     }
     val canUndo = historyIndex > 0
     val canRedo = historyIndex < history.lastIndex
+    val screenWidthDp = LocalConfiguration.current.screenWidthDp
+    val wideWorkspace = screenWidthDp >= 840
     val wordCount = text.trim().split(Regex("\\s+")).count { it.isNotBlank() }
     Column(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = Modifier.fillMaxSize().padding(horizontal = if (wideWorkspace) 28.dp else if (screenWidthDp <= 360) 8.dp else 14.dp,
+            vertical = if (wideWorkspace) 18.dp else 12.dp),
+        verticalArrangement = Arrangement.spacedBy(if (wideWorkspace) 14.dp else 9.dp)
     ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             OutlinedButton(onClick = onBack) { Text("Kembali") }
@@ -732,7 +739,9 @@ private fun WriterScreen(
             Text("Pratinjau halaman", fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             Surface(
-                modifier = Modifier.fillMaxWidth().aspectRatio(210f / 297f)
+                modifier = Modifier.fillMaxWidth(if (wideWorkspace) 0.72f else 1f)
+                    .align(if (wideWorkspace) androidx.compose.ui.Alignment.CenterHorizontally else androidx.compose.ui.Alignment.Start)
+                    .aspectRatio(210f / 297f)
                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(2.dp)),
                 color = Color.White,
                 shadowElevation = 2.dp,
