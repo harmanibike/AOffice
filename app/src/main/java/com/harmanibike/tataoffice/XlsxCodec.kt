@@ -35,22 +35,29 @@ object XlsxCodec {
         val formats = mutableMapOf<String, String>()
         val rowRegex = Regex("<row\\b[^>]*>(.*?)</row>", setOf(RegexOption.DOT_MATCHES_ALL))
         val cellRegex = Regex("<c\\b([^>]*)>(.*?)</c>", setOf(RegexOption.DOT_MATCHES_ALL))
+        val rowNumberRegex = Regex("""r="([0-9]+)"""")
+        val cellReferenceRegex = Regex("""r="([A-Z]+)([0-9]+)"""")
+        val typeRegex = Regex("""t="([^"]+)"""")
+        val valueRegex = Regex("<v>(.*?)</v>", setOf(RegexOption.DOT_MATCHES_ALL))
+        val formulaRegex = Regex("<f[^>]*>(.*?)</f>", setOf(RegexOption.DOT_MATCHES_ALL))
+        val inlineTextRegex = Regex("<t[^>]*>(.*?)</t>", setOf(RegexOption.DOT_MATCHES_ALL))
+        val styleRegex = Regex("""s="([0-9]+)"""")
         for (rowMatch in rowRegex.findAll(sheet)) {
-            val rowNum = Regex("""r="([0-9]+)"""").find(rowMatch.value)?.groupValues?.get(1)?.toIntOrNull() ?: (data.size + 1)
+            val rowNum = rowNumberRegex.find(rowMatch.value)?.groupValues?.get(1)?.toIntOrNull() ?: (data.size + 1)
             val cells = data.getOrPut(rowNum) { sortedMapOf() }
             for (cell in cellRegex.findAll(rowMatch.groupValues[1])) {
                 val attrs = cell.groupValues[1]
-                val refMatch = Regex("""r="([A-Z]+)([0-9]+)"""").find(attrs) ?: continue
+                val refMatch = cellReferenceRegex.find(attrs) ?: continue
                 val address = refMatch.groupValues[1] + refMatch.groupValues[2]
                 val col = columnIndex(refMatch.groupValues[1])
-                val type = Regex("""t="([^"]+)"""").find(attrs)?.groupValues?.get(1)
+                val type = typeRegex.find(attrs)?.groupValues?.get(1)
                 val body = cell.groupValues[2]
                 val raw = if (type == "inlineStr") {
-                    Regex("<t[^>]*>(.*?)</t>", setOf(RegexOption.DOT_MATCHES_ALL)).findAll(body).joinToString("") { decode(it.groupValues[1]) }
-                } else Regex("<v>(.*?)</v>", setOf(RegexOption.DOT_MATCHES_ALL)).find(body)?.groupValues?.get(1)?.let(::decode).orEmpty()
-                val formula = Regex("<f[^>]*>(.*?)</f>", setOf(RegexOption.DOT_MATCHES_ALL)).find(body)?.groupValues?.get(1)?.let(::decode)
+                    inlineTextRegex.findAll(body).joinToString("") { decode(it.groupValues[1]) }
+                } else valueRegex.find(body)?.groupValues?.get(1)?.let(::decode).orEmpty()
+                val formula = formulaRegex.find(body)?.groupValues?.get(1)?.let(::decode)
                 cells[col] = if (formula != null) "=" + formula else if (type == "s") shared.getOrNull(raw.toIntOrNull() ?: -1).orEmpty() else raw
-                val style = Regex("""s="([0-9]+)"""").find(attrs)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+                val style = styleRegex.find(attrs)?.groupValues?.get(1)?.toIntOrNull() ?: 0
                 styleMap[style]?.let { formats[address] = it }
             }
         }
@@ -109,7 +116,10 @@ object XlsxCodec {
             }
         }
         val workbook = entries["xl/workbook.xml"]?.toString(Charsets.UTF_8)
-            ?: return listOf(XlsxSheet("Sheet1", readDocument(bytes).rows, readDocument(bytes).formats))
+            ?: run {
+                val fallback = readDocument(bytes)
+                return listOf(XlsxSheet("Sheet1", fallback.rows, fallback.formats))
+            }
         val rels = entries["xl/_rels/workbook.xml.rels"]?.toString(Charsets.UTF_8).orEmpty()
         val relMap = Regex("""<Relationship\b([^>]*)/?>""").findAll(rels).associate { match ->
             val attrs = match.groupValues[1]
