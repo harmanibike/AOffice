@@ -50,6 +50,7 @@ object PptxCodec {
 @Composable
 fun SlidesStudioScreen(slides: List<OfficeSlide>, onSlidesChange: (List<OfficeSlide>) -> Unit, onExport: () -> Unit, onBack: () -> Unit) {
     var selected by remember { mutableIntStateOf(0) }
+    var ribbonTab by remember { mutableStateOf("Home") }
     val current = slides.getOrNull(selected) ?: OfficeSlide("Presentasi Baru", "")
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -57,6 +58,21 @@ fun SlidesStudioScreen(slides: List<OfficeSlide>, onSlidesChange: (List<OfficeSl
             Text("AOffice Slides", fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Button(onClick = onExport) { Text("PPTX") }
         }
+        OfficeRibbon(
+            tabs = listOf("File", "Home", "Insert", "Design", "Transitions", "Slide Show", "Review", "View"),
+            selected = ribbonTab,
+            onSelect = { ribbonTab = it },
+            commands = when (ribbonTab) {
+                "File" -> listOf("Presentasi baru", "Buka", "Simpan PPTX")
+                "Insert" -> listOf("Slide baru", "Kotak teks", "Gambar", "Bentuk", "Tabel")
+                "Design" -> listOf("Tema", "Warna", "Latar belakang", "Ukuran slide 16:9")
+                "Transitions" -> listOf("Transisi", "Durasi", "Terapkan ke semua")
+                "Slide Show" -> listOf("Mulai dari awal", "Slide aktif", "Presenter view")
+                "Review" -> listOf("Periksa teks", "Catatan")
+                "View" -> listOf("Normal", "Pengurut slide", "Zoom")
+                else -> listOf("Slide baru", "Judul", "Isi", "Duplikat", "Hapus")
+            }
+        )
         Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).padding(14.dp)) {
                 Text("Pratinjau slide ${selected + 1}", fontWeight = FontWeight.SemiBold)
