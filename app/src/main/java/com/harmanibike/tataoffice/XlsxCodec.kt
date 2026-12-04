@@ -140,7 +140,7 @@ object XlsxCodec {
         val normalized = safeSheets.mapIndexed { index, sheet ->
             val baseName = sheet.name.trim()
                 .replace(Regex("""[\\\\/?*\\[\\]:]"""), "_")
-                .trim('\\'', ' ')
+                .removePrefix("'").removeSuffix("'").trim()
                 .ifBlank { "Sheet" + (index + 1) }
                 .take(31)
             var uniqueName = baseName
