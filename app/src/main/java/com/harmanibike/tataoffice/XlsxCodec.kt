@@ -7,7 +7,7 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 data class XlsxDocument(val rows: List<List<String>>, val formats: Map<String, String>)
-data class XlsxSheet(val name: String, val rows: List<List<String>>, val formats: Map<String, String> = emptyMap())
+data class XlsxSheet(val name: String, val rows: List<List<String>>, val formats: Map<String, String> = emptyMap(), val hidden: Boolean = false, val protected: Boolean = false, val tabColor: Long = 0xFF217346)
 
 object XlsxCodec {
     fun read(bytes: ByteArray): List<List<String>> = readDocument(bytes).rows
@@ -153,7 +153,15 @@ object XlsxCodec {
             val sheetXml = entries[target]?.toString(Charsets.UTF_8)
                 ?: return@mapIndexedNotNull null
             val doc = parseSheet(sheetXml, sharedXml, stylesXml)
-            XlsxSheet(name, doc.rows, doc.formats)
+            XlsxSheet(
+                name = name,
+                rows = doc.rows,
+                formats = doc.formats,
+                hidden = Regex("""state="(hidden|veryHidden)"""").containsMatchIn(attrs),
+                protected = Regex("""<sheetProtection\\b""").containsMatchIn(sheetXml),
+                tabColor = Regex("""<tabColor\\b[^>]*rgb="(?:FF)?([0-9A-Fa-f]{6})"""")
+                    .find(sheetXml)?.groupValues?.get(1)?.let { (0xFF000000L or it.toLong(16)) } ?: 0xFF217346
+            )
         }
         if (result.isNotEmpty()) return result
         val fallback = readDocument(bytes)
@@ -208,7 +216,7 @@ object XlsxCodec {
             add(zip, "[Content_Types].xml", contentTypes)
             add(zip, "_rels/.rels", """<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>""")
             val sheetsXml = normalized.mapIndexed { index, sheet ->
-                """<sheet name="${escape(sheet.name)}" sheetId="${index + 1}" r:id="rId${index + 1}"/>"""
+                """<sheet name="${escape(sheet.name)}" sheetId="${index + 1}" state="${if (sheet.hidden) "hidden" else "visible"}" r:id="rId${index + 1}"/>"""
             }.joinToString("")
             add(zip, "xl/workbook.xml", """<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>$sheetsXml</sheets></workbook>""")
             val relationships = normalized.indices.joinToString("") { index ->
@@ -216,7 +224,16 @@ object XlsxCodec {
             } + """<Relationship Id="rId${normalized.size + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>"""
             add(zip, "xl/_rels/workbook.xml.rels", """<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">$relationships</Relationships>""")
             add(zip, "xl/styles.xml", baseEntries["xl/styles.xml"]?.toString(Charsets.UTF_8) ?: stylesXml())
-            sheetXml.forEachIndexed { index, xml -> add(zip, "xl/worksheets/sheet${index + 1}.xml", xml) }
+            sheetXml.forEachIndexed { index, xml ->
+                val sheet = normalized[index]
+                val color = sheet.tabColor.toString(16).uppercase().takeLast(8).padStart(8, '0')
+                val properties = """<sheetPr><tabColor rgb="$color"/></sheetPr>"""
+                val protection = if (sheet.protected) """<sheetProtection sheet="1" objects="1" scenarios="1"/>""" else ""
+                val rootEnd = xml.indexOf('>')
+                val withProperties = if (rootEnd >= 0) xml.substring(0, rootEnd + 1) + properties +
+                    xml.substring(rootEnd + 1).replace("<sheetData>", protection + "<sheetData>", limit = 1) else xml
+                add(zip, "xl/worksheets/sheet${index + 1}.xml", withProperties)
+            }
         }
         return output.toByteArray()
     }
