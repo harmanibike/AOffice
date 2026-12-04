@@ -206,7 +206,7 @@ object FormulaEngine {
         val reference = parseReference(value)
         if (reference != null) return evaluateCell(rows, reference.first, reference.second, visiting)
         if (value.startsWith("=")) return evaluateFormula(value.drop(1), rows, visiting)
-        if (Regex("""^[A-Za-z]+\\(.*\\)$""").matches(value)) return evaluateFormula(value, rows, visiting)
+        if (Regex("""^[A-Za-z]+\((.*)\)""").matches(value)) return evaluateFormula(value, rows, visiting)
         if (value.any { it in "+-*/×÷()" }) return evaluateArithmetic(value, rows, visiting)
         return value
     }
