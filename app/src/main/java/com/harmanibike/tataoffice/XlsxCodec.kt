@@ -31,8 +31,6 @@ object XlsxCodec {
     private fun parseSheet(sheet: String, sharedXml: String, stylesXml: String): XlsxDocument {
         val shared = sharedXml.takeIf { it.isNotEmpty() }?.let(::readSharedStrings).orEmpty()
         val styleMap = readStyles(stylesXml)
-        val shared = shared
-        val styleMap = styleMap
         val data = sortedMapOf<Int, MutableMap<Int, String>>()
         val formats = mutableMapOf<String, String>()
         val rowRegex = Regex("<row\\b[^>]*>(.*?)</row>", setOf(RegexOption.DOT_MATCHES_ALL))
@@ -61,8 +59,6 @@ object XlsxCodec {
         val maxCol = data.values.maxOfOrNull { it.keys.maxOrNull() ?: 1 } ?: 1
         val rows = (1..maxRow).map { r -> (1..maxCol).map { c -> data[r]?.get(c).orEmpty() } }
         return XlsxDocument(rows, formats)
-    }
-
     }
 
     fun write(rows: List<List<String>>, formats: Map<String, String> = emptyMap()): ByteArray {
