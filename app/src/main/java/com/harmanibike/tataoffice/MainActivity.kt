@@ -64,7 +64,27 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme(colorScheme = lightColorScheme()) {
+            MaterialTheme(
+                colorScheme = lightColorScheme(
+                    primary = Color(0xFF185ABD),
+                    onPrimary = Color.White,
+                    primaryContainer = Color(0xFFDCE8F8),
+                    onPrimaryContainer = Color(0xFF123B70),
+                    secondary = Color(0xFF52657A),
+                    onSecondary = Color.White,
+                    secondaryContainer = Color(0xFFE8EDF3),
+                    onSecondaryContainer = Color(0xFF263746),
+                    background = Color(0xFFF4F6F8),
+                    onBackground = Color(0xFF202124),
+                    surface = Color.White,
+                    onSurface = Color(0xFF202124),
+                    surfaceVariant = Color(0xFFF1F3F5),
+                    onSurfaceVariant = Color(0xFF5F6368),
+                    outline = Color(0xFFDADCE0),
+                    outlineVariant = Color(0xFFE4E7EB),
+                    error = Color(0xFFB3261E)
+                )
+            ) {
                 AOfficeApp()
             }
         }
