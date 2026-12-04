@@ -700,7 +700,21 @@ private fun SheetsScreen(
                 RibbonGroup("Clipboard") {
                     OutlinedButton(onClick = { clipboardCell = selectedValue }) { Text("Salin") }
                     OutlinedButton(onClick = { clipboardCell = selectedValue; updateCell(selectedRow, selectedColumn, "") }) { Text("Potong") }
-                    OutlinedButton(onClick = { clipboardCell?.let { updateCell(selectedRow, selectedColumn, it) } }, enabled = clipboardCell != null) { Text("Tempel") }
+                    OutlinedButton(onClick = {
+                        clipboardCell?.let { copied ->
+                            val matrix = copied.trimEnd('\n', '\r').split(Regex("\\r?\\n")).map { it.split('\t') }
+                            val requiredRows = selectedRow + matrix.size
+                            val requiredColumns = maxOf(columnCount, selectedColumn + (matrix.maxOfOrNull { it.size } ?: 1))
+                            val expanded = MutableList(maxOf(gridRows.size, requiredRows)) { r ->
+                                MutableList(requiredColumns) { c -> gridRows.getOrNull(r)?.getOrNull(c).orEmpty() }
+                            }
+                            matrix.forEachIndexed { r, values ->
+                                values.forEachIndexed { c, value -> expanded[selectedRow + r][selectedColumn + c] = value }
+                            }
+                            replaceActive(newRows = expanded.map { it.toList() })
+                            workbookNotice = "Rentang ${matrix.size} × ${matrix.maxOfOrNull { it.size } ?: 1} ditempel."
+                        }
+                    }, enabled = clipboardCell != null) { Text("Tempel") }
                 }
                 RibbonGroup("Font & Format") {
                     listOf("Umum", "Angka", "Rupiah", "Persen").forEach { format ->
