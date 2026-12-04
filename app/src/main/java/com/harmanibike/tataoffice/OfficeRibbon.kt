@@ -1,6 +1,7 @@
 package com.harmanibike.tataoffice
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -62,11 +63,12 @@ fun OfficeRibbon(
         }
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            shape = RoundedCornerShape(10.dp)
+            color = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(6.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         ) {
             Row(
-                modifier = (if (wide) Modifier.fillMaxWidth() else Modifier.horizontalScroll(rememberScrollState())).padding(horizontal = 10.dp, vertical = 9.dp),
+                modifier = (if (wide) Modifier.fillMaxWidth() else Modifier.horizontalScroll(rememberScrollState())) .padding(horizontal = 10.dp, vertical = 9.dp),
                 horizontalArrangement = if (wide) Arrangement.SpaceEvenly else Arrangement.spacedBy(16.dp)
             ) {
                 commands.forEach { command ->
