@@ -13,7 +13,7 @@ object FormulaEngine {
         visiting: MutableSet<String>
     ): String? {
         val raw = rows.getOrNull(rowIndex)?.getOrNull(columnIndex)?.trim().orEmpty()
-        if (!raw.startsWith("=")) return raw.toDoubleOrNull()?.let(::format)
+        if (!raw.startsWith("=")) return raw.toDoubleOrNull()?.let(::format) ?: raw
         val key = "$rowIndex:$columnIndex"
         if (!visiting.add(key)) return "#CYCLE"
         val result = try {
