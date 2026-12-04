@@ -43,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -555,6 +556,18 @@ private fun WriterScreen(
     var replaceText by remember { mutableStateOf("") }
     var showFindReplace by remember { mutableStateOf(false) }
     var findStatus by remember { mutableStateOf("") }
+    val history = remember { mutableStateListOf(text) }
+    var historyIndex by remember { mutableIntStateOf(0) }
+    fun changeText(next: String) {
+        if (next == text) return
+        while (history.lastIndex > historyIndex) history.removeAt(history.lastIndex)
+        history.add(next)
+        if (history.size > 100) history.removeAt(0)
+        historyIndex = history.lastIndex
+        onTextChange(next)
+    }
+    val canUndo = historyIndex > 0
+    val canRedo = historyIndex < history.lastIndex
     val wordCount = text.trim().split(Regex("\\s+")).count { it.isNotBlank() }
     Column(
         modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -567,7 +580,13 @@ private fun WriterScreen(
         OutlinedButton(onClick = onSaveDocx, modifier = Modifier.fillMaxWidth()) { Text("Simpan sebagai DOCX (Word)") }
         Text("Writer", fontSize = 26.sp, fontWeight = FontWeight.Bold)
         Text(fileName, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            OutlinedButton(onClick = {
+                if (canUndo) { historyIndex--; onTextChange(history[historyIndex]) }
+            }, enabled = canUndo) { Text("↶ Undo") }
+            OutlinedButton(onClick = {
+                if (canRedo) { historyIndex++; onTextChange(history[historyIndex]) }
+            }, enabled = canRedo) { Text("↷ Redo") }
             if (bold) Button(onClick = { onBoldChange(false) }) { Text("B") }
             else OutlinedButton(onClick = { onBoldChange(true) }) { Text("B") }
             if (italic) Button(onClick = { onItalicChange(false) }) { Text("I") }
@@ -593,7 +612,7 @@ private fun WriterScreen(
                     if (findText.isNotEmpty()) findStatus = "Ditemukan ${Regex(Regex.escape(findText), RegexOption.IGNORE_CASE).findAll(text).count()} kecocokan."
                 }) { Text("Hitung") }
                 Button(onClick = {
-                    if (findText.isNotEmpty()) onTextChange(text.replace(findText, replaceText, ignoreCase = true))
+                    if (findText.isNotEmpty()) changeText(text.replace(findText, replaceText, ignoreCase = true))
                 }, enabled = findText.isNotEmpty()) { Text("Ganti semua") }
             }
         }
@@ -601,7 +620,7 @@ private fun WriterScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedTextField(
             value = text,
-            onValueChange = onTextChange,
+            onValueChange = { changeText(it) },
             modifier = Modifier.weight(1f).fillMaxWidth(),
             placeholder = { Text("Mulai mengetik dokumen…") },
             shape = RoundedCornerShape(12.dp)
