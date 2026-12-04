@@ -403,6 +403,8 @@ private fun SheetsScreen(
     var activeTab by remember { mutableIntStateOf(0) }
     var renameValue by remember { mutableStateOf("Sheet1") }
     var clipboardCell by remember { mutableStateOf<String?>(null) }
+    var searchText by remember { mutableStateOf("") }
+    var replaceText by remember { mutableStateOf("") }
     var undoHistory by remember { mutableStateOf<List<List<SheetTab>>>(emptyList()) }
     var redoHistory by remember { mutableStateOf<List<List<SheetTab>>>(emptyList()) }
     val active = tabs.getOrNull(activeTab) ?: SheetTab("Sheet1", rows, formats)
@@ -537,6 +539,31 @@ private fun SheetsScreen(
                 fontSize = 14.sp, fontWeight = FontWeight.Bold,
                 color = if (displayedResult == null && selectedValue.isNotBlank())
                     MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            OutlinedTextField(value = searchText, onValueChange = { searchText = it },
+                modifier = Modifier.weight(1f), singleLine = true, label = { Text("Cari di sheet") })
+            OutlinedButton(onClick = {
+                if (searchText.isNotBlank()) {
+                    val found = gridRows.withIndex().firstNotNullOfOrNull { (r, row) ->
+                        val c = row.indexOfFirst { it.contains(searchText, ignoreCase = true) }
+                        if (c >= 0) r to c else null
+                    }
+                    found?.let { selectedRow = it.first; selectedColumn = it.second }
+                }
+            }, enabled = searchText.isNotBlank()) { Text("Cari") }
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            OutlinedTextField(value = replaceText, onValueChange = { replaceText = it },
+                modifier = Modifier.weight(1f), singleLine = true, label = { Text("Ganti dengan") })
+            OutlinedButton(onClick = {
+                if (searchText.isNotBlank()) {
+                    val changed = gridRows.map { row -> row.map { it.replace(searchText, replaceText, ignoreCase = true) } }
+                    replaceActive(newRows = changed)
+                }
+            }, enabled = searchText.isNotBlank()) { Text("Ganti semua") }
         }
         Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
