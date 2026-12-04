@@ -946,7 +946,8 @@ private fun SheetsScreen(
                                 continue
                             }
                             val span = merge ?: (columnIndex..columnIndex)
-                            val value = row.getOrNull(columnIndex).orEmpty()
+                            val cellColumnIndex = columnIndex
+                            val value = row.getOrNull(cellColumnIndex).orEmpty()
                             val isSelected = selectedRow == rowIndex && selectedColumn == columnIndex
                             val rowHeight = (customRowHeights[rowIndex] ?: if (isTabletLayout) 38 else 32).dp
                             val mergedWidth = (span.first..span.last).sumOf { customColumnWidths[it] ?: cellWidth.value.toInt() }
@@ -954,18 +955,18 @@ private fun SheetsScreen(
                             Box(modifier = Modifier.width(columnWidth).height(rowHeight)
                                 .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f) else MaterialTheme.colorScheme.surface)
                                 .border(if (isSelected) 1.5.dp else 0.5.dp, if (isSelected) activeColor else borderColor)
-                                .clickable { selectedRow = rowIndex; selectedColumn = columnIndex }
+                                .clickable { selectedRow = rowIndex; selectedColumn = cellColumnIndex }
                                 .padding(horizontal = 6.dp, vertical = 2.dp),
                                 contentAlignment = androidx.compose.ui.Alignment.CenterStart) {
                                 BasicTextField(
                                     value = value,
-                                    onValueChange = { updateCell(rowIndex, columnIndex, it) },
+                                    onValueChange = { updateCell(rowIndex, cellColumnIndex, it) },
                                     singleLine = true,
                                     textStyle = MaterialTheme.typography.bodySmall.copy(
                                         color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp
                                     ),
                                     modifier = Modifier.fillMaxWidth().onFocusChanged { focus ->
-                                        if (focus.isFocused) { selectedRow = rowIndex; selectedColumn = columnIndex }
+                                        if (focus.isFocused) { selectedRow = rowIndex; selectedColumn = cellColumnIndex }
                                     }
                                 )
                             }
