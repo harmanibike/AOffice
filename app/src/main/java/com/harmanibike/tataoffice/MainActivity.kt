@@ -533,8 +533,10 @@ private fun SheetsScreen(
         workbookNotice = if (addRange) "Rentang $range ditandai untuk digabung dan disimpan ke XLSX." else "Penggabungan $range dibatalkan."
     }
     fun replaceActive(newRows: List<List<String>> = gridRows, newFormats: Map<String, String> = gridFormats) {
+        // Semua jalur perubahan data dibatasi ke ukuran maksimum format Excel.
+        val boundedRows = newRows.take(SHEET_MAX_ROWS).map { it.take(SHEET_MAX_COLUMNS) }
         val updated = tabs.mapIndexed { index, tab ->
-            if (index == activeTab) tab.copy(rows = newRows, formats = newFormats) else tab
+            if (index == activeTab) tab.copy(rows = boundedRows, formats = newFormats) else tab
         }
         if (updated != tabs) {
             undoHistory = (undoHistory + listOf(tabs)).takeLast(50)
@@ -543,7 +545,7 @@ private fun SheetsScreen(
         tabs = updated
         onWorkbookChange(updated.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells) })
         // Keep the parent document state synchronized so CSV export always saves the active sheet.
-        onLoadSheet(newRows, newFormats)
+        onLoadSheet(boundedRows, newFormats)
     }
     fun copyRange(cut: Boolean) {
         val match = Regex("^([A-Z]+)([1-9][0-9]*):([A-Z]+)([1-9][0-9]*)$").matchEntire(mergeRangeText.trim().uppercase())
