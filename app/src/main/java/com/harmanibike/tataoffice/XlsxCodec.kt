@@ -231,8 +231,11 @@ object XlsxCodec {
                 val protection = if (sheet.protected) """<sheetProtection sheet="1" objects="1" scenarios="1"/>""" else ""
                 val rootEnd = xml.indexOf('>')
                 val withProperties = if (rootEnd >= 0) xml.substring(0, rootEnd + 1) + properties +
-                    xml.substring(rootEnd + 1).replace("<sheetData>", protection + "<sheetData>", limit = 1) else xml
-                add(zip, "xl/worksheets/sheet${index + 1}.xml", withProperties)
+                    xml.substring(rootEnd + 1) else xml
+                val withProtection = if (sheet.protected) {
+                    withProperties.replace("</sheetData>", "</sheetData>" + protection)
+                } else withProperties
+                add(zip, "xl/worksheets/sheet${index + 1}.xml", withProtection)
             }
         }
         return output.toByteArray()
