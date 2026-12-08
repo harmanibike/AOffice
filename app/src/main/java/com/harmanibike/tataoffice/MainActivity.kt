@@ -2662,7 +2662,6 @@ private fun WriterScreen(
         if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.primary)
         
     }
-}
 
     if (showShortcutHelp) {
         AlertDialog(
@@ -2706,6 +2705,8 @@ private fun WriterScreen(
             }
         )
     }
+
+}
 
 @Composable
 private fun WriterInsertedImage(imageUri: Uri, layout: String, onRemove: () -> Unit) {
