@@ -6,6 +6,10 @@ import android.hardware.input.InputManager
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.graphics.pdf.PdfRenderer
+import android.print.PrintAttributes
+import android.print.PrintManager
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.net.Uri
 import android.os.Bundle
 import android.util.Base64
@@ -611,6 +615,7 @@ private fun AOfficeApp() {
                 slides = presentationSlides,
                 onSlidesChange = { presentationSlides = it },
                 onExport = { theme -> presentationTheme = theme; savePptx.launch("Presentasi Baru.pptx") },
+                onPrint = { printHtmlDocument(context, "Presentasi", slidesPrintHtml(presentationSlides, presentationTheme)) },
                 onBack = { showSlides = false }
             )
             showSheets -> SheetsScreen(
@@ -628,6 +633,7 @@ private fun AOfficeApp() {
                 },
                 onSave = { saveCsv.launch("Lembar Kerja.csv") },
                 onSaveXlsx = { saveXlsx.launch("Lembar Kerja.xlsx") },
+                onPrint = { printHtmlDocument(context, "Lembar Kerja", excelPrintHtml(workbookSheets.map { it.copy(rows = if (it.name == workbookSheets.firstOrNull()?.name) sheetRows else it.rows) })) },
                 onBack = { showSheets = false },
                 onLoadSheet = { newRows, newFormats -> sheetRows = newRows; sheetFormats = newFormats }
             )
@@ -666,6 +672,7 @@ private fun AOfficeApp() {
                         else "$writerFileName.txt"
                     saveText.launch(suggested)
                 },
+                onPrint = { printHtmlDocument(context, writerFileName, wordPrintHtml(writerText, writerFileName, writerFontFamily, writerFontSize, writerBold, writerItalic, writerUnderline)) },
                 onSaveDocx = {
                     val suggested = writerFileName.substringBeforeLast(".").ifBlank { "Dokumen" } + ".docx"
                     saveDocx.launch(suggested)
@@ -843,6 +850,59 @@ private fun AOfficeApp() {
     }
 }
 
+
+private fun htmlEscape(value: String): String = value.replace("&", "&amp;").replace("<", "&lt;")
+    .replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;")
+
+private fun printHtmlDocument(context: Context, title: String, content: String) {
+    val html = """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+        @page{size:A4;margin:18mm}body{font-family:Arial,sans-serif;color:#202124;font-size:11pt;line-height:1.45}
+        table{border-collapse:collapse;width:100%;font-size:9pt}td,th{border:1px solid #aeb6bf;padding:5px;vertical-align:top}
+        h1{font-size:20pt} .slide{page-break-after:always;min-height:230mm;box-sizing:border-box;padding:18mm 10mm}
+        .slide:last-child{page-break-after:auto}
+        </style></head><body>$content</body></html>"""
+    val webView = WebView(context)
+    webView.settings.javaScriptEnabled = false
+    webView.webViewClient = object : WebViewClient() {
+        override fun onPageFinished(view: WebView, url: String?) {
+            val manager = context.getSystemService(Context.PRINT_SERVICE) as PrintManager
+            val adapter = view.createPrintDocumentAdapter(title)
+            manager.print(title, adapter, PrintAttributes.Builder()
+                .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+                .setResolution(PrintAttributes.Resolution("aksara", "Aksara", 300, 300))
+                .setMinMargins(PrintAttributes.Margins.NO_MARGINS).build())
+        }
+    }
+    webView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
+}
+
+private fun wordPrintHtml(text: String, title: String, font: String, size: Int, bold: Boolean, italic: Boolean, underline: Boolean): String {
+    val style = "font-family:'${htmlEscape(font)}';font-size:${size}pt;font-weight:${if (bold) "bold" else "normal"};font-style:${if (italic) "italic" else "normal"};text-decoration:${if (underline) "underline" else "none"}"
+    val paragraphs = text.split("\\n").joinToString("") { "<p>${htmlEscape(it).ifBlank { "&nbsp;" }}</p>" }
+    return "<h1>${htmlEscape(title.substringBeforeLast('.', title))}</h1><div style=\"$style\">$paragraphs</div>"
+}
+
+private fun excelPrintHtml(sheets: List<XlsxSheet>): String = sheets.joinToString("") { sheet ->
+    val rows = sheet.rows.take(500).joinToString("") { row ->
+        "<tr>" + row.take(30).joinToString("") { "<td>${htmlEscape(it)}</td>" } + "</tr>"
+    }
+    "<h2>${htmlEscape(sheet.name)}</h2><table>$rows</table>"
+}
+
+private fun slidesPrintHtml(slides: List<OfficeSlide>, theme: SlideTheme): String = slides.mapIndexed { index, slide ->
+    "<section class=\"slide\" style=\"background:#${theme.background};color:#${theme.title}\"><small>Slide ${index + 1}</small><h1>${htmlEscape(slide.title)}</h1><p style=\"white-space:pre-wrap\">${htmlEscape(slide.body)}</p></section>"
+}.joinToString("")
+
+private fun printPdfPage(context: Context, fileName: String, pageNumber: Int, bitmap: Bitmap) {
+    val bytes = java.io.ByteArrayOutputStream().use { output ->
+        bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
+        output.toByteArray()
+    }
+    val encoded = Base64.encodeToString(bytes, Base64.NO_WRAP)
+    printHtmlDocument(context, "$fileName - halaman $pageNumber",
+        "<h2>${htmlEscape(fileName)} — halaman $pageNumber</h2><img style=\"width:100%;height:auto\" src=\"data:image/png;base64,$encoded\"/>")
+}
+
 private const val SHEET_MAX_ROWS = 1_048_576
 private const val SHEET_MAX_COLUMNS = 16_384
 
@@ -859,6 +919,7 @@ private fun SheetsScreen(
     onAddColumn: () -> Unit,
     onSave: () -> Unit,
     onSaveXlsx: (List<XlsxSheet>) -> Unit,
+    onPrint: () -> Unit,
     onBack: () -> Unit,
     onLoadSheet: (List<List<String>>, Map<String, String>) -> Unit,
     initialSheets: List<XlsxSheet>,
@@ -1565,6 +1626,7 @@ private fun SheetsScreen(
                                                 false
                                             } else if (event.isCtrlPressed) {
                                                 when (event.key) {
+                                                    Key.P -> { onPrint(); true }
                                                     Key.C -> {
                                                         clipboardCell = value
                                                         sheetClipboardManager.setText(androidx.compose.ui.text.AnnotatedString(value))
@@ -1967,6 +2029,7 @@ private fun WriterScreen(
     onTextChange: (String) -> Unit,
     onSave: () -> Unit,
     onSaveDocx: () -> Unit,
+    onPrint: () -> Unit,
     onBack: () -> Unit
 ) {
     var findText by remember { mutableStateOf("") }
@@ -2386,6 +2449,7 @@ private fun WriterScreen(
                                     false
                                 } else if (event.isCtrlPressed) {
                                     when (event.key) {
+                                        Key.P -> { onPrint(); true }
                                         Key.B -> { onBoldChange(!bold); true }
                                         Key.I -> { onItalicChange(!italic); true }
                                         Key.U -> { onUnderlineChange(!underline); true }
@@ -2681,6 +2745,16 @@ private fun PdfReaderScreen(uri: Uri, fileName: String, onBack: () -> Unit) {
 
     Column(
         modifier = Modifier.fillMaxSize().background(Color(0xFFF3F5F8))
+            .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown && event.isCtrlPressed && event.key == Key.P) {
+                    pageBitmap?.let { bitmap -> printPdfPage(context, fileName, pageIndex + 1, bitmap) }
+                    true
+                } else if (event.type == KeyEventType.KeyDown && event.key == Key.Home) { pageIndex = 0; true }
+                else if (event.type == KeyEventType.KeyDown && event.key == Key.End) { pageIndex = (pageCount - 1).coerceAtLeast(0); true }
+                else if (event.type == KeyEventType.KeyDown && event.key == Key.PageDown) { pageIndex = (pageIndex + 1).coerceAtMost(pageCount - 1); true }
+                else if (event.type == KeyEventType.KeyDown && event.key == Key.PageUp) { pageIndex = (pageIndex - 1).coerceAtLeast(0); true }
+                else false
+            }
             .padding(horizontal = if (wideWorkspace) 28.dp else if (screenWidthDp <= 360) 8.dp else 14.dp,
                 vertical = if (wideWorkspace) 16.dp else 10.dp),
         verticalArrangement = Arrangement.spacedBy(if (wideWorkspace) 14.dp else 9.dp)
