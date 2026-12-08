@@ -608,7 +608,7 @@ private fun AOfficeApp() {
                         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text("AOffice", fontSize = 27.sp, fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary)
-                            Text("Ruang kerja dan produktivitas", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                            Text("Dokumen, spreadsheet, presentasi, dan PDF", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                         }
                     }
                     Column(horizontalAlignment = androidx.compose.ui.Alignment.End,
@@ -686,8 +686,26 @@ private fun AOfficeApp() {
                         })
                     }
                 }
-                Text("Akses file", fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text("Format yang didukung", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        listOf("DOCX", "TXT", "XLSX", "CSV", "PPTX", "PDF", "EPUB").forEach { format ->
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                shape = RoundedCornerShape(8.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                            ) {
+                                Text(format, modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                                    fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+                Text("Akses file", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Column(Modifier.weight(1f)) {
@@ -708,7 +726,7 @@ private fun AOfficeApp() {
                         Text(statusMessage, Modifier.padding(12.dp), color = MaterialTheme.colorScheme.onSecondaryContainer, fontSize = 13.sp)
                     }
                 }
-                Text("AOffice 0.6.2 • Bekerja offline • File tersimpan di perangkat",
+                Text("AOffice ${BuildConfig.VERSION_NAME} • Bekerja offline • File tersimpan di perangkat",
                     color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
             }
         }
@@ -1874,17 +1892,36 @@ private fun OfficeToolCard(icon: String, title: String, subtitle: String, modifi
         "P" -> Color(0xFFD65A31)
         else -> Color(0xFFB3261E)
     }
-    Card(modifier = modifier.clickable(onClick = onClick), shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-        Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Surface(modifier = Modifier.size(46.dp), shape = RoundedCornerShape(12.dp), color = accent) {
-                Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
-                    Text(icon, fontSize = if (icon == "PDF") 12.sp else 23.sp,
-                        fontWeight = FontWeight.ExtraBold, color = Color.White)
+    Card(
+        modifier = modifier.clickable(onClick = onClick),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(if (LocalConfiguration.current.screenWidthDp <= 360) 11.dp else 14.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            ) {
+                Surface(modifier = Modifier.size(44.dp), shape = RoundedCornerShape(12.dp), color = accent) {
+                    Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
+                        Text(icon, fontSize = if (icon == "PDF") 11.sp else 22.sp,
+                            fontWeight = FontWeight.ExtraBold, color = Color.White)
+                    }
                 }
+                Text("›", color = MaterialTheme.colorScheme.primary, fontSize = 25.sp,
+                    fontWeight = FontWeight.Light)
             }
-            Text(title, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-            Text(subtitle, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(title, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(subtitle, fontSize = 10.sp, lineHeight = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }
