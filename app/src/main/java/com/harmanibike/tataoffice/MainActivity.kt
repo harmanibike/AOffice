@@ -2384,28 +2384,63 @@ private fun WriterScreen(
                             table.rows.forEachIndexed { rowIndex, row ->
                                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                                     row.forEachIndexed { columnIndex, cell ->
+                                        var showTableCellMenu by remember(rowIndex, columnIndex) { mutableStateOf(false) }
                                         Surface(
-                                            modifier = Modifier.width(104.dp).heightIn(min = 34.dp),
+                                            modifier = Modifier.width(104.dp).heightIn(min = 34.dp)
+                                                .pointerInteropFilter { event ->
+                                                    if (event.action == MotionEvent.ACTION_DOWN &&
+                                                        event.buttonState and MotionEvent.BUTTON_SECONDARY != 0) {
+                                                        showTableCellMenu = true
+                                                        true
+                                                    } else false
+                                                },
                                             color = if (rowIndex == 0) Color(0xFFEAF1FB) else Color.White,
                                             border = androidx.compose.foundation.BorderStroke(0.7.dp, Color(0xFF9AA7B5)),
                                             shape = RoundedCornerShape(2.dp)
                                         ) {
-                                            BasicTextField(
-                                                value = cell,
-                                                onValueChange = { value ->
-                                                    val updated = table.rows.map { it.toMutableList() }.toMutableList()
-                                                    updated[rowIndex][columnIndex] = value
-                                                    onTableChange(DocxTable(updated.map { it.toList() }))
-                                                },
-                                                modifier = Modifier.padding(5.dp).fillMaxWidth().physicalKeyboardAware(),
-                                                textStyle = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF202124), fontSize = 9.sp),
-                                                decorationBox = { inner ->
-                                                    Box {
-                                                        if (cell.isEmpty()) Text("Isi sel", color = Color(0xFF9AA0A6), fontSize = 8.sp)
-                                                        inner()
+                                            Box {
+                                                BasicTextField(
+                                                    value = cell,
+                                                    onValueChange = { value ->
+                                                        val updated = table.rows.map { it.toMutableList() }.toMutableList()
+                                                        updated[rowIndex][columnIndex] = value
+                                                        onTableChange(DocxTable(updated.map { it.toList() }))
+                                                    },
+                                                    modifier = Modifier.padding(5.dp).fillMaxWidth().physicalKeyboardAware(),
+                                                    textStyle = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF202124), fontSize = 9.sp),
+                                                    decorationBox = { inner ->
+                                                        Box {
+                                                            if (cell.isEmpty()) Text("Isi sel", color = Color(0xFF9AA0A6), fontSize = 8.sp)
+                                                            inner()
+                                                        }
                                                     }
+                                                )
+                                                DropdownMenu(expanded = showTableCellMenu, onDismissRequest = { showTableCellMenu = false }) {
+                                                    DropdownMenuItem(text = { Text("Salin sel") }, onClick = {
+                                                        clipboardManager.setText(androidx.compose.ui.text.AnnotatedString(cell))
+                                                        showTableCellMenu = false
+                                                    })
+                                                    DropdownMenuItem(text = { Text("Potong sel") }, onClick = {
+                                                        clipboardManager.setText(androidx.compose.ui.text.AnnotatedString(cell))
+                                                        val updated = table.rows.map { it.toMutableList() }.toMutableList()
+                                                        updated[rowIndex][columnIndex] = ""
+                                                        onTableChange(DocxTable(updated.map { it.toList() }))
+                                                        showTableCellMenu = false
+                                                    })
+                                                    DropdownMenuItem(text = { Text("Tempel") }, onClick = {
+                                                        val updated = table.rows.map { it.toMutableList() }.toMutableList()
+                                                        updated[rowIndex][columnIndex] = clipboardManager.getText()?.text.orEmpty()
+                                                        onTableChange(DocxTable(updated.map { it.toList() }))
+                                                        showTableCellMenu = false
+                                                    })
+                                                    DropdownMenuItem(text = { Text("Kosongkan sel") }, onClick = {
+                                                        val updated = table.rows.map { it.toMutableList() }.toMutableList()
+                                                        updated[rowIndex][columnIndex] = ""
+                                                        onTableChange(DocxTable(updated.map { it.toList() }))
+                                                        showTableCellMenu = false
+                                                    })
                                                 }
-                                            )
+                                            }
                                         }
                                     }
                                 }
