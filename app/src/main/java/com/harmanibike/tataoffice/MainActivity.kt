@@ -694,7 +694,7 @@ private fun AOfficeApp() {
                 } else {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         OfficeToolCard("W", "Word", "Dokumen • DOCX / TXT", Modifier.weight(1f), onClick = {
-                            writerText = ""; writerBold = false; writerItalic = false; writerFontSize = 12; writerMarginMm = 25
+                            writerText = ""; writerBold = false; writerItalic = false; writerFontSize = 12; writerFontFamily = "Arial"; writerMarginMm = 25
                             writerFileName = "Dokumen Baru.txt"; statusMessage = ""; showWriter = true
                         })
                         OfficeToolCard("X", "Excel", "Spreadsheet • XLSX / CSV", Modifier.weight(1f), onClick = {
@@ -1893,11 +1893,10 @@ private fun WriterScreen(
                             fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
                             fontStyle = if (italic) androidx.compose.ui.text.font.FontStyle.Italic
                                 else androidx.compose.ui.text.font.FontStyle.Normal,
-                            fontFamily = when (fontFamilyName) {
-                                "Times New Roman", "Georgia" -> FontFamily.Serif
-                                "Courier New" -> FontFamily.Monospace
-                                else -> FontFamily.SansSerif
-                            },
+                            fontFamily = FontFamily(android.graphics.Typeface.create(
+                                fontFamilyName,
+                                android.graphics.Typeface.NORMAL
+                            )),
                             lineHeight = (fontSize * 1.05f).sp
                         ),
                         decorationBox = { innerTextField ->
