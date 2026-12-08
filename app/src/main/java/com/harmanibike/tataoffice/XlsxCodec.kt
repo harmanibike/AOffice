@@ -309,7 +309,7 @@ object XlsxCodec {
     }
 
     private fun readSharedStrings(xml: String): List<String> =
-        Regex("<si\b[^>]*>(.*?)</si>", setOf(RegexOption.DOT_MATCHES_ALL)).findAll(xml).map { m ->
+        Regex("""<si\b[^>]*>(.*?)</si>""", setOf(RegexOption.DOT_MATCHES_ALL)).findAll(xml).map { m ->
             Regex("<t[^>]*>(.*?)</t>", setOf(RegexOption.DOT_MATCHES_ALL)).findAll(m.groupValues[1]).joinToString("") { decode(it.groupValues[1]) }
         }.toList()
 
