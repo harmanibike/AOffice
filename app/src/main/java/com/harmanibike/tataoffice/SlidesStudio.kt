@@ -87,9 +87,26 @@ fun SlidesStudioScreen(slides: List<OfficeSlide>, onSlidesChange: (List<OfficeSl
     val wideWorkspace = screenWidthDp >= 700
     val accent = Color(0xFFD65A31)
     Column(Modifier.fillMaxSize().focusable().onPreviewKeyEvent { event ->
-        if (event.type == KeyEventType.KeyDown && event.isCtrlPressed && event.key == Key.P) { onPrint(); true }
-        else if (event.type == KeyEventType.KeyDown && event.key == Key.Home) { /* keep editor focus */ false }
-        else false
+        if (event.type == KeyEventType.KeyDown && event.isCtrlPressed) {
+            when (event.key) {
+                Key.P -> { onPrint(); true }
+                Key.S -> { onExport(selectedTheme); true }
+                Key.M -> { onSlidesChange(slides + OfficeSlide("Slide ${slides.size + 1}", "")); selected = slides.size; true }
+                Key.D -> {
+                    val currentSlide = slides.getOrNull(selected)
+                    if (currentSlide != null) {
+                        onSlidesChange(slides.toMutableList().apply { add(selected + 1, currentSlide.copy(title = currentSlide.title + " (Salinan)")) })
+                        selected++
+                    }
+                    true
+                }
+                else -> false
+            }
+        } else if (event.type == KeyEventType.KeyDown && event.key == Key.PageDown) {
+            selected = (selected + 1).coerceAtMost(slides.lastIndex); true
+        } else if (event.type == KeyEventType.KeyDown && event.key == Key.PageUp) {
+            selected = (selected - 1).coerceAtLeast(0); true
+        } else false
     }.background(Color(0xFFF3F4F6))
         .padding(horizontal = if (wideWorkspace) 20.dp else 8.dp, vertical = if (wideWorkspace) 12.dp else 6.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp)) {
