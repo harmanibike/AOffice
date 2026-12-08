@@ -144,6 +144,7 @@ private fun AOfficeApp() {
     var sheetFormats by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var workbookSheets by remember { mutableStateOf(listOf(XlsxSheet("Sheet1", listOf(listOf(""))))) }
     var writerText by remember { mutableStateOf("") }
+    var writerTable by remember { mutableStateOf<DocxTable?>(null) }
     var writerImages by remember { mutableStateOf(listOf<Uri>()) }
     var writerImageLayout by remember { mutableStateOf("front") }
     var writerColumnCount by remember { mutableIntStateOf(1) }
@@ -287,7 +288,7 @@ private fun AOfficeApp() {
                 context.contentResolver.openOutputStream(uri, "wt")?.use {
                     it.write(DocxCodec.write(writerText, writerBold, writerItalic, writerFontSize,
                         writerMarginMm, writerFontFamily, embeddedImages, writerImageLayout, writerColumnCount,
-                        writerUnderline, writerParagraphAlignment, writerLineSpacing))
+                        writerUnderline, writerParagraphAlignment, writerLineSpacing, writerTable))
                 } ?: error("Tidak dapat membuka lokasi penyimpanan")
                 writerFileName = queryDisplayName(context, uri)
                 draftPrefs.edit().remove("writer_text").remove("writer_name").apply()
@@ -608,6 +609,8 @@ private fun AOfficeApp() {
             showWriter -> WriterScreen(
                 fileName = writerFileName,
                 text = writerText,
+                table = writerTable,
+                onTableChange = { writerTable = it },
                 status = statusMessage,
                 bold = writerBold,
                 italic = writerItalic,
@@ -1774,6 +1777,8 @@ private fun sheetColumnName(index: Int): String {
 private fun WriterScreen(
     fileName: String,
     text: String,
+    table: DocxTable?,
+    onTableChange: (DocxTable?) -> Unit,
     status: String,
     bold: Boolean,
     italic: Boolean,
@@ -1880,6 +1885,23 @@ private fun WriterScreen(
                     else OutlinedButton(onClick = { onImageLayoutChange(value) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 9.dp, vertical = 5.dp)) { Text(label, fontSize = 11.sp) }
                 }
             }
+        }        if (writerRibbonTab == "Insert") {
+            Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                if (table == null) {
+                    OutlinedButton(onClick = { onTableChange(DocxTable(List(3) { List(3) { "" } })) }) { Text("＋ Tabel 3×3") }
+                } else {
+                    OutlinedButton(onClick = {
+                        if (table.rows.size < 30) onTableChange(table.copy(rows = table.rows + List(table.rows.firstOrNull()?.size ?: 1) { "" }))
+                    }, enabled = table.rows.size < 30) { Text("+ Baris") }
+                    OutlinedButton(onClick = {
+                        if ((table.rows.firstOrNull()?.size ?: 0) < 8) onTableChange(table.copy(rows = table.rows.map { it + "" }))
+                    }, enabled = (table.rows.firstOrNull()?.size ?: 0) < 8) { Text("+ Kolom") }
+                    OutlinedButton(onClick = { onTableChange(null) }) { Text("Hapus tabel") }
+                }
+            }
+            Text("Tabel dapat diedit per sel dan diekspor sebagai tabel DOCX asli.", fontSize = 10.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -2056,6 +2078,42 @@ private fun WriterScreen(
                             }
                         }
                     )
+                    if (table != null) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            table.rows.forEachIndexed { rowIndex, row ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    row.forEachIndexed { columnIndex, cell ->
+                                        Surface(
+                                            modifier = Modifier.width(104.dp).heightIn(min = 34.dp),
+                                            color = if (rowIndex == 0) Color(0xFFEAF1FB) else Color.White,
+                                            border = androidx.compose.foundation.BorderStroke(0.7.dp, Color(0xFF9AA7B5)),
+                                            shape = RoundedCornerShape(2.dp)
+                                        ) {
+                                            BasicTextField(
+                                                value = cell,
+                                                onValueChange = { value ->
+                                                    val updated = table.rows.map { it.toMutableList() }.toMutableList()
+                                                    updated[rowIndex][columnIndex] = value
+                                                    onTableChange(DocxTable(updated.map { it.toList() }))
+                                                },
+                                                modifier = Modifier.padding(5.dp).fillMaxWidth(),
+                                                textStyle = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF202124), fontSize = 9.sp),
+                                                decorationBox = { inner ->
+                                                    Box {
+                                                        if (cell.isEmpty()) Text("Isi sel", color = Color(0xFF9AA0A6), fontSize = 8.sp)
+                                                        inner()
+                                                    }
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                     Text("A4 • Margin ${marginMm} mm", fontSize = 7.sp,
                         color = Color(0xFF888888), modifier = Modifier.align(androidx.compose.ui.Alignment.End))
                 }
