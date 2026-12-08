@@ -1936,7 +1936,7 @@ private fun WriterScreen(
                             WriterInsertedImage(imageUri = imageUri, onRemove = { onRemoveImage(imageUri) })
                         }
                     }
-                    BasicTextField,
+                    BasicTextField(
                         value = text,
                         onValueChange = { changeText(it) },
                         modifier = Modifier.weight(1f).fillMaxWidth(),
