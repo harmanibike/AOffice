@@ -475,7 +475,7 @@ private fun AOfficeApp() {
                 onDismissRequest = { showAbout = false },
                 title = {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Tentang AOffice", fontWeight = FontWeight.Bold)
+                        Text("Tentang Aksara", fontWeight = FontWeight.Bold)
                         Text("Ruang kerja dokumen Android", fontSize = 13.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -488,7 +488,7 @@ private fun AOfficeApp() {
                             color = MaterialTheme.colorScheme.primaryContainer
                         ) {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text("AOffice", fontSize = 26.sp, fontWeight = FontWeight.Bold,
+                                Text("Aksara", fontSize = 26.sp, fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary)
                                 Text("Versi 0.6.2",
                                     color = MaterialTheme.colorScheme.onPrimaryContainer, fontSize = 13.sp)
@@ -686,7 +686,7 @@ private fun AOfficeApp() {
                                 }
                             }
                             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text("AOffice", fontSize = 25.sp, fontWeight = FontWeight.Bold,
+                                Text("Aksara", fontSize = 25.sp, fontWeight = FontWeight.Bold,
                                     color = Color.White, maxLines = 1)
                                 Text("Dokumen, spreadsheet, presentasi, dan PDF",
                                     color = Color.White.copy(alpha = 0.88f), fontSize = 11.sp, maxLines = 2)
@@ -813,7 +813,7 @@ private fun AOfficeApp() {
                         Text(statusMessage, Modifier.padding(12.dp), color = MaterialTheme.colorScheme.onSecondaryContainer, fontSize = 13.sp)
                     }
                 }
-                Text("AOffice 0.6.2 • Bekerja offline • File tersimpan di perangkat",
+                Text("Aksara 0.6.2 • Bekerja offline • File tersimpan di perangkat",
                     color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
             }
         }
@@ -961,7 +961,7 @@ private fun SheetsScreen(
             }
             replaceActive(newRows = changed)
         }
-        workbookNotice = if (cut) "Rentang dipotong dan siap ditempel." else "Rentang disalin ke clipboard AOffice."
+        workbookNotice = if (cut) "Rentang dipotong dan siap ditempel." else "Rentang disalin ke clipboard Aksara."
     }
     fun updateCell(row: Int, column: Int, value: String) {
         if (row !in 0 until SHEET_MAX_ROWS || column !in 0 until SHEET_MAX_COLUMNS) {
