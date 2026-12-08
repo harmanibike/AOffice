@@ -444,7 +444,7 @@ private fun AOfficeApp() {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text("AOffice", fontSize = 26.sp, fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary)
-                                Text("Versi ${0.6.2}",
+                                Text("Versi 0.6.2",
                                     color = MaterialTheme.colorScheme.onPrimaryContainer, fontSize = 13.sp)
                             }
                         }
@@ -595,31 +595,53 @@ private fun AOfficeApp() {
                     .padding(horizontal = if (screenWidthDp >= 840) 36.dp else if (screenWidthDp <= 360) 12.dp else 18.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Surface(shape = RoundedCornerShape(15.dp), color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(48.dp)) {
-                            Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
-                                Text("A", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(24.dp),
+                    color = Color(0xFF2563EB),
+                    shadowElevation = 3.dp
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 17.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(15.dp),
+                                color = Color.White.copy(alpha = 0.18f),
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                    Text("A", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+                                }
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("AOffice", fontSize = 25.sp, fontWeight = FontWeight.Bold,
+                                    color = Color.White, maxLines = 1)
+                                Text("Dokumen, spreadsheet, presentasi, dan PDF",
+                                    color = Color.White.copy(alpha = 0.88f), fontSize = 11.sp, maxLines = 2)
                             }
                         }
-                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text("AOffice", fontSize = 27.sp, fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary)
-                            Text("Dokumen, spreadsheet, presentasi, dan PDF", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-                        }
-                    }
-                    Column(horizontalAlignment = androidx.compose.ui.Alignment.End,
-                        verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.secondaryContainer) {
-                            Text("OFFLINE", modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                fontSize = 10.sp, fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer)
-                        }
-                        TextButton(onClick = { showAbout = true }) {
-                            Text("Tentang", fontSize = 12.sp)
+                        Column(
+                            horizontalAlignment = androidx.compose.ui.Alignment.End,
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Surface(shape = RoundedCornerShape(50), color = Color.White.copy(alpha = 0.18f)) {
+                                Text("OFFLINE", modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                    fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                            }
+                            TextButton(
+                                onClick = { showAbout = true },
+                                colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = Color.White),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                            ) {
+                                Text("Tentang", fontSize = 11.sp)
+                            }
                         }
                     }
                 }
