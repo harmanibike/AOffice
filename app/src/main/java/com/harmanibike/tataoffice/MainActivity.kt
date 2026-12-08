@@ -2530,6 +2530,7 @@ private fun WriterScreen(
                                     false
                                 } else if (event.isCtrlPressed) {
                                     when (event.key) {
+                                        Key.A -> { editorValue = editorValue.copy(selection = TextRange(0, editorValue.text.length)); true }
                                         Key.P -> { onPrint(); true }
                                         Key.B -> { onBoldChange(!bold); true }
                                         Key.I -> { onItalicChange(!italic); true }
