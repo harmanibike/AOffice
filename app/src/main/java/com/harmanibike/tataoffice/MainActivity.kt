@@ -143,6 +143,7 @@ private fun AOfficeApp() {
     var sheetFormats by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var workbookSheets by remember { mutableStateOf(listOf(XlsxSheet("Sheet1", listOf(listOf(""))))) }
     var writerText by remember { mutableStateOf("") }
+    var writerImages by remember { mutableStateOf(listOf<Uri>()) }
     var writerBold by remember { mutableStateOf(false) }
     var writerItalic by remember { mutableStateOf(false) }
     var writerFontSize by remember { mutableIntStateOf(12) }
@@ -191,6 +192,18 @@ private fun AOfficeApp() {
                     .putString("writer_name", writerFileName)
                     .apply()
             }
+        }
+    }
+
+    val insertWriterImages = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            uris.forEach { uri -> runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } }
+            writerImages = writerImages + uris
+            statusMessage = "${uris.size} gambar ditambahkan ke dokumen."
         }
     }
 
@@ -573,6 +586,9 @@ private fun AOfficeApp() {
                 fontSize = writerFontSize,
                 fontFamilyName = writerFontFamily,
                 marginMm = writerMarginMm,
+                imageUris = writerImages,
+                onInsertImage = { insertWriterImages.launch(arrayOf("image/*")) },
+                onRemoveImage = { uri -> writerImages = writerImages - uri },
                 onMarginChange = { writerMarginMm = it },
                 onBoldChange = { writerBold = it },
                 onItalicChange = { writerItalic = it },
@@ -1726,6 +1742,9 @@ private fun WriterScreen(
     fontSize: Int,
     fontFamilyName: String,
     marginMm: Int,
+    imageUris: List<Uri>,
+    onInsertImage: () -> Unit,
+    onRemoveImage: (Uri) -> Unit,
     onMarginChange: (Int) -> Unit,
     onBoldChange: (Boolean) -> Unit,
     onItalicChange: (Boolean) -> Unit,
@@ -1803,6 +1822,13 @@ private fun WriterScreen(
                 else -> listOf("Undo", "Redo", "Bold", "Italic", "Ukuran font", "Paragraf")
             }
         )
+        if (writerRibbonTab == "Insert") {
+            Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Button(onClick = onInsertImage) { Text("＋ Sisipkan gambar") }
+                Text("${imageUris.size} gambar", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1883,7 +1909,12 @@ private fun WriterScreen(
                 ) {
                     Text(fileName.substringBeforeLast(".", fileName), fontSize = 8.sp,
                         color = Color(0xFF777777), maxLines = 1)
-                    BasicTextField(
+                    imageUris.forEach { imageUri ->
+                        key(imageUri) {
+                            WriterInsertedImage(imageUri = imageUri, onRemove = { onRemoveImage(imageUri) })
+                        }
+                    }
+                    BasicTextField,
                         value = text,
                         onValueChange = { changeText(it) },
                         modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -1916,6 +1947,30 @@ private fun WriterScreen(
         if (findStatus.isNotBlank()) Text(findStatus, color = MaterialTheme.colorScheme.primary)
         if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.primary)
         
+    }
+}
+
+@Composable
+private fun WriterInsertedImage(imageUri: Uri, onRemove: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val bitmap by produceState<Bitmap?>(initialValue = null, key1 = imageUri) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                context.contentResolver.openInputStream(imageUri)?.use { input ->
+                    android.graphics.BitmapFactory.decodeStream(input)
+                }
+            }.getOrNull()
+        }
+    }
+    if (bitmap != null) {
+        Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = androidx.compose.ui.Alignment.End) {
+            Image(bitmap = bitmap!!.asImageBitmap(), contentDescription = "Gambar dokumen",
+                modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp),
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+            TextButton(onClick = onRemove) { Text("Hapus gambar") }
+        }
+    } else {
+        Text("Gambar tidak dapat dimuat", color = Color(0xFFB3261E), fontSize = 10.sp)
     }
 }
 
