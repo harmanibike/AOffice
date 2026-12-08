@@ -444,7 +444,7 @@ private fun AOfficeApp() {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text("AOffice", fontSize = 26.sp, fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary)
-                                Text("Versi ${BuildConfig.VERSION_NAME}",
+                                Text("Versi ${0.6.2}",
                                     color = MaterialTheme.colorScheme.onPrimaryContainer, fontSize = 13.sp)
                             }
                         }
@@ -726,7 +726,7 @@ private fun AOfficeApp() {
                         Text(statusMessage, Modifier.padding(12.dp), color = MaterialTheme.colorScheme.onSecondaryContainer, fontSize = 13.sp)
                     }
                 }
-                Text("AOffice ${BuildConfig.VERSION_NAME} • Bekerja offline • File tersimpan di perangkat",
+                Text("AOffice ${0.6.2} • Bekerja offline • File tersimpan di perangkat",
                     color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
             }
         }
