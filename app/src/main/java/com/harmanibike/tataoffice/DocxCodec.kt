@@ -124,8 +124,12 @@ object DocxCodec {
     }
 
     private fun add(zip: ZipOutputStream, name: String, content: String) {
+        add(zip, name, content.toByteArray(Charsets.UTF_8))
+    }
+
+    private fun add(zip: ZipOutputStream, name: String, content: ByteArray) {
         zip.putNextEntry(ZipEntry(name))
-        zip.write(content.toByteArray(Charsets.UTF_8))
+        zip.write(content)
         zip.closeEntry()
     }
 
