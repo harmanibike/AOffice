@@ -2217,11 +2217,30 @@ private fun WriterScreen(
                     .height((pageHeightDp * pageCount + 10f * (pageCount - 1)).dp)
                     .align(androidx.compose.ui.Alignment.CenterHorizontally)
                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(2.dp)),
-                color = Color.White,
-                shadowElevation = 2.dp,
+                color = Color.Transparent,
+                shadowElevation = 0.dp,
                 shape = RoundedCornerShape(2.dp)
             ) {
                 Box(Modifier.fillMaxSize()) {
+                    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                        val pageHeightPx = pageHeightDp.dp.toPx()
+                        val gapPx = 10.dp.toPx()
+                        drawRect(color = Color(0xFFE8EBEF), size = size)
+                        for (pageIndex in 0 until pageCount) {
+                            val pageTop = pageIndex * (pageHeightPx + gapPx)
+                            drawRect(
+                                color = Color.White,
+                                topLeft = androidx.compose.ui.geometry.Offset(0f, pageTop),
+                                size = androidx.compose.ui.geometry.Size(size.width, pageHeightPx)
+                            )
+                            drawRect(
+                                color = Color(0xFFD5DAE0),
+                                topLeft = androidx.compose.ui.geometry.Offset(0f, pageTop),
+                                size = androidx.compose.ui.geometry.Size(size.width, pageHeightPx),
+                                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx())
+                            )
+                        }
+                    }
                     Column(
                     modifier = Modifier.fillMaxSize().padding((marginMm * 0.78f).dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -2306,24 +2325,6 @@ private fun WriterScreen(
                     }
                     Text("Halaman 1 dari $pageCount", fontSize = 7.sp,
                         color = Color(0xFF888888), modifier = Modifier.align(androidx.compose.ui.Alignment.End))
-                    }
-                    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                        val pageHeightPx = pageHeightDp.dp.toPx()
-                        val gapPx = 10.dp.toPx()
-                        for (pageIndex in 1 until pageCount) {
-                            val gapTop = pageHeightPx * pageIndex + gapPx * (pageIndex - 1)
-                            drawRect(
-                                color = Color(0xFFE8EBEF),
-                                topLeft = androidx.compose.ui.geometry.Offset(0f, gapTop),
-                                size = androidx.compose.ui.geometry.Size(size.width, gapPx)
-                            )
-                            drawLine(
-                                color = Color(0xFFD5DAE0),
-                                start = androidx.compose.ui.geometry.Offset(0f, gapTop),
-                                end = androidx.compose.ui.geometry.Offset(size.width, gapTop),
-                                strokeWidth = 1.dp.toPx()
-                            )
-                        }
                     }
                 }
             }
