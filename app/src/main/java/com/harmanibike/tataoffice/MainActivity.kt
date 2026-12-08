@@ -2,6 +2,8 @@ package com.harmanibike.tataoffice
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.hardware.input.InputManager
+import android.view.InputDevice
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.Bundle
@@ -60,6 +62,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
@@ -72,6 +75,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.font.FontWeight
@@ -1817,6 +1822,34 @@ private fun WriterScreen(
     var writerRibbonTab by remember { mutableStateOf("Home") }
     var showWriterMenu by remember { mutableStateOf(false) }
     var pageZoom by remember { mutableStateOf(1f) }
+    val context = LocalContext.current
+    val softwareKeyboard = LocalSoftwareKeyboardController.current
+    var editorHasFocus by remember(fileName) { mutableStateOf(false) }
+    var hasPhysicalKeyboard by remember { mutableStateOf(false) }
+    DisposableEffect(context) {
+        val inputManager = context.getSystemService(Context.INPUT_SERVICE) as? InputManager
+        fun refreshPhysicalKeyboard() {
+            hasPhysicalKeyboard = InputDevice.getDeviceIds().any { deviceId ->
+                val device = InputDevice.getDevice(deviceId)
+                device != null && !device.isVirtual &&
+                    (device.sources and InputDevice.SOURCE_KEYBOARD) == InputDevice.SOURCE_KEYBOARD
+            }
+        }
+        val listener = object : InputManager.InputDeviceListener {
+            override fun onInputDeviceAdded(deviceId: Int) = refreshPhysicalKeyboard()
+            override fun onInputDeviceRemoved(deviceId: Int) = refreshPhysicalKeyboard()
+            override fun onInputDeviceChanged(deviceId: Int) = refreshPhysicalKeyboard()
+        }
+        refreshPhysicalKeyboard()
+        inputManager?.registerInputDeviceListener(listener, null)
+        onDispose { inputManager?.unregisterInputDeviceListener(listener) }
+    }
+    LaunchedEffect(hasPhysicalKeyboard, editorHasFocus) {
+        if (editorHasFocus) {
+            if (hasPhysicalKeyboard) softwareKeyboard?.hide()
+            else softwareKeyboard?.show()
+        }
+    }
     var editorLineCount by remember(fileName) { mutableIntStateOf(1) }
     var findStatus by remember { mutableStateOf("") }
     // Keep undo history isolated per document; switching files must not reuse the previous document's edits.
@@ -2165,7 +2198,10 @@ private fun WriterScreen(
                     BasicTextField(
                         value = text,
                         onValueChange = { changeText(it) },
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        modifier = Modifier.weight(1f).fillMaxWidth().onFocusChanged { focus ->
+                            editorHasFocus = focus.isFocused
+                            if (focus.isFocused && hasPhysicalKeyboard) softwareKeyboard?.hide()
+                        },
                         onTextLayout = { layout -> editorLineCount = layout.lineCount.coerceAtLeast(1) },
                         textStyle = MaterialTheme.typography.bodySmall.copy(
                             color = Color(0xFF202124),
