@@ -664,21 +664,21 @@ private fun AOfficeApp() {
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("Buat baru", fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                    Text("4 aplikasi", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    Text("4 alat utama", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 5.dp))
                 }
                 if (screenWidthDp >= 840) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        OfficeToolCard("W", "Writer", "Dokumen • DOCX / TXT", Modifier.weight(1f), onClick = {
+                        OfficeToolCard("W", "Word", "Dokumen • DOCX / TXT", Modifier.weight(1f), onClick = {
                             writerText = ""; writerBold = false; writerItalic = false; writerFontSize = 12; writerMarginMm = 25
                             writerFileName = "Dokumen Baru.txt"; statusMessage = ""; showWriter = true
                         })
-                        OfficeToolCard("X", "Sheets", "Spreadsheet • XLSX / CSV", Modifier.weight(1f), onClick = {
+                        OfficeToolCard("X", "Excel", "Spreadsheet • XLSX / CSV", Modifier.weight(1f), onClick = {
                             sheetRows = List(100) { List(12) { "" } }
                             sheetFormats = emptyMap(); workbookSheets = listOf(XlsxSheet("Sheet1", sheetRows))
                             statusMessage = ""; showSheets = true
                         })
-                        OfficeToolCard("P", "Slides", "Presentasi • PPTX", Modifier.weight(1f), onClick = {
+                        OfficeToolCard("P", "PowerPoint", "Presentasi • PPTX", Modifier.weight(1f), onClick = {
                             presentationSlides = listOf(OfficeSlide("Presentasi Baru", ""))
                             statusMessage = ""; showSlides = true
                         })
@@ -688,18 +688,18 @@ private fun AOfficeApp() {
                     }
                 } else {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OfficeToolCard("W", "Writer", "Dokumen • DOCX / TXT", Modifier.weight(1f), onClick = {
+                        OfficeToolCard("W", "Word", "Dokumen • DOCX / TXT", Modifier.weight(1f), onClick = {
                             writerText = ""; writerBold = false; writerItalic = false; writerFontSize = 12; writerMarginMm = 25
                             writerFileName = "Dokumen Baru.txt"; statusMessage = ""; showWriter = true
                         })
-                        OfficeToolCard("X", "Sheets", "Spreadsheet • XLSX / CSV", Modifier.weight(1f), onClick = {
+                        OfficeToolCard("X", "Excel", "Spreadsheet • XLSX / CSV", Modifier.weight(1f), onClick = {
                             sheetRows = List(100) { List(12) { "" } }
                             sheetFormats = emptyMap(); workbookSheets = listOf(XlsxSheet("Sheet1", sheetRows))
                             statusMessage = ""; showSheets = true
                         })
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OfficeToolCard("P", "Slides", "Presentasi • PPTX", Modifier.weight(1f), onClick = {
+                        OfficeToolCard("P", "PowerPoint", "Presentasi • PPTX", Modifier.weight(1f), onClick = {
                             presentationSlides = listOf(OfficeSlide("Presentasi Baru", ""))
                             statusMessage = ""; showSlides = true
                         })
