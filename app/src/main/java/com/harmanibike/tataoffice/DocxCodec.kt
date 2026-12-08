@@ -59,7 +59,7 @@ object DocxCodec {
         return result.toString().trimEnd()
     }
 
-    fun write(text: String, bold: Boolean = false, italic: Boolean = false, fontSizePt: Int = 12, marginMm: Int = 25, fontFamily: String = "Arial", images: List<DocxImage> = emptyList(), imageLayout: String = "front", columnCount: Int = 1): ByteArray {
+    fun write(text: String, bold: Boolean = false, italic: Boolean = false, fontSizePt: Int = 12, marginMm: Int = 25, fontFamily: String = "Arial", images: List<DocxImage> = emptyList(), imageLayout: String = "front", columnCount: Int = 1, underline: Boolean = false, paragraphAlignment: String = "left", lineSpacing: Float = 1.15f): ByteArray {
         val output = ByteArrayOutputStream()
         val marginTwips = marginMm.coerceIn(10, 40) * 57
         ZipOutputStream(output).use { zip ->
@@ -81,6 +81,7 @@ object DocxCodec {
                 append("<w:rFonts w:ascii=\"$safeFontFamily\" w:hAnsi=\"$safeFontFamily\" w:eastAsia=\"$safeFontFamily\" w:cs=\"$safeFontFamily\"/>")
                 if (bold) append("<w:b/>")
                 if (italic) append("<w:i/>")
+                if (underline) append("<w:u w:val=\"single\"/>")
                 append("<w:sz w:val=\"" + (fontSizePt.coerceIn(8, 36) * 2) + "\"/>")
             }
             val imageParagraphs = images.mapIndexed { index, image ->
@@ -108,8 +109,16 @@ object DocxCodec {
 <pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="$cx" cy="$cy"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic>
 </a:graphicData></a:graphic></wp:anchor></w:drawing></w:r></w:p>"""
             }.joinToString("")
+            val alignment = when (paragraphAlignment) {
+                "center" -> "center"
+                "right" -> "right"
+                "both" -> "both"
+                else -> "left"
+            }
+            val lineTwips = (240f * lineSpacing.coerceIn(1.0f, 2.0f)).toInt()
+            val paragraphProperties = "<w:pPr><w:jc w:val=\"$alignment\"/><w:spacing w:line=\"$lineTwips\" w:lineRule=\"auto\"/></w:pPr>"
             val paragraphs = text.split("\n").joinToString("") { line ->
-                "<w:p><w:r><w:rPr>$properties</w:rPr><w:t xml:space=\"preserve\">" + escapeXml(line) + "</w:t></w:r></w:p>"
+                "<w:p>$paragraphProperties<w:r><w:rPr>$properties</w:rPr><w:t xml:space=\"preserve\">" + escapeXml(line) + "</w:t></w:r></w:p>"
             }
             val relationships = if (images.isEmpty()) "" else buildString {
                 append("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">""")
