@@ -90,6 +90,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.text.NumberFormat
@@ -1907,6 +1909,10 @@ private fun WriterScreen(
     val context = LocalContext.current
     val softwareKeyboard = LocalSoftwareKeyboardController.current
     var editorHasFocus by remember(fileName) { mutableStateOf(false) }
+    var editorValue by remember(fileName) { mutableStateOf(TextFieldValue(text)) }
+    LaunchedEffect(text) {
+        if (editorValue.text != text) editorValue = TextFieldValue(text, TextRange(text.length))
+    }
     var hasPhysicalKeyboard by remember { mutableStateOf(false) }
     DisposableEffect(context) {
         val inputManager = context.getSystemService(Context.INPUT_SERVICE) as? InputManager
@@ -2297,8 +2303,11 @@ private fun WriterScreen(
                         }
                     }
                     BasicTextField(
-                        value = text,
-                        onValueChange = { changeText(it) },
+                        value = editorValue,
+                        onValueChange = { value ->
+                            editorValue = value
+                            changeText(value.text)
+                        },
                         modifier = Modifier.weight(1f).fillMaxWidth()
                             .pointerHoverIcon(PointerIcon.Text)
                             .pointerInteropFilter { event ->
@@ -2341,17 +2350,29 @@ private fun WriterScreen(
                         }
                     )
                     DropdownMenu(expanded = showWordContextMenu, onDismissRequest = { showWordContextMenu = false }) {
-                        DropdownMenuItem(text = { Text("Salin seluruh teks") }, onClick = {
-                            clipboardManager.setText(androidx.compose.ui.text.AnnotatedString(text))
+                        DropdownMenuItem(text = { Text("Salin pilihan") }, enabled = editorValue.selection.start != editorValue.selection.end, onClick = {
+                            val start = minOf(editorValue.selection.start, editorValue.selection.end)
+                            val end = maxOf(editorValue.selection.start, editorValue.selection.end)
+                            clipboardManager.setText(androidx.compose.ui.text.AnnotatedString(editorValue.text.substring(start, end)))
                             showWordContextMenu = false
                         })
-                        DropdownMenuItem(text = { Text("Potong seluruh teks") }, onClick = {
-                            clipboardManager.setText(androidx.compose.ui.text.AnnotatedString(text))
-                            changeText("")
+                        DropdownMenuItem(text = { Text("Potong pilihan") }, enabled = editorValue.selection.start != editorValue.selection.end, onClick = {
+                            val start = minOf(editorValue.selection.start, editorValue.selection.end)
+                            val end = maxOf(editorValue.selection.start, editorValue.selection.end)
+                            val updated = editorValue.text.removeRange(start, end)
+                            editorValue = TextFieldValue(updated, TextRange(start))
+                            changeText(updated)
                             showWordContextMenu = false
-                        }, enabled = text.isNotEmpty())
-                        DropdownMenuItem(text = { Text("Tempel di akhir dokumen") }, onClick = {
-                            clipboardManager.getText()?.text?.let { if (it.isNotEmpty()) changeText(text + it) }
+                        })
+                        DropdownMenuItem(text = { Text("Tempel") }, onClick = {
+                            clipboardManager.getText()?.text?.let { pasted ->
+                                val start = minOf(editorValue.selection.start, editorValue.selection.end)
+                                val end = maxOf(editorValue.selection.start, editorValue.selection.end)
+                                val updated = editorValue.text.replaceRange(start, end, pasted)
+                                val cursor = start + pasted.length
+                                editorValue = TextFieldValue(updated, TextRange(cursor))
+                                changeText(updated)
+                            }
                             showWordContextMenu = false
                         })
                         DropdownMenuItem(text = { Text(if (bold) "Nonaktifkan Tebal" else "Tebal") }, onClick = {
