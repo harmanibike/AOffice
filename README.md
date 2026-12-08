@@ -1,9 +1,9 @@
-# AOffice
+# Aksara
 
-AOffice adalah aplikasi produktivitas Android berbasis Kotlin dan Jetpack Compose. Fokusnya adalah membuka, membuat, dan mengedit dokumen umum secara offline dengan antarmuka ringkas untuk ponsel dan tata letak lebih luas untuk tablet.
+Aksara adalah aplikasi produktivitas Android berbasis Kotlin dan Jetpack Compose. Fokusnya adalah membuka, membuat, dan mengedit dokumen umum secara offline dengan antarmuka ringkas untuk ponsel dan tata letak lebih luas untuk tablet.
 
 ## Identitas aplikasi
-- Nama aplikasi: **AOffice**
+- Nama aplikasi: **Aksara**
 - Application ID: `com.harmanibike.tataoffice`
 - Bahasa: Kotlin
 - UI: Jetpack Compose + Material 3
@@ -23,20 +23,20 @@ AOffice adalah aplikasi produktivitas Android berbasis Kotlin dan Jetpack Compos
 | EPUB | Membaca isi teks EPUB; belum mempertahankan layout, ilustrasi, dan catatan asli |
 | File | Pemilih dokumen Android untuk membuka file dari penyimpanan perangkat |
 
-**Catatan kompatibilitas:** AOffice belum dimaksudkan sebagai pengganti penuh Microsoft 365. Impor DOCX saat ini mengambil teks saja sehingga format Word kompleks tidak dipertahankan. Impor XLSX mendukung lembar kerja dan sejumlah format dasar, tetapi belum menjamin seluruh rumus, grafik, gambar, pivot, makro, atau format kompleks tetap utuh saat disimpan ulang. Fitur lanjutan, kolaborasi cloud, anotasi PDF, dan penyuntingan EPUB visual masih dalam pengembangan. Selalu simpan salinan file penting sebelum mengeditnya.
+**Catatan kompatibilitas:** Aksara belum dimaksudkan sebagai pengganti penuh Microsoft 365. Impor DOCX saat ini mengambil teks saja sehingga format Word kompleks tidak dipertahankan. Impor XLSX mendukung lembar kerja dan sejumlah format dasar, tetapi belum menjamin seluruh rumus, grafik, gambar, pivot, makro, atau format kompleks tetap utuh saat disimpan ulang. Fitur lanjutan, kolaborasi cloud, anotasi PDF, dan penyuntingan EPUB visual masih dalam pengembangan. Selalu simpan salinan file penting sebelum mengeditnya.
 
 ## Build APK melalui GitHub Actions
 
 1. Buka tab **Actions** di repository.
-2. Pilih workflow **AOffice Android Build**.
+2. Pilih workflow **Aksara Android Build**.
 3. Jalankan workflow atau buka hasil build dari commit yang diinginkan.
 4. Pastikan status build **Success**.
-5. Pada bagian **Artifacts**, unduh `AOffice-debug`, lalu ekstrak ZIP untuk memperoleh APK.
+5. Pada bagian **Artifacts**, unduh `Aksara-debug`, lalu ekstrak ZIP untuk memperoleh APK.
 
 Build debug terbaru yang tercatat untuk branch `feature/office-ribbon-polish`:
 - Commit: `ba58016429ba1a44507d1839970f1c43720af650`
-- Run: [GitHub Actions #190](https://github.com/harmanibike/AOffice/actions/runs/48083110814)
-- Artefak: `AOffice-debug` (sekitar 9,4 MB; tersedia hingga 22 Desember 2026).
+- Run: [GitHub Actions #190](https://github.com/harmanibike/Aksara/actions/runs/48083110814)
+- Artefak: `Aksara-debug` (sekitar 9,4 MB; tersedia hingga 22 Desember 2026).
 
 APK debug bukan APK rilis bertanda tangan untuk distribusi publik. Konfigurasi signing release perlu dilakukan secara terpisah menggunakan secrets GitHub Actions.
 
