@@ -1385,13 +1385,32 @@ private fun WriterScreen(
                 vertical = if (wideWorkspace) 18.dp else 12.dp),
         verticalArrangement = Arrangement.spacedBy(if (wideWorkspace) 14.dp else 9.dp)
     ) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            OutlinedButton(onClick = onBack) { Text("Kembali") }
-            Button(onClick = onSave) { Text("TXT") }
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+            color = Color.White,
+            shadowElevation = 1.dp
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                OutlinedButton(onClick = onBack, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 8.dp)) {
+                    Text("‹")
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Writer", fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(fileName, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                }
+                OutlinedButton(onClick = onSave, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 8.dp)) {
+                    Text("TXT")
+                }
+                Button(onClick = onSaveDocx, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 8.dp)) {
+                    Text("DOCX")
+                }
+            }
         }
-        OutlinedButton(onClick = onSaveDocx, modifier = Modifier.fillMaxWidth()) { Text("Simpan sebagai DOCX (Word)") }
-        Text("Writer", fontSize = 26.sp, fontWeight = FontWeight.Bold)
-        Text(fileName, color = MaterialTheme.colorScheme.onSurfaceVariant)
         OfficeRibbon(
             tabs = listOf("File", "Home", "Insert", "Layout", "References", "Review", "View"),
             selected = writerRibbonTab,
@@ -1406,7 +1425,11 @@ private fun WriterScreen(
                 else -> listOf("Undo", "Redo", "Bold", "Italic", "Ukuran font", "Paragraf")
             }
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+        ) {
             OutlinedButton(onClick = {
                 if (canUndo) { historyIndex--; onTextChange(history[historyIndex]) }
             }, enabled = canUndo) { Text("↶ Undo") }
