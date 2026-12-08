@@ -324,7 +324,7 @@ object XlsxCodec {
             else match.value
         }
         return numericDecoded.replace("&lt;", "<").replace("&gt;", ">")
-            .replace("&quot;", "\\\"").replace("&apos;", "'").replace("&amp;", "&")
+            .replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&")
     }
     private fun escape(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&apos;")
     private fun add(zip: ZipOutputStream, name: String, value: String) { zip.putNextEntry(ZipEntry(name)); zip.write(value.toByteArray(Charsets.UTF_8)); zip.closeEntry() }
