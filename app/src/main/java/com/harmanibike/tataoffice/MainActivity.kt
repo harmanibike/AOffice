@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -1833,7 +1834,7 @@ private fun WriterScreen(
     val wideWorkspace = screenWidthDp >= 840
     val wordCount = text.trim().split(Regex("\\s+")).count { it.isNotBlank() }
     Column(
-        modifier = Modifier.fillMaxSize().background(Color(0xFFF4F6F8))
+        modifier = Modifier.fillMaxSize().imePadding().background(Color(0xFFF4F6F8))
             .padding(horizontal = if (wideWorkspace) 22.dp else if (screenWidthDp <= 360) 6.dp else 10.dp,
                 vertical = if (wideWorkspace) 10.dp else 6.dp),
         verticalArrangement = Arrangement.spacedBy(if (wideWorkspace) 8.dp else 5.dp)
