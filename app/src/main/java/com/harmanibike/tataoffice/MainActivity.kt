@@ -146,6 +146,7 @@ private fun AOfficeApp() {
     var writerText by remember { mutableStateOf("") }
     var writerImages by remember { mutableStateOf(listOf<Uri>()) }
     var writerImageLayout by remember { mutableStateOf("front") }
+    var writerColumnCount by remember { mutableIntStateOf(1) }
     var writerBold by remember { mutableStateOf(false) }
     var writerItalic by remember { mutableStateOf(false) }
     var writerFontSize by remember { mutableIntStateOf(12) }
@@ -282,7 +283,7 @@ private fun AOfficeApp() {
                 }
                 context.contentResolver.openOutputStream(uri, "wt")?.use {
                     it.write(DocxCodec.write(writerText, writerBold, writerItalic, writerFontSize,
-                        writerMarginMm, writerFontFamily, embeddedImages, writerImageLayout))
+                        writerMarginMm, writerFontFamily, embeddedImages, writerImageLayout, writerColumnCount))
                 } ?: error("Tidak dapat membuka lokasi penyimpanan")
                 writerFileName = queryDisplayName(context, uri)
                 draftPrefs.edit().remove("writer_text").remove("writer_name").apply()
@@ -612,6 +613,8 @@ private fun AOfficeApp() {
                 imageUris = writerImages,
                 imageLayout = writerImageLayout,
                 onImageLayoutChange = { writerImageLayout = it },
+                columnCount = writerColumnCount,
+                onColumnCountChange = { writerColumnCount = it },
                 onInsertImage = { insertWriterImages.launch(arrayOf("image/*")) },
                 onRemoveImage = { uri -> writerImages = writerImages - uri },
                 onMarginChange = { writerMarginMm = it },
@@ -1770,6 +1773,8 @@ private fun WriterScreen(
     imageUris: List<Uri>,
     imageLayout: String,
     onImageLayoutChange: (String) -> Unit,
+    columnCount: Int,
+    onColumnCountChange: (Int) -> Unit,
     onInsertImage: () -> Unit,
     onRemoveImage: (Uri) -> Unit,
     onMarginChange: (Int) -> Unit,
@@ -1894,6 +1899,15 @@ private fun WriterScreen(
                     else OutlinedButton(onClick = { onMarginChange(margin) }, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 5.dp)) { Text("${margin} mm", fontSize = 10.sp) }
                 }
             }
+            Spacer(modifier = Modifier.height(8.dp))
+            Text("Kolom koran", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(1 to "Satu", 2 to "Dua", 3 to "Tiga").forEach { (count, label) ->
+                    if (columnCount == count) Button(onClick = { onColumnCountChange(count) }, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 6.dp)) { Text(label, fontSize = 11.sp) }
+                    else OutlinedButton(onClick = { onColumnCountChange(count) }, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 6.dp)) { Text(label, fontSize = 11.sp) }
+                }
+            }
+            Text("Kolom diterapkan pada dokumen DOCX saat diekspor.", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("$wordCount kata • ${text.length} karakter • ${text.lineSequence().count()} baris",
