@@ -145,6 +145,7 @@ private fun AOfficeApp() {
     var workbookSheets by remember { mutableStateOf(listOf(XlsxSheet("Sheet1", listOf(listOf(""))))) }
     var writerText by remember { mutableStateOf("") }
     var writerImages by remember { mutableStateOf(listOf<Uri>()) }
+    var writerImageLayout by remember { mutableStateOf("front") }
     var writerBold by remember { mutableStateOf(false) }
     var writerItalic by remember { mutableStateOf(false) }
     var writerFontSize by remember { mutableIntStateOf(12) }
@@ -281,7 +282,7 @@ private fun AOfficeApp() {
                 }
                 context.contentResolver.openOutputStream(uri, "wt")?.use {
                     it.write(DocxCodec.write(writerText, writerBold, writerItalic, writerFontSize,
-                        writerMarginMm, writerFontFamily, embeddedImages))
+                        writerMarginMm, writerFontFamily, embeddedImages, writerImageLayout))
                 } ?: error("Tidak dapat membuka lokasi penyimpanan")
                 writerFileName = queryDisplayName(context, uri)
                 draftPrefs.edit().remove("writer_text").remove("writer_name").apply()
@@ -609,6 +610,8 @@ private fun AOfficeApp() {
                 fontFamilyName = writerFontFamily,
                 marginMm = writerMarginMm,
                 imageUris = writerImages,
+                imageLayout = writerImageLayout,
+                onImageLayoutChange = { writerImageLayout = it },
                 onInsertImage = { insertWriterImages.launch(arrayOf("image/*")) },
                 onRemoveImage = { uri -> writerImages = writerImages - uri },
                 onMarginChange = { writerMarginMm = it },
@@ -1765,6 +1768,8 @@ private fun WriterScreen(
     fontFamilyName: String,
     marginMm: Int,
     imageUris: List<Uri>,
+    imageLayout: String,
+    onImageLayoutChange: (String) -> Unit,
     onInsertImage: () -> Unit,
     onRemoveImage: (Uri) -> Unit,
     onMarginChange: (Int) -> Unit,
@@ -1849,6 +1854,10 @@ private fun WriterScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Button(onClick = onInsertImage) { Text("＋ Sisipkan gambar") }
                 Text("${imageUris.size} gambar", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                listOf("front" to "Depan teks", "beside" to "Sebelah teks", "behind" to "Belakang teks").forEach { (value, label) ->
+                    if (imageLayout == value) Button(onClick = { onImageLayoutChange(value) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 9.dp, vertical = 5.dp)) { Text(label, fontSize = 11.sp) }
+                    else OutlinedButton(onClick = { onImageLayoutChange(value) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 9.dp, vertical = 5.dp)) { Text(label, fontSize = 11.sp) }
+                }
             }
         }
         Row(
@@ -1933,7 +1942,7 @@ private fun WriterScreen(
                         color = Color(0xFF777777), maxLines = 1)
                     imageUris.forEach { imageUri ->
                         key(imageUri) {
-                            WriterInsertedImage(imageUri = imageUri, onRemove = { onRemoveImage(imageUri) })
+                            WriterInsertedImage(imageUri = imageUri, layout = imageLayout, onRemove = { onRemoveImage(imageUri) })
                         }
                     }
                     BasicTextField(
@@ -1973,7 +1982,7 @@ private fun WriterScreen(
 }
 
 @Composable
-private fun WriterInsertedImage(imageUri: Uri, onRemove: () -> Unit) {
+private fun WriterInsertedImage(imageUri: Uri, layout: String, onRemove: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val bitmap by produceState<Bitmap?>(initialValue = null, key1 = imageUri) {
         value = withContext(Dispatchers.IO) {
@@ -1985,9 +1994,9 @@ private fun WriterInsertedImage(imageUri: Uri, onRemove: () -> Unit) {
         }
     }
     if (bitmap != null) {
-        Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = androidx.compose.ui.Alignment.End) {
+        Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = if (layout == "beside") androidx.compose.ui.Alignment.Start else androidx.compose.ui.Alignment.CenterHorizontally) {
             Image(bitmap = bitmap!!.asImageBitmap(), contentDescription = "Gambar dokumen",
-                modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp),
+                modifier = Modifier.fillMaxWidth(if (layout == "beside") 0.48f else 1f).heightIn(max = 220.dp),
                 contentScale = androidx.compose.ui.layout.ContentScale.Fit)
             TextButton(onClick = onRemove) { Text("Hapus gambar") }
         }
