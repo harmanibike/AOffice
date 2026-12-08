@@ -1102,19 +1102,42 @@ private fun SheetsScreen(
                 }
             }
         }
-        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Text("fx", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Color(0xFF217346))
-            Text(selectedAddress, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.background(Color(0xFFF1F3F5), RoundedCornerShape(4.dp)).padding(7.dp))
-            OutlinedTextField(value = selectedValue,
-                onValueChange = { updateCell(selectedRow, selectedColumn, it) },
-                modifier = Modifier.weight(1f), singleLine = true,
-                placeholder = { Text("Masukkan teks atau rumus") },
-                textStyle = MaterialTheme.typography.bodyMedium)
-            if (selectedValue.trim().startsWith("=")) {
-                Text("= $displayedResult", fontSize = 11.sp, color = Color(0xFF217346),
-                    maxLines = 1, modifier = Modifier.widthIn(max = if (isTabletLayout) 180.dp else 96.dp))
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = Color.White,
+            shape = RoundedCornerShape(9.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFDDE3E8))
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                ) {
+                    Text("fx", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF217346))
+                    Text(selectedAddress, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.background(Color(0xFFF1F3F5), RoundedCornerShape(4.dp)).padding(7.dp))
+                    OutlinedTextField(
+                        value = selectedValue,
+                        onValueChange = { updateCell(selectedRow, selectedColumn, it) },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        placeholder = { Text("Masukkan teks atau rumus", maxLines = 1) },
+                        textStyle = MaterialTheme.typography.bodyMedium
+                    )
+                }
+                if (selectedValue.trim().startsWith("=")) {
+                    Text(
+                        "Hasil: $displayedResult",
+                        fontSize = 11.sp,
+                        color = Color(0xFF217346),
+                        maxLines = 1,
+                        modifier = Modifier.padding(start = 27.dp)
+                    )
+                }
             }
         }
         Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
