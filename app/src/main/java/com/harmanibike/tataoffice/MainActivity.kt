@@ -164,6 +164,8 @@ private fun AOfficeApp() {
     var showSlides by remember { mutableStateOf(false) }
     var showCreateFileMenu by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
+    val appVersion = remember { runCatching { val info = context.packageManager.getPackageInfo(context.packageName, 0); "Versi ${info.versionName ?: "Tidak diketahui"} • build ${info.longVersionCode}" }.getOrDefault("Versi tidak diketahui") }
     var presentationSlides by remember { mutableStateOf(listOf(OfficeSlide("Presentasi Baru", ""))) }
     var presentationTheme by remember { mutableStateOf(SlideTheme("Indigo", "FFFFFF", "EEF2FF", "312E81", "4F46E5")) }
     var showVectorStudio by remember { mutableStateOf(false) }
@@ -497,6 +499,75 @@ private fun AOfficeApp() {
                 }
             )
         }
+        if (showSettings) {
+            AlertDialog(
+                onDismissRequest = { showSettings = false },
+                title = { Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("Pengaturan Aksara", fontWeight = FontWeight.Bold)
+                    Text("Atur perangkat dan pintasan kerja", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } },
+                text = {
+                    Column(Modifier.fillMaxWidth().heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("PERANGKAT", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Text("🖨 Printer", fontWeight = FontWeight.SemiBold)
+                                Text("Kelola layanan cetak, printer jaringan, atau Simpan sebagai PDF melalui Android.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                OutlinedButton(onClick = {
+                                    showSettings = false
+                                    runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_PRINT_SETTINGS)) }
+                                        .onFailure { statusMessage = "Pengaturan printer tidak tersedia pada perangkat ini." }
+                                }, modifier = Modifier.fillMaxWidth()) { Text("Buka pengaturan printer") }
+                            }
+                        }
+                        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Text("Bluetooth", fontWeight = FontWeight.SemiBold)
+                                Text("Hubungkan keyboard, mouse, dan perangkat Bluetooth melalui pengaturan Android.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                OutlinedButton(onClick = {
+                                    showSettings = false
+                                    runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)) }
+                                        .onFailure { statusMessage = "Pengaturan Bluetooth tidak dapat dibuka." }
+                                }, modifier = Modifier.fillMaxWidth()) { Text("Buka pengaturan Bluetooth") }
+                            }
+                        }
+                        Text("PINTASAN KEYBOARD", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        Text("Gunakan keyboard fisik. Dukungan pintasan bergantung pada aplikasi dan fokus editor.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        val shortcuts = listOf(
+                            "Ctrl + A" to "Pilih semua teks/isi aktif", "Ctrl + B" to "Tebal (Word)",
+                            "Ctrl + C" to "Salin", "Ctrl + F" to "Cari", "Ctrl + I" to "Miring (Word)",
+                            "Ctrl + N" to "Dokumen baru (pengembangan)", "Ctrl + O" to "Buka file (pengembangan)",
+                            "Ctrl + P" to "Cetak", "Ctrl + S" to "Simpan", "Ctrl + U" to "Garis bawah (Word)",
+                            "Ctrl + V" to "Tempel", "Ctrl + X" to "Potong", "Ctrl + Y" to "Ulangi", "Ctrl + Z" to "Urungkan",
+                            "F1" to "Bantuan", "F2" to "Edit sel Excel / tebal Word", "F3" to "Cari",
+                            "F4" to "Format sel Excel / miring Word", "F5" to "Cari dan ganti / navigasi",
+                            "F6" to "Pindah tab menu", "F7" to "Tab Tinjau", "F8" to "Garis bawah Word",
+                            "F9" to "Hitung ulang Excel / zoom Word", "F10" to "Menu File / menu editor",
+                            "F11" to "Tampilan / zoom", "F12" to "Simpan DOCX/XLSX"
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            shortcuts.forEach { (keyName, description) ->
+                                Row(Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    Text(keyName, modifier = Modifier.width(104.dp), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(description, modifier = Modifier.weight(1f), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            }
+                        }
+                        Text("TENTANG", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        Text("Aksara • $appVersion", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        Text("Aplikasi produktivitas dokumen Android. Versi dibaca langsung dari paket aplikasi.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        TextButton(onClick = { runCatching {
+                            context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse("https://github.com/harmanibike/AOffice")))
+                        } }) { Text("Proyek Aksara di GitHub") }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showSettings = false }) { Text("Tutup") } }
+            )
+        }
         if (showAbout) {
             AlertDialog(
                 onDismissRequest = { showAbout = false },
@@ -517,7 +588,7 @@ private fun AOfficeApp() {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text("Aksara", fontSize = 26.sp, fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary)
-                                Text("Versi 0.6.2",
+                                Text(appVersion,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer, fontSize = 13.sp)
                             }
                         }
@@ -730,12 +801,18 @@ private fun AOfficeApp() {
                                 Text("OFFLINE", modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
                                     fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.White)
                             }
-                            TextButton(
-                                onClick = { showAbout = true },
-                                colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = Color.White),
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                            ) {
-                                Text("Tentang", fontSize = 11.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                TextButton(onClick = { showSettings = true },
+                                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = Color.White),
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
+                                    Text("⚙ Pengaturan", fontSize = 11.sp)
+                                }
+                                TextButton(onClick = { showAbout = true },
+                                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = Color.White),
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
+                                    Text("Tentang", fontSize = 11.sp)
+                                }
                             }
                         }
                     }
