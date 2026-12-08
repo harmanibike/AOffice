@@ -5,6 +5,9 @@ import android.graphics.Bitmap
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.Bundle
+import android.util.Base64
+import org.json.JSONArray
+import org.json.JSONObject
 import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -115,6 +118,9 @@ private fun AOfficeApp() {
     val coroutineScope = rememberCoroutineScope()
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
     val draftPrefs = remember { context.getSharedPreferences("aoffice_writer_draft", Context.MODE_PRIVATE) }
+    val officeDraftPrefs = remember { context.getSharedPreferences("aoffice_editor_drafts", Context.MODE_PRIVATE) }
+    var showOfficeRecovery by remember { mutableStateOf(officeDraftPrefs.getString("kind", "").orEmpty().isNotBlank()) }
+    var officeDraftKind by remember { mutableStateOf(officeDraftPrefs.getString("kind", "").orEmpty()) }
     var recoveredDraft by remember { mutableStateOf(draftPrefs.getString("writer_text", "").orEmpty()) }
     var recoveredDraftName by remember { mutableStateOf(draftPrefs.getString("writer_name", "Dokumen Pemulihan.txt").orEmpty()) }
     var showDraftRecovery by remember { mutableStateOf(recoveredDraft.isNotBlank()) }
@@ -141,6 +147,37 @@ private fun AOfficeApp() {
     var writerMarginMm by remember { mutableIntStateOf(25) }
     var writerFileName by remember { mutableStateOf("Dokumen Baru.txt") }
     var statusMessage by remember { mutableStateOf("") }
+
+    LaunchedEffect(sheetRows, workbookSheets, showSheets) {
+        if (showSheets) {
+            delay(900)
+            runCatching {
+                val bytes = XlsxCodec.writeWorkbook(workbookSheets.mapIndexed { index, sheet ->
+                    if (index == 0) sheet.copy(rows = sheetRows, formats = sheetFormats) else sheet
+                })
+                officeDraftPrefs.edit().putString("kind", "excel")
+                    .putString("excel", Base64.encodeToString(bytes, Base64.NO_WRAP)).apply()
+            }
+        }
+    }
+
+    LaunchedEffect(presentationSlides, presentationTheme, showSlides) {
+        if (showSlides) {
+            delay(900)
+            val slidesJson = JSONArray().apply {
+                presentationSlides.forEach { slide ->
+                    put(JSONObject().put("title", slide.title).put("body", slide.body))
+                }
+            }
+            officeDraftPrefs.edit().putString("kind", "powerpoint")
+                .putString("slides", slidesJson.toString())
+                .putString("theme_name", presentationTheme.name)
+                .putString("theme_bg", presentationTheme.background)
+                .putString("theme_panel", presentationTheme.panel)
+                .putString("theme_title", presentationTheme.title)
+                .putString("theme_accent", presentationTheme.accent).apply()
+        }
+    }
 
     LaunchedEffect(writerText, writerFileName, showWriter) {
         if (showWriter) {
@@ -178,6 +215,7 @@ private fun AOfficeApp() {
             try {
                 context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(XlsxCodec.writeWorkbook(workbookSheets)) }
                     ?: error("Tidak dapat membuka lokasi penyimpanan")
+                officeDraftPrefs.edit().remove("kind").remove("excel").apply()
                 statusMessage = "Lembar kerja XLSX berhasil disimpan."
             } catch (error: Exception) {
                 statusMessage = "Gagal menyimpan XLSX: ${error.localizedMessage ?: "kesalahan file"}"
@@ -223,6 +261,7 @@ private fun AOfficeApp() {
             try {
                 context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(PptxCodec.write(presentationSlides, presentationTheme)) }
                     ?: error("Tidak dapat membuka lokasi penyimpanan")
+                officeDraftPrefs.edit().remove("kind").remove("slides").apply()
                 statusMessage = "Presentasi PPTX berhasil disimpan."
             } catch (error: Exception) {
                 statusMessage = "Gagal menyimpan PPTX: ${error.localizedMessage ?: "kesalahan file"}"
@@ -304,6 +343,58 @@ private fun AOfficeApp() {
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Box(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+        if (showOfficeRecovery) {
+            AlertDialog(
+                onDismissRequest = { showOfficeRecovery = false },
+                title = { Text("Pulihkan pekerjaan terakhir?") },
+                text = { Text(if (officeDraftKind == "excel") "Ditemukan draf Excel yang belum disimpan." else "Ditemukan draf PowerPoint yang belum disimpan.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        if (officeDraftKind == "excel") {
+                            val encoded = officeDraftPrefs.getString("excel", "").orEmpty()
+                            coroutineScope.launch {
+                                runCatching {
+                                    val sheets = withContext(Dispatchers.IO) {
+                                        XlsxCodec.readWorkbook(Base64.decode(encoded, Base64.DEFAULT))
+                                    }
+                                    workbookSheets = sheets
+                                    sheetRows = sheets.firstOrNull()?.rows ?: listOf(listOf(""))
+                                    sheetFormats = sheets.firstOrNull()?.formats ?: emptyMap()
+                                    showSheets = true
+                                    statusMessage = "Draf Excel berhasil dipulihkan."
+                                }.onFailure { statusMessage = "Draf Excel tidak dapat dipulihkan: ${it.localizedMessage}" }
+                            }
+                        } else if (officeDraftKind == "powerpoint") {
+                            val array = JSONArray(officeDraftPrefs.getString("slides", "[]"))
+                            presentationSlides = (0 until array.length()).map { i ->
+                                val item = array.getJSONObject(i)
+                                OfficeSlide(item.optString("title"), item.optString("body"))
+                            }.ifEmpty { listOf(OfficeSlide("Presentasi Baru", "")) }
+                            presentationTheme = SlideTheme(
+                                officeDraftPrefs.getString("theme_name", "Indigo") ?: "Indigo",
+                                officeDraftPrefs.getString("theme_bg", "FFFFFF") ?: "FFFFFF",
+                                officeDraftPrefs.getString("theme_panel", "EEF2FF") ?: "EEF2FF",
+                                officeDraftPrefs.getString("theme_title", "312E81") ?: "312E81",
+                                officeDraftPrefs.getString("theme_accent", "4F46E5") ?: "4F46E5"
+                            )
+                            showSlides = true
+                            statusMessage = "Draf PowerPoint berhasil dipulihkan."
+                        }
+                        showOfficeRecovery = false
+                    }) { Text("Pulihkan") }
+                },
+                dismissButton = {
+                    Row {
+                        TextButton(onClick = {
+                            officeDraftPrefs.edit().clear().apply()
+                            officeDraftKind = ""
+                            showOfficeRecovery = false
+                        }) { Text("Hapus draf") }
+                        TextButton(onClick = { showOfficeRecovery = false }) { Text("Nanti") }
+                    }
+                }
+            )
+        }
         if (showDraftRecovery) {
             AlertDialog(
                 onDismissRequest = { showDraftRecovery = false },
