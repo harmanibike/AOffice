@@ -1947,7 +1947,7 @@ private fun OfficeToolCard(icon: String, title: String, subtitle: String, modifi
 private fun PdfReaderScreen(uri: Uri, fileName: String, onBack: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var pageIndex by remember(uri) { mutableIntStateOf(0) }
-    var pdfRibbonTab by remember(uri) { mutableStateOf("View") }
+    var pageInput by remember(uri) { mutableStateOf("1") }
     val pageCount by produceState(initialValue = 0, key1 = uri) {
         value = withContext(Dispatchers.IO) { getPdfPageCount(context, uri) }
     }
@@ -1956,48 +1956,129 @@ private fun PdfReaderScreen(uri: Uri, fileName: String, onBack: () -> Unit) {
     }
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
     val wideWorkspace = screenWidthDp >= 840
-    Column(modifier = Modifier.fillMaxSize().background(Color(0xFFF4F6F8))
-        .padding(horizontal = if (wideWorkspace) 28.dp else if (screenWidthDp <= 360) 8.dp else 14.dp,
-            vertical = if (wideWorkspace) 18.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            OutlinedButton(onClick = onBack) { Text("Kembali") }
-            Text(if (pageCount > 0) "${pageIndex + 1} / $pageCount" else "Memuat PDF",
-                modifier = Modifier.padding(top = 14.dp), fontWeight = FontWeight.SemiBold)
-        }
-        Text(fileName, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        OfficeRibbon(
-            tabs = listOf("File", "View", "Navigate", "Review"),
-            selected = pdfRibbonTab,
-            onSelect = { pdfRibbonTab = it },
-            commands = when (pdfRibbonTab) {
-                "File" -> listOf("Buka PDF", "Nama file", "Dokumen lokal")
-                "Navigate" -> listOf("Halaman sebelumnya", "Halaman berikutnya", "Lompat halaman")
-                "Review" -> listOf("Catatan", "Sorot teks", "Komentar (pengembangan)")
-                else -> listOf("Tampilan halaman", "Lebar halaman", "Zoom", "Mode baca")
-            }
-        )
-        if (pageBitmap != null) {
-            Surface(
-                modifier = Modifier.weight(1f).fillMaxWidth(if (wideWorkspace) 0.78f else 1f)
-                    .align(if (wideWorkspace) androidx.compose.ui.Alignment.CenterHorizontally else androidx.compose.ui.Alignment.Start),
-                color = Color.White, shape = RoundedCornerShape(3.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFDADCE0)),
-                shadowElevation = 2.dp
+    LaunchedEffect(pageIndex) { pageInput = (pageIndex + 1).toString() }
+
+    Column(
+        modifier = Modifier.fillMaxSize().background(Color(0xFFF3F5F8))
+            .padding(horizontal = if (wideWorkspace) 28.dp else if (screenWidthDp <= 360) 8.dp else 14.dp,
+                vertical = if (wideWorkspace) 16.dp else 10.dp),
+        verticalArrangement = Arrangement.spacedBy(if (wideWorkspace) 14.dp else 9.dp)
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = Color.White,
+            shape = RoundedCornerShape(16.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE1E5EA))
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
             ) {
-                Image(bitmap = pageBitmap!!.asImageBitmap(), contentDescription = "Halaman ${pageIndex + 1}",
-                    modifier = Modifier.fillMaxSize())
+                TextButton(onClick = onBack) { Text("‹ Kembali") }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("PDF", color = Color(0xFF185ABD), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(fileName, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
+                Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFFEAF1FB)) {
+                    Text(
+                        if (pageCount > 0) "$pageCount halaman" else "Memuat…",
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                        color = Color(0xFF185ABD), fontSize = 11.sp, fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
-        } else {
-            Text(if (pageCount == 0) "Tidak dapat membuka PDF atau file tidak memiliki halaman." else "Memuat halaman PDF…",
-                modifier = Modifier.weight(1f))
         }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            OutlinedButton(onClick = { pageIndex = (pageIndex - 1).coerceAtLeast(0) }, enabled = pageIndex > 0) {
-                Text("Sebelumnya")
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = Color.White,
+            shape = RoundedCornerShape(12.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE1E5EA))
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            ) {
+                Text("Halaman", fontSize = 12.sp, color = Color(0xFF5F6368))
+                OutlinedTextField(
+                    value = pageInput,
+                    onValueChange = { value -> pageInput = value.filter { it.isDigit() }.take(6) },
+                    modifier = Modifier.width(76.dp),
+                    singleLine = true,
+                    textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.sp),
+                    label = { Text("Nomor") }
+                )
+                Text("/ $pageCount", fontSize = 13.sp, color = Color(0xFF5F6368))
+                Spacer(modifier = Modifier.weight(1f))
+                OutlinedButton(
+                    onClick = { pageIndex = (pageIndex - 1).coerceAtLeast(0) },
+                    enabled = pageIndex > 0
+                ) { Text("‹", fontSize = 18.sp) }
+                Button(
+                    onClick = {
+                        val target = pageInput.toIntOrNull()
+                        if (target != null && pageCount > 0) pageIndex = (target - 1).coerceIn(0, pageCount - 1)
+                    },
+                    enabled = pageCount > 0
+                ) { Text("Ke") }
+                OutlinedButton(
+                    onClick = { pageIndex = (pageIndex + 1).coerceAtMost(pageCount - 1) },
+                    enabled = pageCount > 0 && pageIndex < pageCount - 1
+                ) { Text("›", fontSize = 18.sp) }
             }
-            Button(onClick = { pageIndex = (pageIndex + 1).coerceAtMost(pageCount - 1) },
-                enabled = pageCount > 0 && pageIndex < pageCount - 1) { Text("Berikutnya") }
         }
+
+        Surface(
+            modifier = Modifier.weight(1f).fillMaxWidth(if (wideWorkspace) 0.82f else 1f)
+                .align(androidx.compose.ui.Alignment.CenterHorizontally),
+            color = Color(0xFFE7EBF0),
+            shape = RoundedCornerShape(10.dp)
+        ) {
+            if (pageBitmap != null) {
+                Box(
+                    modifier = Modifier.fillMaxSize().padding(if (wideWorkspace) 18.dp else 7.dp),
+                    contentAlignment = androidx.compose.ui.Alignment.Center
+                ) {
+                    Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        color = Color.White,
+                        shape = RoundedCornerShape(2.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD5D9DE)),
+                        shadowElevation = 3.dp
+                    ) {
+                        Image(
+                            bitmap = pageBitmap!!.asImageBitmap(),
+                            contentDescription = "Halaman PDF ${pageIndex + 1}",
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = androidx.compose.ui.layout.ContentScale.Fit
+                        )
+                    }
+                }
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(20.dp),
+                    horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(if (pageCount == 0) "PDF tidak dapat dibuka" else "Memuat halaman…",
+                        fontWeight = FontWeight.SemiBold, color = Color(0xFF394150))
+                    Text(
+                        if (pageCount == 0) "Pastikan file PDF tidak rusak atau dilindungi kata sandi."
+                        else "Sedang menyiapkan tampilan halaman.",
+                        color = Color(0xFF697586), fontSize = 12.sp
+                    )
+                }
+            }
+        }
+        Text(
+            if (pageCount > 0) "Halaman ${pageIndex + 1} dari $pageCount"
+            else "Pembaca PDF offline",
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            color = Color(0xFF687385), fontSize = 11.sp
+        )
     }
 }
 
