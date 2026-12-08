@@ -1820,6 +1820,7 @@ private fun Modifier.physicalKeyboardAware(): Modifier = composed {
     this.onFocusChanged { focused = it.isFocused }
 }
 
+@Composable
 private fun WriterScreen(
     fileName: String,
     text: String,
