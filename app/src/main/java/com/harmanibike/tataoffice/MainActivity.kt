@@ -1816,6 +1816,7 @@ private fun WriterScreen(
     var showFindReplace by remember { mutableStateOf(false) }
     var writerRibbonTab by remember { mutableStateOf("Home") }
     var showWriterMenu by remember { mutableStateOf(false) }
+    var pageZoom by remember { mutableStateOf(1f) }
     var findStatus by remember { mutableStateOf("") }
     // Keep undo history isolated per document; switching files must not reuse the previous document's edits.
     val history = remember(fileName) { mutableStateListOf(text) }
@@ -2101,10 +2102,22 @@ private fun WriterScreen(
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 7.dp, vertical = 4.dp)) { Text("⌕", fontSize = 17.sp) }
             }
         }
+        Row(
+            modifier = Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(8.dp))
+                .padding(horizontal = 8.dp, vertical = 2.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.End
+        ) {
+            TextButton(onClick = { pageZoom = (pageZoom - 0.1f).coerceAtLeast(0.6f) }, enabled = pageZoom > 0.6f) { Text("-") }
+            TextButton(onClick = { pageZoom = 1f }) { Text("${(pageZoom * 100).toInt()}%", fontWeight = FontWeight.SemiBold) }
+            TextButton(onClick = { pageZoom = (pageZoom + 0.1f).coerceAtMost(1.5f) }, enabled = pageZoom < 1.5f) { Text("+") }
+            TextButton(onClick = { pageZoom = 1f }) { Text("Sesuaikan") }
+        }
         Column(
             modifier = Modifier.weight(1f).fillMaxWidth()
                 .background(Color(0xFFE9EDF2), RoundedCornerShape(8.dp))
                 .padding(if (wideWorkspace) 18.dp else 8.dp)
+                .horizontalScroll(rememberScrollState())
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -2119,7 +2132,10 @@ private fun WriterScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Surface(
-                modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth(if (wideWorkspace) 0.72f else 1f)
+                modifier = Modifier.width(
+                    ((if (wideWorkspace) (screenWidthDp * 0.72f).coerceAtMost(680f)
+                        else (screenWidthDp - 40f).coerceAtLeast(260f)) * pageZoom).dp
+                )
                     .align(androidx.compose.ui.Alignment.CenterHorizontally)
                     .aspectRatio(210f / 297f)
                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(2.dp)),
