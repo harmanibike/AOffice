@@ -10,6 +10,7 @@ import java.util.zip.ZipOutputStream
 
 /** Lightweight DOCX text import/export with embedded inline images. */
 data class DocxImage(val bytes: ByteArray, val mimeType: String)
+data class DocxTable(val rows: List<List<String>>)
 
 
 object DocxCodec {
@@ -59,7 +60,7 @@ object DocxCodec {
         return result.toString().trimEnd()
     }
 
-    fun write(text: String, bold: Boolean = false, italic: Boolean = false, fontSizePt: Int = 12, marginMm: Int = 25, fontFamily: String = "Arial", images: List<DocxImage> = emptyList(), imageLayout: String = "front", columnCount: Int = 1, underline: Boolean = false, paragraphAlignment: String = "left", lineSpacing: Float = 1.15f): ByteArray {
+    fun write(text: String, bold: Boolean = false, italic: Boolean = false, fontSizePt: Int = 12, marginMm: Int = 25, fontFamily: String = "Arial", images: List<DocxImage> = emptyList(), imageLayout: String = "front", columnCount: Int = 1, underline: Boolean = false, paragraphAlignment: String = "left", lineSpacing: Float = 1.15f, table: DocxTable? = null): ByteArray {
         val output = ByteArrayOutputStream()
         val marginTwips = marginMm.coerceIn(10, 40) * 57
         ZipOutputStream(output).use { zip ->
@@ -120,6 +121,27 @@ object DocxCodec {
             val paragraphs = text.split("\n").joinToString("") { line ->
                 "<w:p>$paragraphProperties<w:r><w:rPr>$properties</w:rPr><w:t xml:space=\"preserve\">" + escapeXml(line) + "</w:t></w:r></w:p>"
             }
+            val tableXml = table?.let { source ->
+                val safeRows = source.rows.take(30)
+                val columnCount = (safeRows.maxOfOrNull { it.size } ?: 0).coerceIn(1, 8)
+                val cellWidth = 9000 / columnCount
+                val borders = """<w:tblBorders><w:top w:val="single" w:sz="6" w:color="7F8C99"/><w:left w:val="single" w:sz="6" w:color="7F8C99"/><w:bottom w:val="single" w:sz="6" w:color="7F8C99"/><w:right w:val="single" w:sz="6" w:color="7F8C99"/><w:insideH w:val="single" w:sz="4" w:color="B8C2CC"/><w:insideV w:val="single" w:sz="4" w:color="B8C2CC"/></w:tblBorders>"""
+                buildString {
+                    append("""<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/>$borders</w:tblPr><w:tblGrid>""")
+                    repeat(columnCount) { append("""<w:gridCol w:w="$cellWidth"/>""") }
+                    append("</w:tblGrid>")
+                    safeRows.forEachIndexed { rowIndex, row ->
+                        append("<w:tr>")
+                        repeat(columnCount) { columnIndex ->
+                            val value = escapeXml(row.getOrNull(columnIndex).orEmpty())
+                            val shading = if (rowIndex == 0) """<w:shd w:fill="EAF1FB"/>""" else ""
+                            append("""<w:tc><w:tcPr><w:tcW w:w="$cellWidth" w:type="dxa"/>$shading</w:tcPr><w:p><w:r><w:t xml:space="preserve">$value</w:t></w:r></w:p></w:tc>""")
+                        }
+                        append("</w:tr>")
+                    }
+                    append("</w:tbl>")
+                }
+            }.orEmpty()
             val relationships = if (images.isEmpty()) "" else buildString {
                 append("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">""")
                 images.forEachIndexed { index, image ->
@@ -131,7 +153,7 @@ object DocxCodec {
             if (relationships.isNotEmpty()) add(zip, "word/_rels/document.xml.rels", relationships)
             val document = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
-<w:body>$imageParagraphs$paragraphs<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="$marginTwips" w:right="$marginTwips" w:bottom="$marginTwips" w:left="$marginTwips"/><w:cols w:num="${columnCount.coerceIn(1, 3)}" w:space="425"/></w:sectPr></w:body>
+<w:body>$imageParagraphs$paragraphs$tableXml<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="$marginTwips" w:right="$marginTwips" w:bottom="$marginTwips" w:left="$marginTwips"/><w:cols w:num="${columnCount.coerceIn(1, 3)}" w:space="425"/></w:sectPr></w:body>
 </w:document>"""
             add(zip, "word/document.xml", document)
         }
