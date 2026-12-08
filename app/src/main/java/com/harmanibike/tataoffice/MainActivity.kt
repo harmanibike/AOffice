@@ -88,6 +88,12 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.TextFieldValue
@@ -1531,7 +1537,7 @@ private fun SheetsScreen(
                                     }, enabled = value.isNotEmpty())
                                     DropdownMenuItem(text = { Text("Tempel") }, onClick = {
                                         (sheetClipboardManager.getText()?.text ?: clipboardCell)?.let { updateCell(rowIndex, cellColumnIndex, it) }; showCellContextMenu = false
-                                    }, enabled = clipboardCell != null)
+                                    }, enabled = clipboardCell != null || sheetClipboardManager.getText()?.text?.isNotEmpty() == true)
                                     DropdownMenuItem(text = { Text("Hapus isi") }, onClick = {
                                         updateCell(rowIndex, cellColumnIndex, ""); showCellContextMenu = false
                                     }, enabled = value.isNotEmpty())
@@ -1552,9 +1558,37 @@ private fun SheetsScreen(
                                     textStyle = MaterialTheme.typography.bodySmall.copy(
                                         color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp
                                     ),
-                                    modifier = Modifier.fillMaxWidth().heightIn(min = (rowHeight - 4.dp), max = 176.dp).physicalKeyboardAware().onFocusChanged { focus ->
-                                        if (focus.isFocused) { selectedRow = rowIndex; selectedColumn = cellColumnIndex }
-                                    }
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = (rowHeight - 4.dp), max = 176.dp)
+                                        .physicalKeyboardAware()
+                                        .onPreviewKeyEvent { event ->
+                                            if (event.type != KeyEventType.KeyDown || !event.isCtrlPressed) {
+                                                false
+                                            } else {
+                                                when (event.key) {
+                                                    Key.C -> {
+                                                        clipboardCell = value
+                                                        sheetClipboardManager.setText(androidx.compose.ui.text.AnnotatedString(value))
+                                                        true
+                                                    }
+                                                    Key.X -> {
+                                                        clipboardCell = value
+                                                        sheetClipboardManager.setText(androidx.compose.ui.text.AnnotatedString(value))
+                                                        updateCell(rowIndex, cellColumnIndex, "")
+                                                        true
+                                                    }
+                                                    Key.V -> {
+                                                        (sheetClipboardManager.getText()?.text ?: clipboardCell)?.let { updateCell(rowIndex, cellColumnIndex, it) }
+                                                        true
+                                                    }
+                                                    Key.Z -> { undoChange(); true }
+                                                    Key.Y -> { redoChange(); true }
+                                                    else -> false
+                                                }
+                                            }
+                                        }
+                                        .onFocusChanged { focus ->
+                                            if (focus.isFocused) { selectedRow = rowIndex; selectedColumn = cellColumnIndex }
+                                        }
                                 )
                             }
                             columnIndex = span.last + 1
