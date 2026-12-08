@@ -98,6 +98,7 @@ import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.focus.focusable
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.TextFieldValue
@@ -878,7 +879,7 @@ private fun printHtmlDocument(context: Context, title: String, content: String) 
 
 private fun wordPrintHtml(text: String, title: String, font: String, size: Int, bold: Boolean, italic: Boolean, underline: Boolean): String {
     val style = "font-family:'${htmlEscape(font)}';font-size:${size}pt;font-weight:${if (bold) "bold" else "normal"};font-style:${if (italic) "italic" else "normal"};text-decoration:${if (underline) "underline" else "none"}"
-    val paragraphs = text.split("\\n").joinToString("") { "<p>${htmlEscape(it).ifBlank { "&nbsp;" }}</p>" }
+    val paragraphs = text.split("\n").joinToString("") { "<p>${htmlEscape(it).ifBlank { "&nbsp;" }}</p>" }
     return "<h1>${htmlEscape(title.substringBeforeLast('.', title))}</h1><div style=\"$style\">$paragraphs</div>"
 }
 
@@ -1627,6 +1628,8 @@ private fun SheetsScreen(
                                             } else if (event.isCtrlPressed) {
                                                 when (event.key) {
                                                     Key.P -> { onPrint(); true }
+                                                    Key.S -> { onSaveXlsx(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells) }); workbookNotice = "Menyimpan buku kerja XLSX."; true }
+                                                    Key.F -> { ribbonTab = "Data"; workbookNotice = "Tab Data dibuka untuk pencarian."; true }
                                                     Key.C -> {
                                                         clipboardCell = value
                                                         sheetClipboardManager.setText(androidx.compose.ui.text.AnnotatedString(value))
@@ -2744,7 +2747,7 @@ private fun PdfReaderScreen(uri: Uri, fileName: String, onBack: () -> Unit) {
     var showPdfContextMenu by remember { mutableStateOf(false) }
 
     Column(
-        modifier = Modifier.fillMaxSize().background(Color(0xFFF3F5F8))
+        modifier = Modifier.fillMaxSize().focusable().background(Color(0xFFF3F5F8))
             .onPreviewKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown && event.isCtrlPressed && event.key == Key.P) {
                     pageBitmap?.let { bitmap -> printPdfPage(context, fileName, pageIndex + 1, bitmap) }
