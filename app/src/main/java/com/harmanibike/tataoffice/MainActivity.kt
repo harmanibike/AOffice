@@ -2077,6 +2077,7 @@ private fun WriterScreen(
     }
     var editorLineCount by remember(fileName) { mutableIntStateOf(1) }
     var findStatus by remember { mutableStateOf("") }
+    var showShortcutHelp by remember { mutableStateOf(false) }
     // Keep undo history isolated per document; switching files must not reuse the previous document's edits.
     val history = remember(fileName) { mutableStateListOf(text) }
     var historyIndex by remember(fileName) { mutableIntStateOf(0) }
@@ -2470,7 +2471,7 @@ private fun WriterScreen(
                                     }
                                 } else {
                                     when (event.key) {
-                                        Key.F1 -> { findStatus = "Bantuan Word: F2 tebal, F3 cari, F4 miring, F5 cari/ganti, F6 pindah tab, F8 garis bawah, F12 simpan DOCX."; true }
+                                        Key.F1 -> { showShortcutHelp = true; true }
                                         Key.F2 -> { onBoldChange(!bold); findStatus = if (!bold) "Teks tebal aktif." else "Teks tebal nonaktif."; true }
                                         Key.F3 -> { showFindReplace = true; writerRibbonTab = "Home"; findStatus = "Panel pencarian dibuka."; true }
                                         Key.F4 -> { onItalicChange(!italic); findStatus = if (!italic) "Teks miring aktif." else "Teks miring nonaktif."; true }
@@ -2662,6 +2663,49 @@ private fun WriterScreen(
         
     }
 }
+
+    if (showShortcutHelp) {
+        AlertDialog(
+            onDismissRequest = { showShortcutHelp = false },
+            title = { Text("Pintasan keyboard Word") },
+            text = {
+                Column(
+                    modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf(
+                        "Ctrl + B" to "Tebal",
+                        "Ctrl + I" to "Miring",
+                        "Ctrl + U" to "Garis bawah",
+                        "Ctrl + F" to "Cari",
+                        "Ctrl + S" to "Simpan DOCX",
+                        "Ctrl + P" to "Cetak",
+                        "Ctrl + Z / Y" to "Urungkan / Ulangi",
+                        "F1" to "Bantuan pintasan",
+                        "F2 / F4 / F8" to "Tebal / Miring / Garis bawah",
+                        "F3 / F5" to "Cari / Cari dan Ganti",
+                        "F6" to "Pindah tab pita",
+                        "F7" to "Buka tab Tinjau",
+                        "F9" to "Zoom 100%",
+                        "F10 / F11" to "Menu / tab Tampilan",
+                        "F12" to "Simpan DOCX"
+                    ).forEach { (key, action) ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(key, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                            Text(action, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    Text("Pintasan memerlukan keyboard fisik. Fungsi cetak mengikuti layanan cetak Android yang tersedia.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showShortcutHelp = false }) { Text("Tutup") }
+            }
+        )
+    }
 
 @Composable
 private fun WriterInsertedImage(imageUri: Uri, layout: String, onRemove: () -> Unit) {
