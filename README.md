@@ -23,7 +23,7 @@ AOffice adalah aplikasi produktivitas Android berbasis Kotlin dan Jetpack Compos
 | EPUB | Membaca isi teks EPUB; belum mempertahankan layout, ilustrasi, dan catatan asli |
 | File | Pemilih dokumen Android untuk membuka file dari penyimpanan perangkat |
 
-**Catatan kompatibilitas:** AOffice belum dimaksudkan sebagai pengganti penuh Microsoft 365. Fitur lanjutan, kompatibilitas format kompleks, kolaborasi cloud, anotasi PDF, dan penyuntingan EPUB visual masih dalam pengembangan. Selalu simpan salinan file penting sebelum mengeditnya.
+**Catatan kompatibilitas:** AOffice belum dimaksudkan sebagai pengganti penuh Microsoft 365. Impor DOCX saat ini mengambil teks saja sehingga format Word kompleks tidak dipertahankan. Impor XLSX mendukung lembar kerja dan sejumlah format dasar, tetapi belum menjamin seluruh rumus, grafik, gambar, pivot, makro, atau format kompleks tetap utuh saat disimpan ulang. Fitur lanjutan, kolaborasi cloud, anotasi PDF, dan penyuntingan EPUB visual masih dalam pengembangan. Selalu simpan salinan file penting sebelum mengeditnya.
 
 ## Build APK melalui GitHub Actions
 
