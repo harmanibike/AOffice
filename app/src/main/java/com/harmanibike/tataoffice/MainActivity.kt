@@ -220,9 +220,29 @@ private fun AOfficeApp() {
             showPdfReader = selectedMime == "application/pdf" ||
                 selectedName?.endsWith(".pdf", ignoreCase = true) == true
             val isDocx = selectedName?.endsWith(".docx", ignoreCase = true) == true
+            val isEpub = selectedName?.endsWith(".epub", ignoreCase = true) == true || selectedMime == "application/epub+zip"
             val isXlsx = selectedName?.endsWith(".xlsx", ignoreCase = true) == true || selectedMime == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             val isCsv = selectedName?.endsWith(".csv", ignoreCase = true) == true || selectedMime == "text/csv"
-            if (isXlsx || isCsv) {
+            if (isEpub) {
+                statusMessage = "Membuka buku EPUB…"
+                coroutineScope.launch {
+                    try {
+                        val extracted = withContext(Dispatchers.IO) {
+                            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                                ?: error("File EPUB tidak dapat dibaca.")
+                            EpubCodec.readText(bytes)
+                        }
+                        writerText = extracted
+                        writerFileName = selectedName ?: "Buku EPUB"
+                        showWriter = true
+                        showSheets = false
+                        showPdfReader = false
+                        statusMessage = "EPUB dibuka sebagai teks. Tata letak asli, gambar, dan catatan buku belum ditampilkan."
+                    } catch (error: Exception) {
+                        statusMessage = "Tidak dapat membuka EPUB: ${error.localizedMessage ?: "format tidak didukung"}"
+                    }
+                }
+            } else if (isXlsx || isCsv) {
                 // File reading and XLSX decompression/parsing must not block Compose's main thread.
                 statusMessage = if (isXlsx) "Membuka workbook XLSX…" else "Membuka file CSV…"
                 coroutineScope.launch {
@@ -465,7 +485,7 @@ private fun AOfficeApp() {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Column(Modifier.weight(1f)) {
                                 Text(selectedName ?: "Belum ada file dibuka", fontWeight = FontWeight.SemiBold)
-                                Text(if (selectedUri == null) "Pilih file DOCX, XLSX, PPTX, TXT, CSV atau PDF dari penyimpanan."
+                                Text(if (selectedUri == null) "Pilih file DOCX, XLSX, PPTX, TXT, CSV, PDF atau EPUB dari penyimpanan."
                                     else selectedMime ?: "File lokal", fontSize = 12.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
