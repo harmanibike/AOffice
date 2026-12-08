@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.hardware.input.InputManager
 import android.view.InputDevice
+import android.view.MotionEvent
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.Bundle
@@ -37,9 +38,8 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.awaitPointerEvent
-import androidx.compose.ui.input.pointer.awaitPointerEventScope
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -1508,18 +1508,14 @@ private fun SheetsScreen(
                                 .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f) else MaterialTheme.colorScheme.surface)
                                 .border(if (isSelected) 1.5.dp else 0.5.dp, if (isSelected) activeColor else borderColor)
                                 .clickable { selectedRow = rowIndex; selectedColumn = cellColumnIndex }
-                                .pointerInput(rowIndex, cellColumnIndex) {
-                                    awaitPointerEventScope {
-                                        while (true) {
-                                            val event = awaitPointerEvent()
-                                            if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
-                                                selectedRow = rowIndex
-                                                selectedColumn = cellColumnIndex
-                                                showCellContextMenu = true
-                                                event.changes.forEach { it.consume() }
-                                            }
-                                        }
-                                    }
+                                .pointerInteropFilter { event ->
+                                    if (event.action == MotionEvent.ACTION_DOWN &&
+                                        event.buttonState and MotionEvent.BUTTON_SECONDARY != 0) {
+                                        selectedRow = rowIndex
+                                        selectedColumn = cellColumnIndex
+                                        showCellContextMenu = true
+                                        true
+                                    } else false
                                 }
                                 .padding(horizontal = 6.dp, vertical = 2.dp),
                                 contentAlignment = androidx.compose.ui.Alignment.CenterStart) {
@@ -2302,16 +2298,12 @@ private fun WriterScreen(
                         onValueChange = { changeText(it) },
                         modifier = Modifier.weight(1f).fillMaxWidth()
                             .pointerHoverIcon(PointerIcon.Text)
-                            .pointerInput(Unit) {
-                                awaitPointerEventScope {
-                                    while (true) {
-                                        val event = awaitPointerEvent()
-                                        if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
-                                            showWordContextMenu = true
-                                            event.changes.forEach { it.consume() }
-                                        }
-                                    }
-                                }
+                            .pointerInteropFilter { event ->
+                                if (event.action == MotionEvent.ACTION_DOWN &&
+                                    event.buttonState and MotionEvent.BUTTON_SECONDARY != 0) {
+                                    showWordContextMenu = true
+                                    true
+                                } else false
                             }
                             .onFocusChanged { focus ->
                                 editorHasFocus = focus.isFocused
