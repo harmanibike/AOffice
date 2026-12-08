@@ -5,7 +5,7 @@ import java.util.zip.ZipInputStream
 
 /**
  * Lightweight EPUB text extractor. It follows the OPF spine order when available
- * and intentionally extracts readable text rather than attempting full CSS layout.
+ * and extracts readable text without requiring a heavyweight rendering engine.
  */
 object EpubCodec {
     fun readText(bytes: ByteArray): String {
@@ -25,7 +25,7 @@ object EpubCodec {
                         require(total <= 40L * 1024 * 1024) { "EPUB terlalu besar untuk dibuka di perangkat." }
                         output.write(buffer, 0, count)
                     }
-                    entries[entry.name.replace('\\\\', '/')] = output.toByteArray()
+                    entries[entry.name.replace('\\', '/')] = output.toByteArray()
                 }
                 zip.closeEntry()
             }
@@ -35,14 +35,14 @@ object EpubCodec {
         val opfPath = entries.keys.firstOrNull { it.endsWith(".opf", ignoreCase = true) }
         val orderedPaths = if (opfPath != null) {
             val opf = entries[opfPath]?.toString(Charsets.UTF_8).orEmpty()
-            val manifest = Regex("""<item\\b([^>]+)>""", RegexOption.IGNORE_CASE)
+            val manifest = Regex("""<item\b([^>]+)>""", RegexOption.IGNORE_CASE)
                 .findAll(opf).associate { match ->
                     val attrs = match.groupValues[1]
                     val id = Regex("""id=["']([^"']+)["']""", RegexOption.IGNORE_CASE).find(attrs)?.groupValues?.get(1).orEmpty()
                     val href = Regex("""href=["']([^"']+)["']""", RegexOption.IGNORE_CASE).find(attrs)?.groupValues?.get(1).orEmpty()
                     id to href
                 }
-            val spineIds = Regex("""<itemref\\b[^>]*idref=["']([^"']+)["'][^>]*/?>""", RegexOption.IGNORE_CASE)
+            val spineIds = Regex("""<itemref\b[^>]*idref=["']([^"']+)["'][^>]*/?>""", RegexOption.IGNORE_CASE)
                 .findAll(opf).map { it.groupValues[1] }.toList()
             val base = opfPath.substringBeforeLast('/', "")
             spineIds.mapNotNull { id ->
@@ -59,7 +59,7 @@ object EpubCodec {
         val chapters = chapterPaths.mapNotNull { path ->
             entries[path]?.toString(Charsets.UTF_8)?.let(::htmlToText)?.takeIf { it.isNotBlank() }
         }
-        val result = chapters.joinToString("\\n\\n").trim()
+        val result = chapters.joinToString("\n\n").trim()
         require(result.isNotBlank()) { "Tidak ditemukan teks bab yang dapat dibaca di EPUB ini." }
         return result
     }
@@ -78,8 +78,8 @@ object EpubCodec {
 
     private fun htmlToText(html: String): String {
         return html
-            .replace(Regex("(?is)<(script|style|head|svg|noscript)\\b[^>]*>.*?</\\1>"), " ")
-            .replace(Regex("(?i)<br\\s*/?>|</(p|div|section|article|h[1-6]|li|tr|blockquote)\\s*>"), "\\n")
+            .replace(Regex("(?is)<(script|style|head|svg|noscript)\b[^>]*>.*?</\\1>"), " ")
+            .replace(Regex("(?i)<br\\s*/?>|</(p|div|section|article|h[1-6]|li|tr|blockquote)\\s*>"), "\n")
             .replace(Regex("(?i)</td\\s*>"), "  ")
             .replace(Regex("<[^>]+>"), " ")
             .replace("&nbsp;", " ").replace("&#160;", " ")
@@ -88,8 +88,8 @@ object EpubCodec {
             .replace(Regex("&#(\\d+);")) { it.groupValues[1].toIntOrNull()?.toChar()?.toString() ?: "" }
             .replace(Regex("&#x([0-9a-fA-F]+);")) { it.groupValues[1].toIntOrNull(16)?.toChar()?.toString() ?: "" }
             .replace(Regex("[\\t\\x0B\\f\\r ]+"), " ")
-            .replace(Regex(" *\\n *"), "\\n")
-            .replace(Regex("\\n{3,}"), "\\n\\n")
+            .replace(Regex(" *\\n *"), "\n")
+            .replace(Regex("\\n{3,}"), "\n\n")
             .trim()
     }
 }
