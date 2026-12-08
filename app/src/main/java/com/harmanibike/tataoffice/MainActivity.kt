@@ -1886,18 +1886,27 @@ private fun WriterScreen(
                 TextButton(onClick = { showFindReplace = !showFindReplace }) { Text("⌕ Cari", fontSize = 11.sp) }
             }
             if (showWriterMenu) {
-                androidx.compose.ui.window.Dialog(onDismissRequest = { showWriterMenu = false }) {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth()
-                            .heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.72f).dp),
-                        shape = RoundedCornerShape(16.dp),
-                        color = Color.White,
-                        shadowElevation = 8.dp
+                Surface(
+                    modifier = Modifier.fillMaxWidth()
+                        .heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.52f).dp),
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color.White,
+                    shadowElevation = 3.dp,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(7.dp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                         ) {
+                            Text(listOf("Home" to "Beranda", "Insert" to "Sisipkan", "Layout" to "Tata Letak", "Review" to "Tinjau", "View" to "Tampilan").firstOrNull { it.first == writerRibbonTab }?.second ?: "Menu",
+                                fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            TextButton(onClick = { showWriterMenu = false }) { Text("Tutup") }
+                        }
         if (writerRibbonTab == "Insert") {
             Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -2043,7 +2052,6 @@ private fun WriterScreen(
             }
         }
 
-                        }
                     }
                 }
             }
