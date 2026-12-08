@@ -453,6 +453,7 @@ private fun AOfficeApp() {
                         TextButton(
                             modifier = Modifier.fillMaxWidth(),
                             onClick = {
+                                officeDraftPrefs.edit().remove("kind").remove("excel").apply()
                                 sheetRows = List(100) { List(12) { "" } }
                                 sheetFormats = emptyMap()
                                 workbookSheets = listOf(XlsxSheet("Sheet1", sheetRows))
@@ -469,6 +470,7 @@ private fun AOfficeApp() {
                         TextButton(
                             modifier = Modifier.fillMaxWidth(),
                             onClick = {
+                                officeDraftPrefs.edit().remove("kind").remove("slides").apply()
                                 presentationSlides = listOf(OfficeSlide("Presentasi Baru", ""))
                                 presentationTheme = SlideTheme("Indigo", "FFFFFF", "EEF2FF", "312E81", "4F46E5")
                                 statusMessage = ""
