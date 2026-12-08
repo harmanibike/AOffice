@@ -44,6 +44,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -117,6 +119,7 @@ private fun AOfficeApp() {
     var showWriter by remember { mutableStateOf(false) }
     var showSheets by remember { mutableStateOf(false) }
     var showSlides by remember { mutableStateOf(false) }
+    var showCreateFileMenu by remember { mutableStateOf(false) }
     var presentationSlides by remember { mutableStateOf(listOf(OfficeSlide("Presentasi Baru", ""))) }
     var presentationTheme by remember { mutableStateOf(SlideTheme("Indigo", "FFFFFF", "EEF2FF", "312E81", "4F46E5")) }
     var showVectorStudio by remember { mutableStateOf(false) }
@@ -261,6 +264,69 @@ private fun AOfficeApp() {
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Box(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+        if (showCreateFileMenu) {
+            AlertDialog(
+                onDismissRequest = { showCreateFileMenu = false },
+                title = { Text("Buat file baru") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                writerText = ""
+                                writerBold = false
+                                writerItalic = false
+                                writerFontSize = 12
+                                writerMarginMm = 25
+                                writerFileName = "Dokumen Baru.docx"
+                                statusMessage = ""
+                                showCreateFileMenu = false
+                                showWriter = true
+                            }
+                        ) {
+                            Column(Modifier.fillMaxWidth()) {
+                                Text("Word — Dokumen DOCX", fontWeight = FontWeight.SemiBold)
+                                Text("Buat dan edit dokumen teks", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                            }
+                        }
+                        TextButton(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                sheetRows = List(100) { List(12) { "" } }
+                                sheetFormats = emptyMap()
+                                workbookSheets = listOf(XlsxSheet("Sheet1", sheetRows))
+                                statusMessage = ""
+                                showCreateFileMenu = false
+                                showSheets = true
+                            }
+                        ) {
+                            Column(Modifier.fillMaxWidth()) {
+                                Text("Excel — Buku kerja XLSX", fontWeight = FontWeight.SemiBold)
+                                Text("Buat tabel, data, dan rumus", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                            }
+                        }
+                        TextButton(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                presentationSlides = listOf(OfficeSlide("Presentasi Baru", ""))
+                                presentationTheme = SlideTheme("Indigo", "FFFFFF", "EEF2FF", "312E81", "4F46E5")
+                                statusMessage = ""
+                                showCreateFileMenu = false
+                                showSlides = true
+                            }
+                        ) {
+                            Column(Modifier.fillMaxWidth()) {
+                                Text("PowerPoint — Presentasi PPTX", fontWeight = FontWeight.SemiBold)
+                                Text("Buat presentasi dengan slide baru", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showCreateFileMenu = false }) { Text("Tutup") }
+                }
+            )
+        }
         when {
             showSlides -> SlidesStudioScreen(
                 slides = presentationSlides,
@@ -339,7 +405,10 @@ private fun AOfficeApp() {
                         Text("Apa yang ingin Anda buat?", fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         Text("Buat dokumen baru atau lanjutkan pekerjaan dari file perangkat.",
                             color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
-                        Button(onClick = { openDocument.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) {
+                        Button(onClick = { showCreateFileMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text("+ Buat file baru")
+                        }
+                        OutlinedButton(onClick = { openDocument.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) {
                             Text("Buka file dari perangkat")
                         }
                     }
