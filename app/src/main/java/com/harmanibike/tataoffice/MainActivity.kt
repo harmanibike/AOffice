@@ -80,6 +80,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.composed
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -839,6 +840,7 @@ private const val SHEET_MAX_COLUMNS = 16_384
 
 private data class SheetTab(val name: String, val rows: List<List<String>>, val formats: Map<String, String>, val hidden: Boolean = false, val protected: Boolean = false, val tabColor: Long = 0xFF217346, val columnWidths: Map<Int, Int> = emptyMap(), val rowHeights: Map<Int, Int> = emptyMap(), val mergedCells: List<String> = emptyList())
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun SheetsScreen(
     rows: List<List<String>>,
@@ -1858,6 +1860,7 @@ private fun Modifier.physicalKeyboardAware(): Modifier = composed {
         .pointerHoverIcon(PointerIcon.Text)
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun WriterScreen(
     fileName: String,
@@ -2488,6 +2491,7 @@ private fun OfficeToolCard(icon: String, title: String, subtitle: String, modifi
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun PdfReaderScreen(uri: Uri, fileName: String, onBack: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
