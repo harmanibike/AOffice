@@ -701,12 +701,24 @@ private fun SheetsScreen(
                     Text("AOffice Sheets", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     Text("Buku kerja • ${tabs.size} sheet", color = Color(0xFFDCEFE3), fontSize = 10.sp)
                 }
-                Text("CSV", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clickable { onSave() }.padding(horizontal = 5.dp, vertical = 8.dp))
-                Text("Simpan", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clickable { onSaveXlsx(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells) }) }
-                        .background(Color(0xFF185C37), RoundedCornerShape(5.dp))
-                        .padding(horizontal = 9.dp, vertical = 8.dp))
+                Surface(
+                    color = Color(0xFF2F8054),
+                    shape = RoundedCornerShape(6.dp),
+                    modifier = Modifier.clickable { onSave() }
+                ) {
+                    Text("CSV", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp))
+                }
+                Surface(
+                    color = Color(0xFF185C37),
+                    shape = RoundedCornerShape(6.dp),
+                    modifier = Modifier.clickable {
+                        onSaveXlsx(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells) })
+                    }
+                ) {
+                    Text("Simpan XLSX", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp))
+                }
             }
         }
         OfficeRibbon(
