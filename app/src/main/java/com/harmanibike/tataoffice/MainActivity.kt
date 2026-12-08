@@ -1886,14 +1886,15 @@ private fun WriterScreen(
                     else OutlinedButton(onClick = { onImageLayoutChange(value) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 9.dp, vertical = 5.dp)) { Text(label, fontSize = 11.sp) }
                 }
             }
-        }        if (writerRibbonTab == "Insert") {
+        }
+        if (writerRibbonTab == "Insert") {
             Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 if (table == null) {
                     OutlinedButton(onClick = { onTableChange(DocxTable(List(3) { List(3) { "" } })) }) { Text("＋ Tabel 3×3") }
                 } else {
                     OutlinedButton(onClick = {
-                        if (table.rows.size < 30) onTableChange(table.copy(rows = table.rows + List(table.rows.firstOrNull()?.size ?: 1) { "" }))
+                        if (table.rows.size < 30) onTableChange(table.copy(rows = table.rows + listOf(List(table.rows.firstOrNull()?.size ?: 1) { "" })))
                     }, enabled = table.rows.size < 30) { Text("+ Baris") }
                     OutlinedButton(onClick = {
                         if ((table.rows.firstOrNull()?.size ?: 0) < 8) onTableChange(table.copy(rows = table.rows.map { it + "" }))
