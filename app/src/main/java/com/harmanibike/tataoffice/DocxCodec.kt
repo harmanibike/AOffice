@@ -8,7 +8,10 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
-/** Lightweight DOCX text import/export. Advanced Word formatting is not preserved. */
+/** Lightweight DOCX text import/export with embedded inline images. */
+data class DocxImage(val bytes: ByteArray, val mimeType: String)
+
+
 object DocxCodec {
     fun read(input: ByteArray): String {
         val documentXml = ZipInputStream(ByteArrayInputStream(input)).use { zip ->
@@ -56,7 +59,7 @@ object DocxCodec {
         return result.toString().trimEnd()
     }
 
-    fun write(text: String, bold: Boolean = false, italic: Boolean = false, fontSizePt: Int = 12, marginMm: Int = 25, fontFamily: String = "Arial"): ByteArray {
+    fun write(text: String, bold: Boolean = false, italic: Boolean = false, fontSizePt: Int = 12, marginMm: Int = 25, fontFamily: String = "Arial", images: List<DocxImage> = emptyList()): ByteArray {
         val output = ByteArrayOutputStream()
         val marginTwips = marginMm.coerceIn(10, 40) * 57
         ZipOutputStream(output).use { zip ->
@@ -64,6 +67,9 @@ object DocxCodec {
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
 <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
 <Default Extension="xml" ContentType="application/xml"/>
+<Default Extension="png" ContentType="image/png"/>
+<Default Extension="jpg" ContentType="image/jpeg"/>
+<Default Extension="jpeg" ContentType="image/jpeg"/>
 <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
 </Types>""")
             add(zip, "_rels/.rels", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -77,12 +83,40 @@ object DocxCodec {
                 if (italic) append("<w:i/>")
                 append("<w:sz w:val=\"" + (fontSizePt.coerceIn(8, 36) * 2) + "\"/>")
             }
+            val imageParagraphs = images.mapIndexed { index, image ->
+                val ext = if (image.mimeType.equals("image/png", true)) "png" else "jpg"
+                val relId = "rId\${index + 1}"
+                val options = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                android.graphics.BitmapFactory.decodeByteArray(image.bytes, 0, image.bytes.size, options)
+                val imageWidth = options.outWidth.takeIf { it > 0 } ?: 1
+                val imageHeight = options.outHeight.takeIf { it > 0 } ?: 1
+                val cx = 5_000_000L
+                val cy = (cx * imageHeight / imageWidth).coerceIn(500_000L, 7_500_000L)
+                add(zip, "word/media/image\${index + 1}.$ext", image.bytes)
+                """<w:p><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">
+<wp:extent cx="$cx" cy="$cy"/><wp:docPr id="\${index + 1}" name="Gambar \${index + 1}"/>
+<wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>
+<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">
+<pic:pic><pic:nvPicPr><pic:cNvPr id="\${index + 1}" name="Gambar \${index + 1}"/><pic:cNvPicPr/></pic:nvPicPr>
+<pic:blipFill><a:blip r:embed="$relId"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>
+<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="$cx" cy="$cy"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic>
+</a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>"""
+            }.joinToString("")
             val paragraphs = text.split("\n").joinToString("") { line ->
                 "<w:p><w:r><w:rPr>$properties</w:rPr><w:t xml:space=\"preserve\">" + escapeXml(line) + "</w:t></w:r></w:p>"
             }
+            val relationships = if (images.isEmpty()) "" else buildString {
+                append("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">""")
+                images.forEachIndexed { index, image ->
+                    val ext = if (image.mimeType.equals("image/png", true)) "png" else "jpg"
+                    append("""<Relationship Id="rId\${index + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image\${index + 1}.$ext"/>""")
+                }
+                append("</Relationships>")
+            }
+            if (relationships.isNotEmpty()) add(zip, "word/_rels/document.xml.rels", relationships)
             val document = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
-<w:body>$paragraphs<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="$marginTwips" w:right="$marginTwips" w:bottom="$marginTwips" w:left="$marginTwips"/></w:sectPr></w:body>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
+<w:body>$imageParagraphs$paragraphs<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="$marginTwips" w:right="$marginTwips" w:bottom="$marginTwips" w:left="$marginTwips"/></w:sectPr></w:body>
 </w:document>"""
             add(zip, "word/document.xml", document)
         }
