@@ -56,7 +56,7 @@ object DocxCodec {
         return result.toString().trimEnd()
     }
 
-    fun write(text: String, bold: Boolean = false, italic: Boolean = false, fontSizePt: Int = 12, marginMm: Int = 25): ByteArray {
+    fun write(text: String, bold: Boolean = false, italic: Boolean = false, fontSizePt: Int = 12, marginMm: Int = 25, fontFamily: String = "Arial"): ByteArray {
         val output = ByteArrayOutputStream()
         val marginTwips = marginMm.coerceIn(10, 40) * 57
         ZipOutputStream(output).use { zip ->
@@ -70,7 +70,9 @@ object DocxCodec {
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
 <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
 </Relationships>""")
+            val safeFontFamily = escapeXml(fontFamily.trim().ifBlank { "Arial" })
             val properties = buildString {
+                append("<w:rFonts w:ascii=\"$safeFontFamily\" w:hAnsi=\"$safeFontFamily\" w:eastAsia=\"$safeFontFamily\" w:cs=\"$safeFontFamily\"/>")
                 if (bold) append("<w:b/>")
                 if (italic) append("<w:i/>")
                 append("<w:sz w:val=\"" + (fontSizePt.coerceIn(8, 36) * 2) + "\"/>")
