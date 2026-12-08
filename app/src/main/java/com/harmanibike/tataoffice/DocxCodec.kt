@@ -36,8 +36,8 @@ object DocxCodec {
                         // Text in tracked deletions/moves should not appear in the current document.
                         "del", "moveFrom" -> if (deletedDepth == -1) deletedDepth = parser.depth
                         "t" -> inText = deletedDepth == -1
-                        "tab" -> if (deletedDepth == -1) result.append('\\t')
-                        "br", "cr" -> if (deletedDepth == -1) result.append('\\n')
+                        "tab" -> if (deletedDepth == -1) result.append('\t')
+                        "br", "cr" -> if (deletedDepth == -1) result.append('\n')
                     }
                 }
                 XmlPullParser.TEXT -> if (inText && deletedDepth == -1) result.append(parser.text)
@@ -45,8 +45,8 @@ object DocxCodec {
                     when (parser.name) {
                         "t" -> inText = false
                         "del", "moveFrom" -> if (parser.depth == deletedDepth) deletedDepth = -1
-                        "p" -> if (deletedDepth == -1 && result.isNotEmpty() && result.last() != '\\n') {
-                            result.append('\\n')
+                        "p" -> if (deletedDepth == -1 && result.isNotEmpty() && result.last() != '\n') {
+                            result.append('\n')
                         }
                     }
                 }
