@@ -28,13 +28,27 @@ object DocxCodec {
         val result = StringBuilder()
         var event = parser.eventType
         var inText = false
+        var deletedDepth = -1
         while (event != XmlPullParser.END_DOCUMENT) {
             when (event) {
-                XmlPullParser.START_TAG -> if (parser.name == "t") inText = true
-                XmlPullParser.TEXT -> if (inText) result.append(parser.text)
-                XmlPullParser.END_TAG -> when (parser.name) {
-                    "t" -> inText = false
-                    "p" -> if (result.isNotEmpty() && result.last() != '\n') result.append('\n')
+                XmlPullParser.START_TAG -> {
+                    when (parser.name) {
+                        // Text in tracked deletions/moves should not appear in the current document.
+                        "del", "moveFrom" -> if (deletedDepth == -1) deletedDepth = parser.depth
+                        "t" -> inText = deletedDepth == -1
+                        "tab" -> if (deletedDepth == -1) result.append('\\t')
+                        "br", "cr" -> if (deletedDepth == -1) result.append('\\n')
+                    }
+                }
+                XmlPullParser.TEXT -> if (inText && deletedDepth == -1) result.append(parser.text)
+                XmlPullParser.END_TAG -> {
+                    when (parser.name) {
+                        "t" -> inText = false
+                        "del", "moveFrom" -> if (parser.depth == deletedDepth) deletedDepth = -1
+                        "p" -> if (deletedDepth == -1 && result.isNotEmpty() && result.last() != '\\n') {
+                            result.append('\\n')
+                        }
+                    }
                 }
             }
             event = parser.next()
