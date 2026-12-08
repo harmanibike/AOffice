@@ -59,7 +59,7 @@ object DocxCodec {
         return result.toString().trimEnd()
     }
 
-    fun write(text: String, bold: Boolean = false, italic: Boolean = false, fontSizePt: Int = 12, marginMm: Int = 25, fontFamily: String = "Arial", images: List<DocxImage> = emptyList()): ByteArray {
+    fun write(text: String, bold: Boolean = false, italic: Boolean = false, fontSizePt: Int = 12, marginMm: Int = 25, fontFamily: String = "Arial", images: List<DocxImage> = emptyList(), imageLayout: String = "front"): ByteArray {
         val output = ByteArrayOutputStream()
         val marginTwips = marginMm.coerceIn(10, 40) * 57
         ZipOutputStream(output).use { zip ->
@@ -93,14 +93,20 @@ object DocxCodec {
                 val cx = 5_000_000L
                 val cy = (cx * imageHeight / imageWidth).coerceIn(500_000L, 7_500_000L)
                 add(zip, "word/media/image${index + 1}.$ext", image.bytes)
-                """<w:p><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">
-<wp:extent cx="$cx" cy="$cy"/><wp:docPr id="${index + 1}" name="Gambar ${index + 1}"/>
+                val wrap = if (imageLayout == "beside") """<wp:wrapSquare wrapText="bothSides"/>""" else """<wp:wrapNone/>"""
+                val behind = if (imageLayout == "behind") "1" else "0"
+                val xOffset = if (imageLayout == "beside") 0L else (index % 2) * 120_000L
+                val yOffset = index * 180_000L
+                """<w:p><w:r><w:drawing><wp:anchor distT="91440" distB="91440" distL="91440" distR="91440" simplePos="0" relativeHeight="${index + 1}" behindDoc="$behind" locked="0" layoutInCell="1" allowOverlap="1">
+<wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:posOffset>$xOffset</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>$yOffset</wp:posOffset></wp:positionV>
+<wp:extent cx="$cx" cy="$cy"/><wp:effectExtent l="0" t="0" r="0" b="0"/>$wrap
+<wp:docPr id="${index + 1}" name="Gambar ${index + 1}"/>
 <wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>
 <a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">
 <pic:pic><pic:nvPicPr><pic:cNvPr id="${index + 1}" name="Gambar ${index + 1}"/><pic:cNvPicPr/></pic:nvPicPr>
 <pic:blipFill><a:blip r:embed="$relId"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>
 <pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="$cx" cy="$cy"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic>
-</a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>"""
+</a:graphicData></a:graphic></wp:anchor></w:drawing></w:r></w:p>"""
             }.joinToString("")
             val paragraphs = text.split("\n").joinToString("") { line ->
                 "<w:p><w:r><w:rPr>$properties</w:rPr><w:t xml:space=\"preserve\">" + escapeXml(line) + "</w:t></w:r></w:p>"
