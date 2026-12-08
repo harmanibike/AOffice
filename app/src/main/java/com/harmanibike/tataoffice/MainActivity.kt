@@ -1885,16 +1885,19 @@ private fun WriterScreen(
                 }
                 TextButton(onClick = { showFindReplace = !showFindReplace }) { Text("⌕ Cari", fontSize = 11.sp) }
             }
-            DropdownMenu(
-                expanded = showWriterMenu,
-                onDismissRequest = { showWriterMenu = false },
-                modifier = Modifier.widthIn(max = (screenWidthDp - 20).coerceAtLeast(260).dp)
-                    .heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.62f).dp)
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(7.dp)
-                ) {
+            if (showWriterMenu) {
+                androidx.compose.ui.window.Dialog(onDismissRequest = { showWriterMenu = false }) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth()
+                            .heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.72f).dp),
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color.White,
+                        shadowElevation = 8.dp
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
         if (writerRibbonTab == "Insert") {
             Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -2040,6 +2043,8 @@ private fun WriterScreen(
             }
         }
 
+                        }
+                    }
                 }
             }
         }
