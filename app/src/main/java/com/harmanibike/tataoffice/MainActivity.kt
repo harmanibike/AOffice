@@ -867,6 +867,7 @@ private fun SheetsScreen(
     var renameValue by remember { mutableStateOf("Sheet1") }
     var workbookNotice by remember { mutableStateOf("") }
     var clipboardCell by remember { mutableStateOf<String?>(null) }
+    val sheetClipboardManager = LocalClipboardManager.current
     var searchText by remember { mutableStateOf("") }
     var replaceText by remember { mutableStateOf("") }
     var mergeRangeText by remember { mutableStateOf("A1:B2") }
@@ -1183,7 +1184,7 @@ private fun SheetsScreen(
                             replaceActive(newRows = expanded.map { it.toList() })
                             workbookNotice = "Rentang ${matrix.size} × ${matrix.maxOfOrNull { it.size } ?: 1} ditempel."
                         }
-                    }, enabled = clipboardCell != null) { Text("Tempel") }
+                    }, enabled = clipboardCell != null || sheetClipboardManager.getText()?.text?.isNotEmpty() == true) { Text("Tempel") }
                 }
                 RibbonGroup("Font & Format") {
                     listOf("Umum", "Angka", "Rupiah", "Persen").forEach { format ->
@@ -1524,12 +1525,12 @@ private fun SheetsScreen(
                                 .padding(horizontal = 6.dp, vertical = 2.dp),
                                 contentAlignment = androidx.compose.ui.Alignment.CenterStart) {
                                 DropdownMenu(expanded = showCellContextMenu, onDismissRequest = { showCellContextMenu = false }) {
-                                    DropdownMenuItem(text = { Text("Salin") }, onClick = { clipboardCell = value; showCellContextMenu = false })
+                                    DropdownMenuItem(text = { Text("Salin") }, onClick = { clipboardCell = value; sheetClipboardManager.setText(androidx.compose.ui.text.AnnotatedString(value)); showCellContextMenu = false })
                                     DropdownMenuItem(text = { Text("Potong") }, onClick = {
-                                        clipboardCell = value; updateCell(rowIndex, cellColumnIndex, ""); showCellContextMenu = false
+                                        clipboardCell = value; sheetClipboardManager.setText(androidx.compose.ui.text.AnnotatedString(value)); updateCell(rowIndex, cellColumnIndex, ""); showCellContextMenu = false
                                     }, enabled = value.isNotEmpty())
                                     DropdownMenuItem(text = { Text("Tempel") }, onClick = {
-                                        clipboardCell?.let { updateCell(rowIndex, cellColumnIndex, it) }; showCellContextMenu = false
+                                        (sheetClipboardManager.getText()?.text ?: clipboardCell)?.let { updateCell(rowIndex, cellColumnIndex, it) }; showCellContextMenu = false
                                     }, enabled = clipboardCell != null)
                                     DropdownMenuItem(text = { Text("Hapus isi") }, onClick = {
                                         updateCell(rowIndex, cellColumnIndex, ""); showCellContextMenu = false
