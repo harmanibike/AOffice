@@ -55,6 +55,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -74,6 +75,7 @@ import java.text.NumberFormat
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
@@ -112,6 +114,10 @@ private fun AOfficeApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
+    val draftPrefs = remember { context.getSharedPreferences("aoffice_writer_draft", Context.MODE_PRIVATE) }
+    var recoveredDraft by remember { mutableStateOf(draftPrefs.getString("writer_text", "").orEmpty()) }
+    var recoveredDraftName by remember { mutableStateOf(draftPrefs.getString("writer_name", "Dokumen Pemulihan.txt").orEmpty()) }
+    var showDraftRecovery by remember { mutableStateOf(recoveredDraft.isNotBlank()) }
     var selectedUri by remember { mutableStateOf<Uri?>(null) }
     var selectedName by remember { mutableStateOf<String?>(null) }
     var selectedMime by remember { mutableStateOf<String?>(null) }
@@ -136,6 +142,18 @@ private fun AOfficeApp() {
     var writerFileName by remember { mutableStateOf("Dokumen Baru.txt") }
     var statusMessage by remember { mutableStateOf("") }
 
+    LaunchedEffect(writerText, writerFileName, showWriter) {
+        if (showWriter) {
+            delay(700)
+            if (writerText.isNotBlank()) {
+                draftPrefs.edit()
+                    .putString("writer_text", writerText)
+                    .putString("writer_name", writerFileName)
+                    .apply()
+            }
+        }
+    }
+
     val saveText = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/plain")
     ) { uri ->
@@ -145,6 +163,7 @@ private fun AOfficeApp() {
                     it.write(writerText)
                 } ?: error("Tidak dapat membuka lokasi penyimpanan")
                 writerFileName = queryDisplayName(context, uri)
+                draftPrefs.edit().remove("writer_text").remove("writer_name").apply()
                 statusMessage = "Dokumen berhasil disimpan."
             } catch (error: Exception) {
                 statusMessage = "Gagal menyimpan: ${error.localizedMessage ?: "kesalahan file"}"
@@ -189,6 +208,7 @@ private fun AOfficeApp() {
                 context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(DocxCodec.write(writerText, writerBold, writerItalic, writerFontSize, writerMarginMm)) }
                     ?: error("Tidak dapat membuka lokasi penyimpanan")
                 writerFileName = queryDisplayName(context, uri)
+                draftPrefs.edit().remove("writer_text").remove("writer_name").apply()
                 statusMessage = "Dokumen Word berhasil disimpan."
             } catch (error: Exception) {
                 statusMessage = "Gagal menyimpan DOCX: ${error.localizedMessage ?: "kesalahan file"}"
@@ -284,6 +304,34 @@ private fun AOfficeApp() {
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Box(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+        if (showDraftRecovery) {
+            AlertDialog(
+                onDismissRequest = { showDraftRecovery = false },
+                title = { Text("Pulihkan dokumen?") },
+                text = {
+                    Text("AOffice menemukan draf Writer yang tersimpan otomatis: $recoveredDraftName. Pulihkan teks terakhir yang dikerjakan?")
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        writerText = recoveredDraft
+                        writerFileName = recoveredDraftName
+                        showWriter = true
+                        showDraftRecovery = false
+                        statusMessage = "Draf Writer berhasil dipulihkan."
+                    }) { Text("Pulihkan") }
+                },
+                dismissButton = {
+                    Row {
+                        TextButton(onClick = {
+                            draftPrefs.edit().remove("writer_text").remove("writer_name").apply()
+                            recoveredDraft = ""
+                            showDraftRecovery = false
+                        }) { Text("Hapus draf") }
+                        TextButton(onClick = { showDraftRecovery = false }) { Text("Nanti") }
+                    }
+                }
+            )
+        }
         if (showCreateFileMenu) {
             AlertDialog(
                 onDismissRequest = { showCreateFileMenu = false },
@@ -293,6 +341,8 @@ private fun AOfficeApp() {
                         TextButton(
                             modifier = Modifier.fillMaxWidth(),
                             onClick = {
+                                draftPrefs.edit().remove("writer_text").remove("writer_name").apply()
+                                recoveredDraft = ""
                                 writerText = ""
                                 writerBold = false
                                 writerItalic = false
