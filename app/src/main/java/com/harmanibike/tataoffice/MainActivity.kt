@@ -2042,6 +2042,51 @@ private fun WriterScreen(
                 }
             }
         }
+        // A small always-visible quick toolbar keeps the page editable without opening the ribbon.
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = Color.White,
+            shape = RoundedCornerShape(8.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE1E5EA))
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 5.dp, vertical = 3.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            ) {
+                TextButton(onClick = { if (canUndo) { historyIndex--; onTextChange(history[historyIndex]) } },
+                    enabled = canUndo, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 7.dp, vertical = 4.dp)) { Text("↶", fontSize = 17.sp) }
+                TextButton(onClick = { if (canRedo) { historyIndex++; onTextChange(history[historyIndex]) } },
+                    enabled = canRedo, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 7.dp, vertical = 4.dp)) { Text("↷", fontSize = 17.sp) }
+                TextButton(onClick = { onBoldChange(!bold) },
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
+                    Text("B", fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                        color = if (bold) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                }
+                TextButton(onClick = { onItalicChange(!italic) },
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
+                    Text("I", fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                        color = if (italic) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                }
+                TextButton(onClick = { onUnderlineChange(!underline) },
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
+                    Text("U̲", fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                        color = if (underline) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                }
+                Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(6.dp)) {
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        TextButton(onClick = { onFontSizeChange((fontSize - 1).coerceAtLeast(8)) },
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 7.dp, vertical = 3.dp)) { Text("A−") }
+                        Text("$fontSize pt", fontSize = 10.sp, fontWeight = FontWeight.Medium)
+                        TextButton(onClick = { onFontSizeChange((fontSize + 1).coerceAtMost(36)) },
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 7.dp, vertical = 3.dp)) { Text("A+") }
+                    }
+                }
+                TextButton(onClick = { showFindReplace = !showFindReplace },
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 7.dp, vertical = 4.dp)) { Text("⌕", fontSize = 17.sp) }
+            }
+        }
         Column(
             modifier = Modifier.weight(1f).fillMaxWidth()
                 .background(Color(0xFFE9EDF2), RoundedCornerShape(8.dp))
