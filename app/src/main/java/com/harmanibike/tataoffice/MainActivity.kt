@@ -1034,7 +1034,7 @@ private fun SheetsScreen(
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
                 }
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    Text("AOffice Sheets", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text("Excel", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     Text("Buku kerja • ${tabs.size} sheet", color = Color(0xFFDCEFE3), fontSize = 10.sp)
                 }
                 Surface(
@@ -1752,13 +1752,13 @@ private fun WriterScreen(
     val wordCount = text.trim().split(Regex("\\s+")).count { it.isNotBlank() }
     Column(
         modifier = Modifier.fillMaxSize().background(Color(0xFFF4F6F8))
-            .padding(horizontal = if (wideWorkspace) 28.dp else if (screenWidthDp <= 360) 8.dp else 14.dp,
-                vertical = if (wideWorkspace) 18.dp else 12.dp),
-        verticalArrangement = Arrangement.spacedBy(if (wideWorkspace) 14.dp else 9.dp)
+            .padding(horizontal = if (wideWorkspace) 22.dp else if (screenWidthDp <= 360) 6.dp else 10.dp,
+                vertical = if (wideWorkspace) 10.dp else 6.dp),
+        verticalArrangement = Arrangement.spacedBy(if (wideWorkspace) 8.dp else 5.dp)
     ) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(8.dp),
             color = Color.White,
             shadowElevation = 1.dp
         ) {
@@ -1771,7 +1771,7 @@ private fun WriterScreen(
                     Text("‹")
                 }
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Writer", fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text("Word", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     Text(fileName, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 }
                 OutlinedButton(onClick = onSave, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 8.dp)) {
@@ -1783,7 +1783,7 @@ private fun WriterScreen(
             }
         }
         OfficeRibbon(
-            tabs = listOf("File", "Home", "Insert", "Layout", "References", "Review", "View"),
+            tabs = listOf("Home", "Insert", "Layout", "Review", "View"),
             selected = writerRibbonTab,
             onSelect = { writerRibbonTab = it },
             commands = when (writerRibbonTab) {
@@ -1815,13 +1815,12 @@ private fun WriterScreen(
             Text("$fontSize pt", modifier = Modifier.padding(top = 12.dp))
             OutlinedButton(onClick = { onFontSizeChange((fontSize + 1).coerceAtMost(36)) }) { Text("A+") }
         }
-        Text("Halaman A4 • Atur margin dokumen", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf(15, 20, 25, 30).forEach { margin ->
-                if (marginMm == margin) Button(onClick = { onMarginChange(margin) }, modifier = Modifier.weight(1f)) {
-                    Text("${margin} mm")
-                } else OutlinedButton(onClick = { onMarginChange(margin) }, modifier = Modifier.weight(1f)) {
-                    Text("${margin} mm")
+        if (writerRibbonTab == "Layout") {
+            Text("Margin halaman A4", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                listOf(15, 20, 25, 30).forEach { margin ->
+                    if (marginMm == margin) Button(onClick = { onMarginChange(margin) }, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 5.dp)) { Text("${margin} mm", fontSize = 10.sp) }
+                    else OutlinedButton(onClick = { onMarginChange(margin) }, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 5.dp)) { Text("${margin} mm", fontSize = 10.sp) }
                 }
             }
         }
@@ -1846,8 +1845,6 @@ private fun WriterScreen(
                 }, enabled = findText.isNotEmpty()) { Text("Ganti semua") }
             }
         }
-        Text("Pemformatan berlaku untuk seluruh dokumen saat ekspor DOCX.", fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
         Column(
             modifier = Modifier.weight(1f).fillMaxWidth()
                 .background(Color(0xFFE9EDF2), RoundedCornerShape(8.dp))
@@ -1896,13 +1893,11 @@ private fun WriterScreen(
                         color = Color(0xFF888888), modifier = Modifier.align(androidx.compose.ui.Alignment.End))
                 }
             }
-            Text("Tampilan kertas A4 untuk perkiraan tata letak. Dokumen panjang tetap dapat diedit; hasil akhir mengikuti format ekspor DOCX.",
-                fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            
         }
         if (findStatus.isNotBlank()) Text(findStatus, color = MaterialTheme.colorScheme.primary)
         if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.primary)
-        Text("Penyimpanan menggunakan pemilih file Android. Dokumen disimpan secara lokal.",
-            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        
     }
 }
 
