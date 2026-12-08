@@ -47,6 +47,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Card
@@ -1813,6 +1814,7 @@ private fun WriterScreen(
     var replaceText by remember { mutableStateOf("") }
     var showFindReplace by remember { mutableStateOf(false) }
     var writerRibbonTab by remember { mutableStateOf("Home") }
+    var showWriterMenu by remember { mutableStateOf(false) }
     var findStatus by remember { mutableStateOf("") }
     // Keep undo history isolated per document; switching files must not reuse the previous document's edits.
     val history = remember(fileName) { mutableStateListOf(text) }
@@ -1862,20 +1864,36 @@ private fun WriterScreen(
                 }
             }
         }
-        OfficeRibbon(
-            tabs = listOf("Home", "Insert", "Layout", "Review", "View"),
-            selected = writerRibbonTab,
-            onSelect = { writerRibbonTab = it },
-            commands = when (writerRibbonTab) {
-                "File" -> listOf("Dokumen baru", "Buka", "Simpan TXT", "Ekspor DOCX")
-                "Insert" -> listOf("Tabel", "Gambar", "Nomor halaman", "Header", "Footer")
-                "Layout" -> listOf("Ukuran A4", "Margin", "Orientasi", "Kolom")
-                "References" -> listOf("Daftar isi", "Catatan kaki", "Referensi")
-                "Review" -> listOf("Ejaan", "Cari", "Ganti", "Word count")
-                "View" -> listOf("Tampilan halaman", "Zoom", "Navigasi")
-                else -> listOf("Undo", "Redo", "Bold", "Italic", "Ukuran font", "Paragraf")
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            ) {
+                listOf("Home" to "Beranda", "Insert" to "Sisipkan", "Layout" to "Tata Letak", "Review" to "Tinjau", "View" to "Tampilan").forEach { (tab, label) ->
+                    if (writerRibbonTab == tab) {
+                        Button(onClick = { showWriterMenu = true }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 11.dp, vertical = 7.dp)) {
+                            Text(label, fontSize = 11.sp)
+                        }
+                    } else {
+                        TextButton(onClick = { writerRibbonTab = tab; showWriterMenu = true },
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 7.dp)) {
+                            Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+                TextButton(onClick = { showFindReplace = !showFindReplace }) { Text("⌕ Cari", fontSize = 11.sp) }
             }
-        )
+            DropdownMenu(
+                expanded = showWriterMenu,
+                onDismissRequest = { showWriterMenu = false },
+                modifier = Modifier.widthIn(max = (screenWidthDp - 20).coerceAtLeast(260).dp)
+                    .heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.62f).dp)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
         if (writerRibbonTab == "Insert") {
             Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -2018,6 +2036,10 @@ private fun WriterScreen(
                 Button(onClick = {
                     if (findText.isNotEmpty()) changeText(text.replace(findText, replaceText, ignoreCase = true))
                 }, enabled = findText.isNotEmpty()) { Text("Ganti semua") }
+            }
+        }
+
+                }
             }
         }
         Column(
