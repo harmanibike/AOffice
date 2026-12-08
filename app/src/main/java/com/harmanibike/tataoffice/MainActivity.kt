@@ -583,41 +583,41 @@ private fun AOfficeApp() {
                 }
                 if (screenWidthDp >= 840) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        OfficeToolCard("📝", "Writer", "Dokumen • DOCX / TXT", Modifier.weight(1f), onClick = {
+                        OfficeToolCard("W", "Writer", "Dokumen • DOCX / TXT", Modifier.weight(1f), onClick = {
                             writerText = ""; writerBold = false; writerItalic = false; writerFontSize = 12; writerMarginMm = 25
                             writerFileName = "Dokumen Baru.txt"; statusMessage = ""; showWriter = true
                         })
-                        OfficeToolCard("▦", "Sheets", "Spreadsheet • XLSX / CSV", Modifier.weight(1f), onClick = {
+                        OfficeToolCard("X", "Sheets", "Spreadsheet • XLSX / CSV", Modifier.weight(1f), onClick = {
                             sheetRows = List(100) { List(12) { "" } }
                             sheetFormats = emptyMap(); workbookSheets = listOf(XlsxSheet("Sheet1", sheetRows))
                             statusMessage = ""; showSheets = true
                         })
-                        OfficeToolCard("▤", "Slides", "Presentasi • PPTX", Modifier.weight(1f), onClick = {
+                        OfficeToolCard("P", "Slides", "Presentasi • PPTX", Modifier.weight(1f), onClick = {
                             presentationSlides = listOf(OfficeSlide("Presentasi Baru", ""))
                             statusMessage = ""; showSlides = true
                         })
-                        OfficeToolCard("▧", "PDF", "Pembaca dokumen PDF", Modifier.weight(1f), onClick = {
+                        OfficeToolCard("PDF", "PDF", "Pembaca dokumen PDF", Modifier.weight(1f), onClick = {
                             openDocument.launch(arrayOf("application/pdf"))
                         })
                     }
                 } else {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OfficeToolCard("📝", "Writer", "Dokumen • DOCX / TXT", Modifier.weight(1f), onClick = {
+                        OfficeToolCard("W", "Writer", "Dokumen • DOCX / TXT", Modifier.weight(1f), onClick = {
                             writerText = ""; writerBold = false; writerItalic = false; writerFontSize = 12; writerMarginMm = 25
                             writerFileName = "Dokumen Baru.txt"; statusMessage = ""; showWriter = true
                         })
-                        OfficeToolCard("▦", "Sheets", "Spreadsheet • XLSX / CSV", Modifier.weight(1f), onClick = {
+                        OfficeToolCard("X", "Sheets", "Spreadsheet • XLSX / CSV", Modifier.weight(1f), onClick = {
                             sheetRows = List(100) { List(12) { "" } }
                             sheetFormats = emptyMap(); workbookSheets = listOf(XlsxSheet("Sheet1", sheetRows))
                             statusMessage = ""; showSheets = true
                         })
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OfficeToolCard("▤", "Slides", "Presentasi • PPTX", Modifier.weight(1f), onClick = {
+                        OfficeToolCard("P", "Slides", "Presentasi • PPTX", Modifier.weight(1f), onClick = {
                             presentationSlides = listOf(OfficeSlide("Presentasi Baru", ""))
                             statusMessage = ""; showSlides = true
                         })
-                        OfficeToolCard("▧", "PDF", "Pembaca dokumen PDF", Modifier.weight(1f), onClick = {
+                        OfficeToolCard("PDF", "PDF", "Pembaca dokumen PDF", Modifier.weight(1f), onClick = {
                             openDocument.launch(arrayOf("application/pdf"))
                         })
                     }
@@ -1804,10 +1804,21 @@ private fun WriterScreen(
 
 @Composable
 private fun OfficeToolCard(icon: String, title: String, subtitle: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val accent = when (icon) {
+        "W" -> Color(0xFF185ABD)
+        "X" -> Color(0xFF217346)
+        "P" -> Color(0xFFD65A31)
+        else -> Color(0xFFB3261E)
+    }
     Card(modifier = modifier.clickable(onClick = onClick), shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
         Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(icon, fontSize = 25.sp, color = MaterialTheme.colorScheme.primary)
+            Surface(modifier = Modifier.size(46.dp), shape = RoundedCornerShape(12.dp), color = accent) {
+                Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
+                    Text(icon, fontSize = if (icon == "PDF") 12.sp else 23.sp,
+                        fontWeight = FontWeight.ExtraBold, color = Color.White)
+                }
+            }
             Text(title, fontWeight = FontWeight.Bold, fontSize = 17.sp)
             Text(subtitle, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
