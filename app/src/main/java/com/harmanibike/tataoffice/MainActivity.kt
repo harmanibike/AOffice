@@ -1561,9 +1561,9 @@ private fun SheetsScreen(
                                     modifier = Modifier.fillMaxWidth().heightIn(min = (rowHeight - 4.dp), max = 176.dp)
                                         .physicalKeyboardAware()
                                         .onPreviewKeyEvent { event ->
-                                            if (event.type != KeyEventType.KeyDown || !event.isCtrlPressed) {
+                                            if (event.type != KeyEventType.KeyDown) {
                                                 false
-                                            } else {
+                                            } else if (event.isCtrlPressed) {
                                                 when (event.key) {
                                                     Key.C -> {
                                                         clipboardCell = value
@@ -1582,6 +1582,42 @@ private fun SheetsScreen(
                                                     }
                                                     Key.Z -> { undoChange(); true }
                                                     Key.Y -> { redoChange(); true }
+                                                    else -> false
+                                                }
+                                            } else {
+                                                when (event.key) {
+                                                    Key.F1 -> { workbookNotice = "Bantuan Excel: F3 cari, F4 format sel, F6 pindah tab, F9 hitung ulang, F12 simpan XLSX."; true }
+                                                    Key.F2 -> { workbookNotice = "Sel $selectedAddress siap diedit. Ketik untuk mengubah isi."; true }
+                                                    Key.F3 -> { ribbonTab = "Data"; workbookNotice = "Pencarian data tersedia pada tab Data."; true }
+                                                    Key.F4 -> {
+                                                        val formats = listOf("Umum", "Angka", "Rupiah", "Persen")
+                                                        val nextFormat = formats[(formats.indexOf(gridFormats[selectedAddress] ?: "Umum") + 1) % formats.size]
+                                                        replaceActive(newFormats = gridFormats + (selectedAddress to nextFormat))
+                                                        onFormatChange(selectedAddress, nextFormat)
+                                                        workbookNotice = "Format $selectedAddress: $nextFormat"
+                                                        true
+                                                    }
+                                                    Key.F5 -> { selectedRow = 0; selectedColumn = 0; workbookNotice = "Berpindah ke A1."; true }
+                                                    Key.F6 -> {
+                                                        val tabs = listOf("File", "Home", "Insert", "Formulas", "Data", "View")
+                                                        ribbonTab = tabs[(tabs.indexOf(ribbonTab).coerceAtLeast(0) + 1) % tabs.size]
+                                                        workbookNotice = "Tab aktif: $ribbonTab"
+                                                        true
+                                                    }
+                                                    Key.F7 -> { ribbonTab = "Data"; workbookNotice = "Tab Data dibuka."; true }
+                                                    Key.F8 -> { ribbonTab = "Insert"; workbookNotice = "Tab Insert dibuka."; true }
+                                                    Key.F9 -> {
+                                                        val result = FormulaEngine.evaluateCell(gridRows, rowIndex, cellColumnIndex)
+                                                        workbookNotice = "Hasil hitung $selectedAddress: $result"
+                                                        true
+                                                    }
+                                                    Key.F10 -> { ribbonTab = "File"; workbookNotice = "Menu File dibuka."; true }
+                                                    Key.F11 -> { sheetZoom = if (sheetZoom < 1.1f) 1.2f else 1f; workbookNotice = "Zoom ${(sheetZoom * 100).toInt()}%"; true }
+                                                    Key.F12 -> {
+                                                        onSaveXlsx(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells) })
+                                                        workbookNotice = "Menyimpan buku kerja XLSX."
+                                                        true
+                                                    }
                                                     else -> false
                                                 }
                                             }
@@ -2345,6 +2381,50 @@ private fun WriterScreen(
                         },
                         modifier = Modifier.weight(1f).fillMaxWidth()
                             .pointerHoverIcon(PointerIcon.Text)
+                            .onPreviewKeyEvent { event ->
+                                if (event.type != KeyEventType.KeyDown) {
+                                    false
+                                } else if (event.isCtrlPressed) {
+                                    when (event.key) {
+                                        Key.B -> { onBoldChange(!bold); true }
+                                        Key.I -> { onItalicChange(!italic); true }
+                                        Key.U -> { onUnderlineChange(!underline); true }
+                                        Key.F -> { showFindReplace = true; writerRibbonTab = "Home"; true }
+                                        Key.S -> { onSaveDocx(); true }
+                                        Key.Z -> {
+                                            if (canUndo) { historyIndex--; onTextChange(history[historyIndex]) }
+                                            true
+                                        }
+                                        Key.Y -> {
+                                            if (canRedo) { historyIndex++; onTextChange(history[historyIndex]) }
+                                            true
+                                        }
+                                        else -> false
+                                    }
+                                } else {
+                                    when (event.key) {
+                                        Key.F1 -> { findStatus = "Bantuan Word: F2 tebal, F3 cari, F4 miring, F5 cari/ganti, F6 pindah tab, F8 garis bawah, F12 simpan DOCX."; true }
+                                        Key.F2 -> { onBoldChange(!bold); findStatus = if (!bold) "Teks tebal aktif." else "Teks tebal nonaktif."; true }
+                                        Key.F3 -> { showFindReplace = true; writerRibbonTab = "Home"; findStatus = "Panel pencarian dibuka."; true }
+                                        Key.F4 -> { onItalicChange(!italic); findStatus = if (!italic) "Teks miring aktif." else "Teks miring nonaktif."; true }
+                                        Key.F5 -> { showFindReplace = true; findStatus = "Panel Cari dan Ganti dibuka."; true }
+                                        Key.F6 -> {
+                                            val tabs = listOf("Home", "Insert", "Layout", "Review", "View")
+                                            writerRibbonTab = tabs[(tabs.indexOf(writerRibbonTab).coerceAtLeast(0) + 1) % tabs.size]
+                                            showWriterMenu = true
+                                            findStatus = "Tab $writerRibbonTab dibuka."
+                                            true
+                                        }
+                                        Key.F7 -> { writerRibbonTab = "Review"; showWriterMenu = true; findStatus = "Tab Tinjau dibuka."; true }
+                                        Key.F8 -> { onUnderlineChange(!underline); findStatus = if (!underline) "Garis bawah aktif." else "Garis bawah nonaktif."; true }
+                                        Key.F9 -> { pageZoom = 1f; findStatus = "Zoom dikembalikan ke 100%."; true }
+                                        Key.F10 -> { showWriterMenu = !showWriterMenu; true }
+                                        Key.F11 -> { writerRibbonTab = "View"; showWriterMenu = true; true }
+                                        Key.F12 -> { onSaveDocx(); findStatus = "Menyimpan dokumen DOCX."; true }
+                                        else -> false
+                                    }
+                                }
+                            }
                             .pointerInteropFilter { event ->
                                 if (event.action == MotionEvent.ACTION_DOWN &&
                                     event.buttonState and MotionEvent.BUTTON_SECONDARY != 0) {
