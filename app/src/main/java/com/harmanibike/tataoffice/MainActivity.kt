@@ -36,6 +36,9 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.awaitPointerEvent
+import androidx.compose.ui.input.pointer.awaitPointerEventScope
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.foundation.layout.width
@@ -53,6 +56,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Card
@@ -80,6 +84,7 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.font.FontWeight
@@ -1498,12 +1503,46 @@ private fun SheetsScreen(
                             val rowHeight = sharedRowHeight
                             val mergedWidth = (span.first..span.last).sumOf { customColumnWidths[it] ?: baseCellWidth.value.toInt() }
                             val columnWidth = mergedWidth.dp * sheetZoom
+                            var showCellContextMenu by remember(activeTab, rowIndex, cellColumnIndex) { mutableStateOf(false) }
                             Box(modifier = Modifier.width(columnWidth).height(rowHeight)
                                 .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f) else MaterialTheme.colorScheme.surface)
                                 .border(if (isSelected) 1.5.dp else 0.5.dp, if (isSelected) activeColor else borderColor)
                                 .clickable { selectedRow = rowIndex; selectedColumn = cellColumnIndex }
+                                .pointerInput(rowIndex, cellColumnIndex) {
+                                    awaitPointerEventScope {
+                                        while (true) {
+                                            val event = awaitPointerEvent()
+                                            if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                                                selectedRow = rowIndex
+                                                selectedColumn = cellColumnIndex
+                                                showCellContextMenu = true
+                                                event.changes.forEach { it.consume() }
+                                            }
+                                        }
+                                    }
+                                }
                                 .padding(horizontal = 6.dp, vertical = 2.dp),
                                 contentAlignment = androidx.compose.ui.Alignment.CenterStart) {
+                                DropdownMenu(expanded = showCellContextMenu, onDismissRequest = { showCellContextMenu = false }) {
+                                    DropdownMenuItem(text = { Text("Salin") }, onClick = { clipboardCell = value; showCellContextMenu = false })
+                                    DropdownMenuItem(text = { Text("Potong") }, onClick = {
+                                        clipboardCell = value; updateCell(rowIndex, cellColumnIndex, ""); showCellContextMenu = false
+                                    }, enabled = value.isNotEmpty())
+                                    DropdownMenuItem(text = { Text("Tempel") }, onClick = {
+                                        clipboardCell?.let { updateCell(rowIndex, cellColumnIndex, it) }; showCellContextMenu = false
+                                    }, enabled = clipboardCell != null)
+                                    DropdownMenuItem(text = { Text("Hapus isi") }, onClick = {
+                                        updateCell(rowIndex, cellColumnIndex, ""); showCellContextMenu = false
+                                    }, enabled = value.isNotEmpty())
+                                    listOf("Umum", "Angka", "Rupiah", "Persen").forEach { format ->
+                                        DropdownMenuItem(text = { Text("Format: $format") }, onClick = {
+                                            val address = "${sheetColumnName(cellColumnIndex + 1)}${rowIndex + 1}"
+                                            replaceActive(newFormats = gridFormats + (address to format))
+                                            onFormatChange(address, format)
+                                            showCellContextMenu = false
+                                        })
+                                    }
+                                }
                                 BasicTextField(
                                     value = value,
                                     onValueChange = { updateCell(rowIndex, cellColumnIndex, it) },
@@ -1863,7 +1902,9 @@ private fun WriterScreen(
     var showFindReplace by remember { mutableStateOf(false) }
     var writerRibbonTab by remember { mutableStateOf("Home") }
     var showWriterMenu by remember { mutableStateOf(false) }
+    var showWordContextMenu by remember { mutableStateOf(false) }
     var pageZoom by remember { mutableStateOf(1f) }
+    val clipboardManager = LocalClipboardManager.current
     val context = LocalContext.current
     val softwareKeyboard = LocalSoftwareKeyboardController.current
     var editorHasFocus by remember(fileName) { mutableStateOf(false) }
@@ -2259,10 +2300,23 @@ private fun WriterScreen(
                     BasicTextField(
                         value = text,
                         onValueChange = { changeText(it) },
-                        modifier = Modifier.weight(1f).fillMaxWidth().pointerHoverIcon(PointerIcon.Text).onFocusChanged { focus ->
-                            editorHasFocus = focus.isFocused
-                            if (focus.isFocused && hasPhysicalKeyboard) softwareKeyboard?.hide()
-                        },
+                        modifier = Modifier.weight(1f).fillMaxWidth()
+                            .pointerHoverIcon(PointerIcon.Text)
+                            .pointerInput(Unit) {
+                                awaitPointerEventScope {
+                                    while (true) {
+                                        val event = awaitPointerEvent()
+                                        if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                                            showWordContextMenu = true
+                                            event.changes.forEach { it.consume() }
+                                        }
+                                    }
+                                }
+                            }
+                            .onFocusChanged { focus ->
+                                editorHasFocus = focus.isFocused
+                                if (focus.isFocused && hasPhysicalKeyboard) softwareKeyboard?.hide()
+                            },
                         onTextLayout = { layout -> editorLineCount = layout.lineCount.coerceAtLeast(1) },
                         textStyle = MaterialTheme.typography.bodySmall.copy(
                             color = Color(0xFF202124),
@@ -2291,6 +2345,42 @@ private fun WriterScreen(
                             }
                         }
                     )
+                    DropdownMenu(expanded = showWordContextMenu, onDismissRequest = { showWordContextMenu = false }) {
+                        DropdownMenuItem(text = { Text("Salin seluruh teks") }, onClick = {
+                            clipboardManager.setText(androidx.compose.ui.text.AnnotatedString(text))
+                            showWordContextMenu = false
+                        })
+                        DropdownMenuItem(text = { Text("Potong seluruh teks") }, onClick = {
+                            clipboardManager.setText(androidx.compose.ui.text.AnnotatedString(text))
+                            changeText("")
+                            showWordContextMenu = false
+                        }, enabled = text.isNotEmpty())
+                        DropdownMenuItem(text = { Text("Tempel di akhir dokumen") }, onClick = {
+                            clipboardManager.getText()?.text?.let { if (it.isNotEmpty()) changeText(text + it) }
+                            showWordContextMenu = false
+                        })
+                        DropdownMenuItem(text = { Text(if (bold) "Nonaktifkan Tebal" else "Tebal") }, onClick = {
+                            onBoldChange(!bold); showWordContextMenu = false
+                        })
+                        DropdownMenuItem(text = { Text(if (italic) "Nonaktifkan Miring" else "Miring") }, onClick = {
+                            onItalicChange(!italic); showWordContextMenu = false
+                        })
+                        DropdownMenuItem(text = { Text(if (underline) "Nonaktifkan Garis Bawah" else "Garis Bawah") }, onClick = {
+                            onUnderlineChange(!underline); showWordContextMenu = false
+                        })
+                        DropdownMenuItem(text = { Text("Perbesar font") }, onClick = {
+                            onFontSizeChange((fontSize + 1).coerceAtMost(36)); showWordContextMenu = false
+                        })
+                        DropdownMenuItem(text = { Text("Perkecil font") }, onClick = {
+                            onFontSizeChange((fontSize - 1).coerceAtLeast(6)); showWordContextMenu = false
+                        })
+                        DropdownMenuItem(text = { Text("Rata kiri") }, onClick = { onParagraphAlignmentChange("left"); showWordContextMenu = false })
+                        DropdownMenuItem(text = { Text("Rata tengah") }, onClick = { onParagraphAlignmentChange("center"); showWordContextMenu = false })
+                        DropdownMenuItem(text = { Text("Rata kanan") }, onClick = { onParagraphAlignmentChange("right"); showWordContextMenu = false })
+                        DropdownMenuItem(text = { Text("Rata kiri-kanan") }, onClick = { onParagraphAlignmentChange("both"); showWordContextMenu = false })
+                        DropdownMenuItem(text = { Text("Sisipkan gambar") }, onClick = { onInsertImage(); showWordContextMenu = false })
+                        DropdownMenuItem(text = { Text("Simpan dokumen") }, onClick = { onSaveDocx(); showWordContextMenu = false })
+                    }
                     if (table != null) {
                         Column(
                             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
