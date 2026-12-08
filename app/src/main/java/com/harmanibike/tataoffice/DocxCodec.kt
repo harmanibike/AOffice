@@ -85,19 +85,19 @@ object DocxCodec {
             }
             val imageParagraphs = images.mapIndexed { index, image ->
                 val ext = if (image.mimeType.equals("image/png", true)) "png" else "jpg"
-                val relId = "rId\${index + 1}"
+                val relId = "rId${index + 1}"
                 val options = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 android.graphics.BitmapFactory.decodeByteArray(image.bytes, 0, image.bytes.size, options)
                 val imageWidth = options.outWidth.takeIf { it > 0 } ?: 1
                 val imageHeight = options.outHeight.takeIf { it > 0 } ?: 1
                 val cx = 5_000_000L
                 val cy = (cx * imageHeight / imageWidth).coerceIn(500_000L, 7_500_000L)
-                add(zip, "word/media/image\${index + 1}.$ext", image.bytes)
+                add(zip, "word/media/image${index + 1}.$ext", image.bytes)
                 """<w:p><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">
-<wp:extent cx="$cx" cy="$cy"/><wp:docPr id="\${index + 1}" name="Gambar \${index + 1}"/>
+<wp:extent cx="$cx" cy="$cy"/><wp:docPr id="${index + 1}" name="Gambar ${index + 1}"/>
 <wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>
 <a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">
-<pic:pic><pic:nvPicPr><pic:cNvPr id="\${index + 1}" name="Gambar \${index + 1}"/><pic:cNvPicPr/></pic:nvPicPr>
+<pic:pic><pic:nvPicPr><pic:cNvPr id="${index + 1}" name="Gambar ${index + 1}"/><pic:cNvPicPr/></pic:nvPicPr>
 <pic:blipFill><a:blip r:embed="$relId"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>
 <pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="$cx" cy="$cy"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic>
 </a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>"""
@@ -109,7 +109,7 @@ object DocxCodec {
                 append("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">""")
                 images.forEachIndexed { index, image ->
                     val ext = if (image.mimeType.equals("image/png", true)) "png" else "jpg"
-                    append("""<Relationship Id="rId\${index + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image\${index + 1}.$ext"/>""")
+                    append("""<Relationship Id="rId${index + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image${index + 1}.$ext"/>""")
                 }
                 append("</Relationships>")
             }
