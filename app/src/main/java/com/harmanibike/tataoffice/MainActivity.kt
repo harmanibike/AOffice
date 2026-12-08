@@ -149,6 +149,9 @@ private fun AOfficeApp() {
     var writerColumnCount by remember { mutableIntStateOf(1) }
     var writerBold by remember { mutableStateOf(false) }
     var writerItalic by remember { mutableStateOf(false) }
+    var writerUnderline by remember { mutableStateOf(false) }
+    var writerParagraphAlignment by remember { mutableStateOf("left") }
+    var writerLineSpacing by remember { mutableStateOf(1.15f) }
     var writerFontSize by remember { mutableIntStateOf(12) }
     var writerFontFamily by remember { mutableStateOf("Arial") }
     var writerMarginMm by remember { mutableIntStateOf(25) }
@@ -283,7 +286,8 @@ private fun AOfficeApp() {
                 }
                 context.contentResolver.openOutputStream(uri, "wt")?.use {
                     it.write(DocxCodec.write(writerText, writerBold, writerItalic, writerFontSize,
-                        writerMarginMm, writerFontFamily, embeddedImages, writerImageLayout, writerColumnCount))
+                        writerMarginMm, writerFontFamily, embeddedImages, writerImageLayout, writerColumnCount,
+                        writerUnderline, writerParagraphAlignment, writerLineSpacing))
                 } ?: error("Tidak dapat membuka lokasi penyimpanan")
                 writerFileName = queryDisplayName(context, uri)
                 draftPrefs.edit().remove("writer_text").remove("writer_name").apply()
@@ -607,6 +611,9 @@ private fun AOfficeApp() {
                 status = statusMessage,
                 bold = writerBold,
                 italic = writerItalic,
+                underline = writerUnderline,
+                paragraphAlignment = writerParagraphAlignment,
+                lineSpacing = writerLineSpacing,
                 fontSize = writerFontSize,
                 fontFamilyName = writerFontFamily,
                 marginMm = writerMarginMm,
@@ -620,6 +627,9 @@ private fun AOfficeApp() {
                 onMarginChange = { writerMarginMm = it },
                 onBoldChange = { writerBold = it },
                 onItalicChange = { writerItalic = it },
+                onUnderlineChange = { writerUnderline = it },
+                onParagraphAlignmentChange = { writerParagraphAlignment = it },
+                onLineSpacingChange = { writerLineSpacing = it },
                 onFontSizeChange = { writerFontSize = it },
                 onFontFamilyChange = { writerFontFamily = it },
                 onTextChange = { writerText = it },
@@ -1767,6 +1777,9 @@ private fun WriterScreen(
     status: String,
     bold: Boolean,
     italic: Boolean,
+    underline: Boolean,
+    paragraphAlignment: String,
+    lineSpacing: Float,
     fontSize: Int,
     fontFamilyName: String,
     marginMm: Int,
@@ -1780,6 +1793,9 @@ private fun WriterScreen(
     onMarginChange: (Int) -> Unit,
     onBoldChange: (Boolean) -> Unit,
     onItalicChange: (Boolean) -> Unit,
+    onUnderlineChange: (Boolean) -> Unit,
+    onParagraphAlignmentChange: (String) -> Unit,
+    onLineSpacingChange: (Float) -> Unit,
     onFontSizeChange: (Int) -> Unit,
     onFontFamilyChange: (String) -> Unit,
     onTextChange: (String) -> Unit,
@@ -1880,6 +1896,8 @@ private fun WriterScreen(
             else OutlinedButton(onClick = { onBoldChange(true) }) { Text("B") }
             if (italic) Button(onClick = { onItalicChange(false) }) { Text("I") }
             else OutlinedButton(onClick = { onItalicChange(true) }) { Text("I") }
+            if (underline) Button(onClick = { onUnderlineChange(false) }) { Text("U̲") }
+            else OutlinedButton(onClick = { onUnderlineChange(true) }) { Text("U̲") }
             OutlinedButton(onClick = { onFontSizeChange((fontSize - 1).coerceAtLeast(8)) }) { Text("A−") }
             Text("$fontSize pt", modifier = Modifier.padding(top = 12.dp))
             OutlinedButton(onClick = { onFontSizeChange((fontSize + 1).coerceAtMost(36)) }) { Text("A+") }
@@ -1889,6 +1907,22 @@ private fun WriterScreen(
             listOf("Arial", "Aptos", "Aptos Display", "Calibri", "Cambria", "Candara", "Times New Roman", "Georgia", "Garamond", "Palatino Linotype", "Verdana", "Tahoma", "Trebuchet MS", "Segoe UI", "Arial Narrow", "Roboto", "Noto Sans", "Consolas", "Courier New", "Impact", "Comic Sans MS").forEach { family ->
                 if (fontFamilyName == family) Button(onClick = { onFontFamilyChange(family) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 5.dp)) { Text(family, fontSize = 11.sp, maxLines = 1) }
                 else OutlinedButton(onClick = { onFontFamilyChange(family) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 5.dp)) { Text(family, fontSize = 11.sp, maxLines = 1) }
+            }
+        }
+        if (writerRibbonTab == "Home") {
+            Text("Perataan paragraf", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+            Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("left" to "Kiri", "center" to "Tengah", "right" to "Kanan", "both" to "Rata kiri-kanan").forEach { (value, label) ->
+                    if (paragraphAlignment == value) Button(onClick = { onParagraphAlignmentChange(value) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 9.dp, vertical = 5.dp)) { Text(label, fontSize = 11.sp) }
+                    else OutlinedButton(onClick = { onParagraphAlignmentChange(value) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 9.dp, vertical = 5.dp)) { Text(label, fontSize = 11.sp) }
+                }
+            }
+            Text("Jarak baris", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(1.0f to "1,0", 1.15f to "1,15", 1.5f to "1,5", 2.0f to "2,0").forEach { (value, label) ->
+                    if (lineSpacing == value) Button(onClick = { onLineSpacingChange(value) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 5.dp)) { Text(label) }
+                    else OutlinedButton(onClick = { onLineSpacingChange(value) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 5.dp)) { Text(label) }
+                }
             }
         }
         if (writerRibbonTab == "Layout") {
@@ -1969,11 +2003,18 @@ private fun WriterScreen(
                             fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
                             fontStyle = if (italic) androidx.compose.ui.text.font.FontStyle.Italic
                                 else androidx.compose.ui.text.font.FontStyle.Normal,
+                            textDecoration = if (underline) androidx.compose.ui.text.style.TextDecoration.Underline else androidx.compose.ui.text.style.TextDecoration.None,
+                            textAlign = when (paragraphAlignment) {
+                                "center" -> androidx.compose.ui.text.style.TextAlign.Center
+                                "right" -> androidx.compose.ui.text.style.TextAlign.End
+                                "both" -> androidx.compose.ui.text.style.TextAlign.Justify
+                                else -> androidx.compose.ui.text.style.TextAlign.Start
+                            },
                             fontFamily = FontFamily(android.graphics.Typeface.create(
                                 fontFamilyName,
                                 android.graphics.Typeface.NORMAL
                             )),
-                            lineHeight = (fontSize * 1.05f).sp
+                            lineHeight = (fontSize * lineSpacing).sp
                         ),
                         decorationBox = { innerTextField ->
                             Box {
