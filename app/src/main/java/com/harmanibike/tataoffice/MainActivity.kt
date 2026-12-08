@@ -36,6 +36,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
@@ -1818,6 +1820,7 @@ private fun Modifier.physicalKeyboardAware(): Modifier = composed {
         }
     }
     this.onFocusChanged { focused = it.isFocused }
+        .pointerHoverIcon(PointerIcon.Text)
 }
 
 @Composable
@@ -2256,7 +2259,7 @@ private fun WriterScreen(
                     BasicTextField(
                         value = text,
                         onValueChange = { changeText(it) },
-                        modifier = Modifier.weight(1f).fillMaxWidth().onFocusChanged { focus ->
+                        modifier = Modifier.weight(1f).fillMaxWidth().pointerHoverIcon(PointerIcon.Text).onFocusChanged { focus ->
                             editorHasFocus = focus.isFocused
                             if (focus.isFocused && hasPhysicalKeyboard) softwareKeyboard?.hide()
                         },
