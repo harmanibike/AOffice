@@ -16,6 +16,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusable
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import android.view.MotionEvent
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.input.pointer.pointerInteropFilter
@@ -71,7 +78,7 @@ object PptxCodec {
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun SlidesStudioScreen(slides: List<OfficeSlide>, onSlidesChange: (List<OfficeSlide>) -> Unit, onExport: (SlideTheme) -> Unit, onBack: () -> Unit) {
+fun SlidesStudioScreen(slides: List<OfficeSlide>, onSlidesChange: (List<OfficeSlide>) -> Unit, onExport: (SlideTheme) -> Unit, onPrint: () -> Unit, onBack: () -> Unit) {
     var selected by remember { mutableIntStateOf(0) }
     var ribbonTab by remember { mutableStateOf("Home") }
     var selectedTheme by remember { mutableStateOf(slideThemes.first()) }
@@ -79,7 +86,11 @@ fun SlidesStudioScreen(slides: List<OfficeSlide>, onSlidesChange: (List<OfficeSl
     val screenWidthDp = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
     val wideWorkspace = screenWidthDp >= 700
     val accent = Color(0xFFD65A31)
-    Column(Modifier.fillMaxSize().background(Color(0xFFF3F4F6))
+    Column(Modifier.fillMaxSize().focusable().onPreviewKeyEvent { event ->
+        if (event.type == KeyEventType.KeyDown && event.isCtrlPressed && event.key == Key.P) { onPrint(); true }
+        else if (event.type == KeyEventType.KeyDown && event.key == Key.Home) { /* keep editor focus */ false }
+        else false
+    }.background(Color(0xFFF3F4F6))
         .padding(horizontal = if (wideWorkspace) 20.dp else 8.dp, vertical = if (wideWorkspace) 12.dp else 6.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Surface(color = Color.White, shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, Color(0xFFE1E4E8))) {
