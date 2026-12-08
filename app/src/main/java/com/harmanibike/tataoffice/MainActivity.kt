@@ -748,7 +748,7 @@ private fun AOfficeApp() {
                         Text(statusMessage, Modifier.padding(12.dp), color = MaterialTheme.colorScheme.onSecondaryContainer, fontSize = 13.sp)
                     }
                 }
-                Text("AOffice ${0.6.2} • Bekerja offline • File tersimpan di perangkat",
+                Text("AOffice 0.6.2 • Bekerja offline • File tersimpan di perangkat",
                     color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
             }
         }
