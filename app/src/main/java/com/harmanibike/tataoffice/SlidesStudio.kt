@@ -16,6 +16,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import android.view.MotionEvent
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -66,6 +69,7 @@ object PptxCodec {
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun SlidesStudioScreen(slides: List<OfficeSlide>, onSlidesChange: (List<OfficeSlide>) -> Unit, onExport: (SlideTheme) -> Unit, onBack: () -> Unit) {
     var selected by remember { mutableIntStateOf(0) }
@@ -110,12 +114,44 @@ fun SlidesStudioScreen(slides: List<OfficeSlide>, onSlidesChange: (List<OfficeSl
                     border = BorderStroke(1.dp, Color(0xFFE1E4E8))) {
                     LazyColumn(Modifier.padding(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         itemsIndexed(slides) { i, slide ->
-                            Surface(Modifier.fillMaxWidth().clickable { selected = i },
+                            var showSlideContextMenu by remember(i) { mutableStateOf(false) }
+                            Surface(Modifier.fillMaxWidth()
+                                .clickable { selected = i }
+                                .pointerInteropFilter { event ->
+                                    if (event.action == MotionEvent.ACTION_DOWN &&
+                                        event.buttonState and MotionEvent.BUTTON_SECONDARY != 0) {
+                                        selected = i
+                                        showSlideContextMenu = true
+                                        true
+                                    } else false
+                                },
                                 color = if (i == selected) Color(0xFFFFE9E1) else Color(0xFFF7F7F7),
                                 shape = RoundedCornerShape(5.dp), border = BorderStroke(0.5.dp, if (i == selected) accent else Color(0xFFE2E2E2))) {
                                 Column(Modifier.padding(5.dp)) {
                                     Text("${i + 1}", fontSize = 9.sp, color = Color.Gray)
                                     Text(slide.title.ifBlank { "Slide ${i + 1}" }, fontSize = 10.sp, maxLines = 2)
+                                    DropdownMenu(expanded = showSlideContextMenu, onDismissRequest = { showSlideContextMenu = false }) {
+                                        DropdownMenuItem(text = { Text("Duplikat slide") }, onClick = {
+                                            onSlidesChange(slides.toMutableList().apply { add(i + 1, slide.copy(title = slide.title + " (Salinan)")) })
+                                            selected = i + 1
+                                            showSlideContextMenu = false
+                                        })
+                                        DropdownMenuItem(text = { Text("Pindahkan ke atas") }, enabled = i > 0, onClick = {
+                                            onSlidesChange(slides.toMutableList().apply { add(i - 1, removeAt(i)) })
+                                            selected = i - 1
+                                            showSlideContextMenu = false
+                                        })
+                                        DropdownMenuItem(text = { Text("Pindahkan ke bawah") }, enabled = i < slides.lastIndex, onClick = {
+                                            onSlidesChange(slides.toMutableList().apply { add(i + 1, removeAt(i)) })
+                                            selected = i + 1
+                                            showSlideContextMenu = false
+                                        })
+                                        DropdownMenuItem(text = { Text("Hapus slide") }, enabled = slides.size > 1, onClick = {
+                                            onSlidesChange(slides.filterIndexed { index, _ -> index != i })
+                                            selected = (i - 1).coerceAtLeast(0)
+                                            showSlideContextMenu = false
+                                        })
+                                    }
                                 }
                             }
                         }
