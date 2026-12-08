@@ -2094,11 +2094,19 @@ private fun WriterScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text("Pratinjau halaman", fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("LEMBAR DOKUMEN", fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, letterSpacing = 0.7.sp)
+                Text("A4 • ${marginMm} mm", fontSize = 10.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             Surface(
-                modifier = Modifier.fillMaxWidth(if (wideWorkspace) 0.72f else 1f)
-                    .align(if (wideWorkspace) androidx.compose.ui.Alignment.CenterHorizontally else androidx.compose.ui.Alignment.Start)
+                modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth(if (wideWorkspace) 0.72f else 1f)
+                    .align(androidx.compose.ui.Alignment.CenterHorizontally)
                     .aspectRatio(210f / 297f)
                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(2.dp)),
                 color = Color.White,
@@ -2183,7 +2191,7 @@ private fun WriterScreen(
                             }
                         }
                     }
-                    Text("A4 • Margin ${marginMm} mm", fontSize = 7.sp,
+                    Text("Halaman 1", fontSize = 7.sp,
                         color = Color(0xFF888888), modifier = Modifier.align(androidx.compose.ui.Alignment.End))
                 }
             }
