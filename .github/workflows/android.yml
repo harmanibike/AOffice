@@ -2,7 +2,7 @@ name: AOffice Android Build
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, feature/office-ribbon-polish ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
