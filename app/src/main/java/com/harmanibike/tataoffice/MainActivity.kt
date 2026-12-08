@@ -1817,6 +1817,7 @@ private fun WriterScreen(
     var writerRibbonTab by remember { mutableStateOf("Home") }
     var showWriterMenu by remember { mutableStateOf(false) }
     var pageZoom by remember { mutableStateOf(1f) }
+    var editorLineCount by remember(fileName) { mutableIntStateOf(1) }
     var findStatus by remember { mutableStateOf("") }
     // Keep undo history isolated per document; switching files must not reuse the previous document's edits.
     val history = remember(fileName) { mutableStateListOf(text) }
@@ -1833,6 +1834,15 @@ private fun WriterScreen(
     val canRedo = historyIndex < history.lastIndex
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
     val wideWorkspace = screenWidthDp >= 840
+    val pageWidthDp = ((if (wideWorkspace) (screenWidthDp * 0.72f).coerceAtMost(680f)
+        else (screenWidthDp - 40f).coerceAtLeast(260f)) * pageZoom)
+    val pageHeightDp = pageWidthDp * 297f / 210f
+    val lineHeightDp = with(androidx.compose.ui.platform.LocalDensity.current) {
+        (fontSize * lineSpacing).sp.toDp().value.coerceAtLeast(8f)
+    }
+    val pageLineCapacity = ((pageHeightDp - marginMm * 1.56f - 22f) / lineHeightDp)
+        .toInt().coerceAtLeast(1)
+    val pageCount = ((editorLineCount + pageLineCapacity - 1) / pageLineCapacity).coerceAtLeast(1)
     val wordCount = text.trim().split(Regex("\\s+")).count { it.isNotBlank() }
     Column(
         modifier = Modifier.fillMaxSize().imePadding().background(Color(0xFFF4F6F8))
@@ -2132,12 +2142,9 @@ private fun WriterScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Surface(
-                modifier = Modifier.width(
-                    ((if (wideWorkspace) (screenWidthDp * 0.72f).coerceAtMost(680f)
-                        else (screenWidthDp - 40f).coerceAtLeast(260f)) * pageZoom).dp
-                )
+                modifier = Modifier.width(pageWidthDp.dp)
+                    .height((pageHeightDp * pageCount + 10f * (pageCount - 1)).dp)
                     .align(androidx.compose.ui.Alignment.CenterHorizontally)
-                    .aspectRatio(210f / 297f)
                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(2.dp)),
                 color = Color.White,
                 shadowElevation = 2.dp,
@@ -2158,6 +2165,7 @@ private fun WriterScreen(
                         value = text,
                         onValueChange = { changeText(it) },
                         modifier = Modifier.weight(1f).fillMaxWidth(),
+                        onTextLayout = { layout -> editorLineCount = layout.lineCount.coerceAtLeast(1) },
                         textStyle = MaterialTheme.typography.bodySmall.copy(
                             color = Color(0xFF202124),
                             fontSize = (fontSize * 0.72f).sp,
@@ -2221,7 +2229,7 @@ private fun WriterScreen(
                             }
                         }
                     }
-                    Text("Halaman 1", fontSize = 7.sp,
+                    Text("Halaman 1 dari $pageCount", fontSize = 7.sp,
                         color = Color(0xFF888888), modifier = Modifier.align(androidx.compose.ui.Alignment.End))
                 }
             }
