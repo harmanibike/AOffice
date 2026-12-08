@@ -98,7 +98,7 @@ import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.focus.focusable
+import androidx.compose.foundation.focusable
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.TextFieldValue
@@ -2753,7 +2753,7 @@ private fun PdfReaderScreen(uri: Uri, fileName: String, onBack: () -> Unit) {
                     pageBitmap?.let { bitmap -> printPdfPage(context, fileName, pageIndex + 1, bitmap) }
                     true
                 } else if (event.type == KeyEventType.KeyDown && event.key == Key.Home) { pageIndex = 0; true }
-                else if (event.type == KeyEventType.KeyDown && event.key == Key.End) { pageIndex = (pageCount - 1).coerceAtLeast(0); true }
+                else if (event.type == KeyEventType.KeyDown && event.key == Key.MoveEnd) { pageIndex = (pageCount - 1).coerceAtLeast(0); true }
                 else if (event.type == KeyEventType.KeyDown && event.key == Key.PageDown) { pageIndex = (pageIndex + 1).coerceAtMost(pageCount - 1); true }
                 else if (event.type == KeyEventType.KeyDown && event.key == Key.PageUp) { pageIndex = (pageIndex - 1).coerceAtLeast(0); true }
                 else false
