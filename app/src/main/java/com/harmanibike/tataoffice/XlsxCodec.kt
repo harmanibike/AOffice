@@ -315,7 +315,17 @@ object XlsxCodec {
 
     private fun columnIndex(name: String): Int { var n = 0; name.forEach { n = n * 26 + (it - 'A' + 1) }; return n }
     private fun columnName(index: Int): String { var n = index; val out = StringBuilder(); while (n > 0) { val r = (n - 1) % 26; out.append(('A'.code + r).toChar()); n = (n - 1) / 26 }; return out.reverse().toString() }
-    private fun decode(s: String) = s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&")
+    private fun decode(s: String): String {
+        val numericDecoded = Regex("""&#(x[0-9A-Fa-f]+|[0-9]+);""").replace(s) { match ->
+            val token = match.groupValues[1]
+            val codePoint = if (token.startsWith("x", ignoreCase = true)) token.drop(1).toIntOrNull(16)
+                else token.toIntOrNull()
+            if (codePoint != null && Character.isValidCodePoint(codePoint)) String(Character.toChars(codePoint))
+            else match.value
+        }
+        return numericDecoded.replace("&lt;", "<").replace("&gt;", ">")
+            .replace("&quot;", "\\\"").replace("&apos;", "'").replace("&amp;", "&")
+    }
     private fun escape(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&apos;")
     private fun add(zip: ZipOutputStream, name: String, value: String) { zip.putNextEntry(ZipEntry(name)); zip.write(value.toByteArray(Charsets.UTF_8)); zip.closeEntry() }
 }
