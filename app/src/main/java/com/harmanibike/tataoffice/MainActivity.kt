@@ -525,6 +525,7 @@ private fun AOfficeApp() {
                                 draftPrefs.edit().remove("writer_text").remove("writer_name").apply()
                                 recoveredDraft = ""
                                 writerText = ""
+                                writerTable = null
                                 writerBold = false
                                 writerItalic = false
                                 writerFontSize = 12
@@ -732,7 +733,7 @@ private fun AOfficeApp() {
                 if (screenWidthDp >= 840) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         OfficeToolCard("W", "Word", "Dokumen • DOCX / TXT", Modifier.weight(1f), onClick = {
-                            writerText = ""; writerBold = false; writerItalic = false; writerFontSize = 12; writerFontFamily = "Arial"; writerMarginMm = 25
+                            writerText = ""; writerTable = null; writerBold = false; writerItalic = false; writerFontSize = 12; writerFontFamily = "Arial"; writerMarginMm = 25
                             writerFileName = "Dokumen Baru.txt"; statusMessage = ""; showWriter = true
                         })
                         OfficeToolCard("X", "Excel", "Spreadsheet • XLSX / CSV", Modifier.weight(1f), onClick = {
