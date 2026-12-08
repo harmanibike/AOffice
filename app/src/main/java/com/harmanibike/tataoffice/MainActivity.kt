@@ -1910,6 +1910,37 @@ private fun WriterScreen(
             }
         }
         if (writerRibbonTab == "Home") {
+            Text("Daftar", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+            Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedButton(onClick = {
+                    val lines = text.split("\\n")
+                    val hasBullets = lines.filter { it.isNotBlank() }.all { it.trimStart().startsWith("• ") }
+                    val updated = lines.map { line ->
+                        if (line.isBlank()) line
+                        else if (hasBullets) line.replaceFirst(Regex("^\\\\s*•\\\\s?"), "")
+                        else line.replaceFirst(Regex("^\\\\s*(?:•\\\\s?|\\\\d+[.)]\\\\s+)"), "").let { "• $it" }
+                    }.joinToString("\\n")
+                    changeText(updated)
+                }) { Text("• Bullet") }
+                OutlinedButton(onClick = {
+                    val lines = text.split("\\n")
+                    val nonEmpty = lines.filter { it.isNotBlank() }
+                    val hasNumbers = nonEmpty.isNotEmpty() && nonEmpty.all { Regex("^\\\\s*\\\\d+[.)]\\\\s+").containsMatchIn(it) }
+                    var number = 0
+                    val updated = lines.map { line ->
+                        if (line.isBlank()) line
+                        else if (hasNumbers) line.replaceFirst(Regex("^\\\\s*\\\\d+[.)]\\\\s+"), "")
+                        else {
+                            number += 1
+                            val clean = line.replaceFirst(Regex("^\\\\s*(?:•\\\\s?|\\\\d+[.)]\\\\s+)"), "")
+                            "$number. $clean"
+                        }
+                    }.joinToString("\\n")
+                    changeText(updated)
+                }) { Text("1. Numbering") }
+            }
+            Text("Daftar diterapkan pada semua baris berisi teks.", fontSize = 10.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("Perataan paragraf", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
             Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("left" to "Kiri", "center" to "Tengah", "right" to "Kanan", "both" to "Rata kiri-kanan").forEach { (value, label) ->
