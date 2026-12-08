@@ -2502,6 +2502,7 @@ private fun PdfReaderScreen(uri: Uri, fileName: String, onBack: () -> Unit) {
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
     val wideWorkspace = screenWidthDp >= 840
     LaunchedEffect(pageIndex) { pageInput = (pageIndex + 1).toString() }
+    var showPdfContextMenu by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier.fillMaxSize().background(Color(0xFFF3F5F8))
@@ -2583,7 +2584,14 @@ private fun PdfReaderScreen(uri: Uri, fileName: String, onBack: () -> Unit) {
         ) {
             if (pageBitmap != null) {
                 Box(
-                    modifier = Modifier.fillMaxSize().padding(if (wideWorkspace) 18.dp else 7.dp),
+                    modifier = Modifier.fillMaxSize().padding(if (wideWorkspace) 18.dp else 7.dp)
+                        .pointerInteropFilter { event ->
+                            if (event.action == MotionEvent.ACTION_DOWN &&
+                                event.buttonState and MotionEvent.BUTTON_SECONDARY != 0) {
+                                showPdfContextMenu = true
+                                true
+                            } else false
+                        },
                     contentAlignment = androidx.compose.ui.Alignment.Center
                 ) {
                     Surface(
@@ -2599,6 +2607,20 @@ private fun PdfReaderScreen(uri: Uri, fileName: String, onBack: () -> Unit) {
                             modifier = Modifier.fillMaxSize(),
                             contentScale = androidx.compose.ui.layout.ContentScale.Fit
                         )
+                    }
+                    DropdownMenu(expanded = showPdfContextMenu, onDismissRequest = { showPdfContextMenu = false }) {
+                        DropdownMenuItem(text = { Text("Halaman pertama") }, onClick = {
+                            pageIndex = 0; showPdfContextMenu = false
+                        }, enabled = pageCount > 0 && pageIndex != 0)
+                        DropdownMenuItem(text = { Text("Halaman sebelumnya") }, onClick = {
+                            pageIndex = (pageIndex - 1).coerceAtLeast(0); showPdfContextMenu = false
+                        }, enabled = pageIndex > 0)
+                        DropdownMenuItem(text = { Text("Halaman berikutnya") }, onClick = {
+                            pageIndex = (pageIndex + 1).coerceAtMost(pageCount - 1); showPdfContextMenu = false
+                        }, enabled = pageCount > 0 && pageIndex < pageCount - 1)
+                        DropdownMenuItem(text = { Text("Halaman terakhir") }, onClick = {
+                            pageIndex = (pageCount - 1).coerceAtLeast(0); showPdfContextMenu = false
+                        }, enabled = pageCount > 0 && pageIndex != pageCount - 1)
                     }
                 }
             } else {
