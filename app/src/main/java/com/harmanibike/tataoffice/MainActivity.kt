@@ -74,6 +74,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -1246,7 +1247,7 @@ private fun SheetsScreen(
                     border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD9DEE5))) {
                     Column(Modifier.padding(10.dp)) {
                         OutlinedTextField(value = renameValue, onValueChange = { renameValue = it.take(31) },
-                            modifier = Modifier.width(190.dp), singleLine = true, label = { Text("Nama lembar") })
+                            modifier = Modifier.width(190.dp).physicalKeyboardAware(), singleLine = true, label = { Text("Nama lembar") })
                         OutlinedButton(onClick = {
                             val clean = renameValue.trim().ifBlank { active.name }.replace(Regex("[\\\\/?*\\[\\]:]"), "_")
                             tabs = tabs.mapIndexed { index, tab -> if (index == activeTab) tab.copy(name = clean) else tab }
@@ -1285,7 +1286,7 @@ private fun SheetsScreen(
                 OutlinedTextField(
                     value = mergeRangeText,
                     onValueChange = { mergeRangeText = it.uppercase().filter { ch -> ch.isLetterOrDigit() || ch == ':' }.take(24) },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().physicalKeyboardAware(),
                     singleLine = true,
                     label = { Text("Rentang gabung sel (contoh A1:B2)") }
                 )
@@ -1312,7 +1313,7 @@ private fun SheetsScreen(
                     Column(Modifier.padding(10.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                             OutlinedTextField(value = searchText, onValueChange = { searchText = it },
-                                modifier = Modifier.width(180.dp), singleLine = true, label = { Text("Cari data") })
+                                modifier = Modifier.width(180.dp).physicalKeyboardAware(), singleLine = true, label = { Text("Cari data") })
                             OutlinedButton(onClick = {
                                 val found = gridRows.withIndex().firstNotNullOfOrNull { (r, row) ->
                                     val col = row.indexOfFirst { it.contains(searchText, ignoreCase = true) }
@@ -1334,7 +1335,7 @@ private fun SheetsScreen(
                     Column(Modifier.padding(10.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                             OutlinedTextField(value = replaceText, onValueChange = { replaceText = it },
-                                modifier = Modifier.width(160.dp), singleLine = true, label = { Text("Ganti dengan") })
+                                modifier = Modifier.width(160.dp).physicalKeyboardAware(), singleLine = true, label = { Text("Ganti dengan") })
                             OutlinedButton(onClick = {
                                 if (searchText.isNotBlank()) replaceActive(newRows = gridRows.map { row ->
                                     row.map { it.replace(searchText, replaceText, ignoreCase = true) }
@@ -1351,7 +1352,7 @@ private fun SheetsScreen(
             Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 OutlinedTextField(value = searchText, onValueChange = { searchText = it },
-                    modifier = Modifier.width(145.dp), singleLine = true, label = { Text("Cari") })
+                    modifier = Modifier.width(145.dp).physicalKeyboardAware(), singleLine = true, label = { Text("Cari") })
                 OutlinedButton(onClick = {
                     val found = gridRows.withIndex().firstNotNullOfOrNull { (r, row) ->
                         val col = row.indexOfFirst { it.contains(searchText, ignoreCase = true) }
@@ -1360,7 +1361,7 @@ private fun SheetsScreen(
                     found?.let { selectedRow = it.first; selectedColumn = it.second }
                 }, enabled = searchText.isNotBlank()) { Text("Temukan") }
                 OutlinedTextField(value = replaceText, onValueChange = { replaceText = it },
-                    modifier = Modifier.width(130.dp), singleLine = true, label = { Text("Ganti") })
+                    modifier = Modifier.width(130.dp).physicalKeyboardAware(), singleLine = true, label = { Text("Ganti") })
                 OutlinedButton(onClick = {
                     if (searchText.isNotBlank()) replaceActive(newRows = gridRows.map { row ->
                         row.map { it.replace(searchText, replaceText, ignoreCase = true) }
@@ -1509,7 +1510,7 @@ private fun SheetsScreen(
                                     textStyle = MaterialTheme.typography.bodySmall.copy(
                                         color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp
                                     ),
-                                    modifier = Modifier.fillMaxWidth().heightIn(min = (rowHeight - 4.dp), max = 176.dp).onFocusChanged { focus ->
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = (rowHeight - 4.dp), max = 176.dp).physicalKeyboardAware().onFocusChanged { focus ->
                                         if (focus.isFocused) { selectedRow = rowIndex; selectedColumn = cellColumnIndex }
                                     }
                                 )
@@ -1541,7 +1542,7 @@ private fun SheetsScreen(
                     OutlinedTextField(
                         value = selectedValue,
                         onValueChange = { updateCell(selectedRow, selectedColumn, it) },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).physicalKeyboardAware(),
                         singleLine = true,
                         placeholder = { Text("Masukkan teks atau rumus", maxLines = 1) },
                         textStyle = MaterialTheme.typography.bodyMedium
@@ -1610,7 +1611,7 @@ private fun SheetsScreen(
         if (ribbonTab == "Insert") {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 OutlinedTextField(value = renameValue, onValueChange = { renameValue = it.take(31) },
-                    modifier = Modifier.weight(1f), singleLine = true, label = { Text("Nama sheet aktif") })
+                    modifier = Modifier.weight(1f).physicalKeyboardAware(), singleLine = true, label = { Text("Nama sheet aktif") })
                 OutlinedButton(onClick = {
                     val clean = renameValue.trim().ifBlank { active.name }.replace(Regex("[\\\\/?*\\[\\]:]"), "_")
                     tabs = tabs.mapIndexed { index, tab -> if (index == activeTab) tab.copy(name = clean) else tab }
@@ -1782,6 +1783,43 @@ private fun sheetColumnName(index: Int): String {
 }
 
 @Composable
+private fun Modifier.physicalKeyboardAware(): Modifier = composed {
+    val context = LocalContext.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    var focused by remember { mutableStateOf(false) }
+    var physicalKeyboard by remember {
+        mutableStateOf(InputDevice.getDeviceIds().any { id ->
+            val device = InputDevice.getDevice(id)
+            device != null && !device.isVirtual &&
+                (device.sources and InputDevice.SOURCE_KEYBOARD) == InputDevice.SOURCE_KEYBOARD
+        })
+    }
+    DisposableEffect(context) {
+        val manager = context.getSystemService(Context.INPUT_SERVICE) as? InputManager
+        fun refresh() {
+            physicalKeyboard = InputDevice.getDeviceIds().any { id ->
+                val device = InputDevice.getDevice(id)
+                device != null && !device.isVirtual &&
+                    (device.sources and InputDevice.SOURCE_KEYBOARD) == InputDevice.SOURCE_KEYBOARD
+            }
+        }
+        val listener = object : InputManager.InputDeviceListener {
+            override fun onInputDeviceAdded(deviceId: Int) = refresh()
+            override fun onInputDeviceRemoved(deviceId: Int) = refresh()
+            override fun onInputDeviceChanged(deviceId: Int) = refresh()
+        }
+        refresh()
+        manager?.registerInputDeviceListener(listener, null)
+        onDispose { manager?.unregisterInputDeviceListener(listener) }
+    }
+    LaunchedEffect(physicalKeyboard, focused) {
+        if (focused) {
+            if (physicalKeyboard) keyboard?.hide() else keyboard?.show()
+        }
+    }
+    this.onFocusChanged { focused = it.isFocused }
+}
+
 private fun WriterScreen(
     fileName: String,
     text: String,
@@ -2083,9 +2121,9 @@ private fun WriterScreen(
         }
         if (showFindReplace) {
             OutlinedTextField(value = findText, onValueChange = { findText = it },
-                modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Cari teks") })
+                modifier = Modifier.fillMaxWidth().physicalKeyboardAware(), singleLine = true, label = { Text("Cari teks") })
             OutlinedTextField(value = replaceText, onValueChange = { replaceText = it },
-                modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Ganti dengan") })
+                modifier = Modifier.fillMaxWidth().physicalKeyboardAware(), singleLine = true, label = { Text("Ganti dengan") })
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = {
                     if (findText.isNotEmpty()) findStatus = "Ditemukan ${Regex(Regex.escape(findText), RegexOption.IGNORE_CASE).findAll(text).count()} kecocokan."
@@ -2251,7 +2289,7 @@ private fun WriterScreen(
                                                     updated[rowIndex][columnIndex] = value
                                                     onTableChange(DocxTable(updated.map { it.toList() }))
                                                 },
-                                                modifier = Modifier.padding(5.dp).fillMaxWidth(),
+                                                modifier = Modifier.padding(5.dp).fillMaxWidth().physicalKeyboardAware(),
                                                 textStyle = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF202124), fontSize = 9.sp),
                                                 decorationBox = { inner ->
                                                     Box {
@@ -2425,7 +2463,7 @@ private fun PdfReaderScreen(uri: Uri, fileName: String, onBack: () -> Unit) {
                 OutlinedTextField(
                     value = pageInput,
                     onValueChange = { value -> pageInput = value.filter { it.isDigit() }.take(6) },
-                    modifier = Modifier.width(76.dp),
+                    modifier = Modifier.width(76.dp).physicalKeyboardAware(),
                     singleLine = true,
                     textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.sp),
                     label = { Text("Nomor") }
