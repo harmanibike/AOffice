@@ -260,8 +260,29 @@ private fun AOfficeApp() {
     ) { uri ->
         if (uri != null) {
             try {
-                context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(DocxCodec.write(writerText, writerBold, writerItalic, writerFontSize, writerMarginMm, writerFontFamily)) }
-                    ?: error("Tidak dapat membuka lokasi penyimpanan")
+                val embeddedImages = writerImages.mapNotNull { imageUri ->
+                    runCatching {
+                        val sourceBytes = context.contentResolver.openInputStream(imageUri)?.use { it.readBytes() }
+                            ?: error("Gambar tidak dapat dibaca")
+                        val mime = context.contentResolver.getType(imageUri).orEmpty()
+                        if (mime.equals("image/png", true)) {
+                            DocxImage(sourceBytes, "image/png")
+                        } else {
+                            val bitmap = android.graphics.BitmapFactory.decodeByteArray(sourceBytes, 0, sourceBytes.size)
+                                ?: error("Format gambar tidak didukung")
+                            val compressed = java.io.ByteArrayOutputStream().use { output ->
+                                bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, output)
+                                output.toByteArray()
+                            }
+                            bitmap.recycle()
+                            DocxImage(compressed, "image/jpeg")
+                        }
+                    }.getOrElse { throw it }
+                }
+                context.contentResolver.openOutputStream(uri, "wt")?.use {
+                    it.write(DocxCodec.write(writerText, writerBold, writerItalic, writerFontSize,
+                        writerMarginMm, writerFontFamily, embeddedImages))
+                } ?: error("Tidak dapat membuka lokasi penyimpanan")
                 writerFileName = queryDisplayName(context, uri)
                 draftPrefs.edit().remove("writer_text").remove("writer_name").apply()
                 statusMessage = "Dokumen Word berhasil disimpan."
