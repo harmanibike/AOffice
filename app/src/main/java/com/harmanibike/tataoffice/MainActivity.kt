@@ -72,6 +72,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.text.NumberFormat
@@ -145,6 +146,7 @@ private fun AOfficeApp() {
     var writerBold by remember { mutableStateOf(false) }
     var writerItalic by remember { mutableStateOf(false) }
     var writerFontSize by remember { mutableIntStateOf(12) }
+    var writerFontFamily by remember { mutableStateOf("Arial") }
     var writerMarginMm by remember { mutableIntStateOf(25) }
     var writerFileName by remember { mutableStateOf("Dokumen Baru.txt") }
     var statusMessage by remember { mutableStateOf("") }
@@ -244,7 +246,7 @@ private fun AOfficeApp() {
     ) { uri ->
         if (uri != null) {
             try {
-                context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(DocxCodec.write(writerText, writerBold, writerItalic, writerFontSize, writerMarginMm)) }
+                context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(DocxCodec.write(writerText, writerBold, writerItalic, writerFontSize, writerMarginMm, writerFontFamily)) }
                     ?: error("Tidak dapat membuka lokasi penyimpanan")
                 writerFileName = queryDisplayName(context, uri)
                 draftPrefs.edit().remove("writer_text").remove("writer_name").apply()
@@ -484,6 +486,7 @@ private fun AOfficeApp() {
                                 writerBold = false
                                 writerItalic = false
                                 writerFontSize = 12
+                                writerFontFamily = "Arial"
                                 writerMarginMm = 25
                                 writerFileName = "Dokumen Baru.docx"
                                 statusMessage = ""
@@ -568,11 +571,13 @@ private fun AOfficeApp() {
                 bold = writerBold,
                 italic = writerItalic,
                 fontSize = writerFontSize,
+                fontFamilyName = writerFontFamily,
                 marginMm = writerMarginMm,
                 onMarginChange = { writerMarginMm = it },
                 onBoldChange = { writerBold = it },
                 onItalicChange = { writerItalic = it },
                 onFontSizeChange = { writerFontSize = it },
+                onFontFamilyChange = { writerFontFamily = it },
                 onTextChange = { writerText = it },
                 onSave = {
                     val suggested = if (writerFileName.endsWith(".txt", true)) writerFileName
@@ -670,7 +675,7 @@ private fun AOfficeApp() {
                 if (screenWidthDp >= 840) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         OfficeToolCard("W", "Word", "Dokumen • DOCX / TXT", Modifier.weight(1f), onClick = {
-                            writerText = ""; writerBold = false; writerItalic = false; writerFontSize = 12; writerMarginMm = 25
+                            writerText = ""; writerBold = false; writerItalic = false; writerFontSize = 12; writerFontFamily = "Arial"; writerMarginMm = 25
                             writerFileName = "Dokumen Baru.txt"; statusMessage = ""; showWriter = true
                         })
                         OfficeToolCard("X", "Excel", "Spreadsheet • XLSX / CSV", Modifier.weight(1f), onClick = {
@@ -1719,11 +1724,13 @@ private fun WriterScreen(
     bold: Boolean,
     italic: Boolean,
     fontSize: Int,
+    fontFamilyName: String,
     marginMm: Int,
     onMarginChange: (Int) -> Unit,
     onBoldChange: (Boolean) -> Unit,
     onItalicChange: (Boolean) -> Unit,
     onFontSizeChange: (Int) -> Unit,
+    onFontFamilyChange: (String) -> Unit,
     onTextChange: (String) -> Unit,
     onSave: () -> Unit,
     onSaveDocx: () -> Unit,
@@ -1815,6 +1822,13 @@ private fun WriterScreen(
             Text("$fontSize pt", modifier = Modifier.padding(top = 12.dp))
             OutlinedButton(onClick = { onFontSizeChange((fontSize + 1).coerceAtMost(36)) }) { Text("A+") }
         }
+        Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text("Font", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            listOf("Arial", "Calibri", "Times New Roman", "Georgia", "Verdana", "Courier New").forEach { family ->
+                if (fontFamilyName == family) Button(onClick = { onFontFamilyChange(family) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 5.dp)) { Text(family, fontSize = 11.sp, maxLines = 1) }
+                else OutlinedButton(onClick = { onFontFamilyChange(family) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 5.dp)) { Text(family, fontSize = 11.sp, maxLines = 1) }
+            }
+        }
         if (writerRibbonTab == "Layout") {
             Text("Margin halaman A4", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -1879,6 +1893,11 @@ private fun WriterScreen(
                             fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
                             fontStyle = if (italic) androidx.compose.ui.text.font.FontStyle.Italic
                                 else androidx.compose.ui.text.font.FontStyle.Normal,
+                            fontFamily = when (fontFamilyName) {
+                                "Times New Roman", "Georgia" -> FontFamily.Serif
+                                "Courier New" -> FontFamily.Monospace
+                                else -> FontFamily.SansSerif
+                            },
                             lineHeight = (fontSize * 1.05f).sp
                         ),
                         decorationBox = { innerTextField ->
