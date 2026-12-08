@@ -1824,7 +1824,7 @@ private fun WriterScreen(
         }
         Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Text("Font", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-            listOf("Arial", "Calibri", "Times New Roman", "Georgia", "Verdana", "Courier New").forEach { family ->
+            listOf("Arial", "Aptos", "Aptos Display", "Calibri", "Cambria", "Candara", "Times New Roman", "Georgia", "Garamond", "Palatino Linotype", "Verdana", "Tahoma", "Trebuchet MS", "Segoe UI", "Arial Narrow", "Roboto", "Noto Sans", "Consolas", "Courier New", "Impact", "Comic Sans MS").forEach { family ->
                 if (fontFamilyName == family) Button(onClick = { onFontFamilyChange(family) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 5.dp)) { Text(family, fontSize = 11.sp, maxLines = 1) }
                 else OutlinedButton(onClick = { onFontFamilyChange(family) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 5.dp)) { Text(family, fontSize = 11.sp, maxLines = 1) }
             }
