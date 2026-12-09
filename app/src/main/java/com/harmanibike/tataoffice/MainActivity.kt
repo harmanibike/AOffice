@@ -1153,6 +1153,7 @@ private fun SheetsScreen(
     var tabs by remember(initialSheets) { mutableStateOf(initialSheets.map { SheetTab(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells) }.ifEmpty { listOf(SheetTab("Sheet1", rows, formats)) }) }
     var activeTab by remember { mutableIntStateOf(0) }
     var renameValue by remember { mutableStateOf("Sheet1") }
+    var showSheetManager by remember { mutableStateOf(false) }
     var workbookNotice by remember { mutableStateOf("") }
     var chartRangeText by remember { mutableStateOf("A1:B5") }
     var chartType by remember { mutableStateOf("Kolom") }
@@ -2302,6 +2303,7 @@ private fun SheetsScreen(
                 onLoadSheet(next.rows, next.formats)
             }) { Text("+ Sheet") }
             OutlinedButton(onClick = { duplicateActiveSheet() }, enabled = tabs.isNotEmpty()) { Text("Duplikat") }
+            OutlinedButton(onClick = { renameValue = active.name; showSheetManager = true }, enabled = tabs.isNotEmpty()) { Text("Kelola") }
             OutlinedButton(onClick = { moveActiveSheet(-1) }, enabled = activeTab > 0) { Text("←") }
             OutlinedButton(onClick = { moveActiveSheet(1) }, enabled = activeTab < tabs.lastIndex) { Text("→") }
             OutlinedButton(onClick = {
@@ -2310,6 +2312,66 @@ private fun SheetsScreen(
                     publishWorkbook(updated, (activeTab - 1).coerceAtLeast(0))
                 }
             }, enabled = tabs.size > 1) { Text("Hapus") }
+        }
+        if (showSheetManager) {
+            AlertDialog(
+                onDismissRequest = { showSheetManager = false },
+                title = { Text("Kelola sheet") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Sheet aktif: ${active.name}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                        OutlinedTextField(
+                            value = renameValue,
+                            onValueChange = { renameValue = it.take(31) },
+                            modifier = Modifier.fillMaxWidth().physicalKeyboardAware(),
+                            singleLine = true,
+                            label = { Text("Ubah nama sheet") }
+                        )
+                        Text("Nama maksimal 31 karakter. Nama harus unik dan tidak boleh berisi \\ / ? * [ ] :",
+                            fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            OutlinedButton(onClick = { moveActiveSheet(-1) }, enabled = activeTab > 0) { Text("Pindah kiri") }
+                            OutlinedButton(onClick = { moveActiveSheet(1) }, enabled = activeTab < tabs.lastIndex) { Text("Pindah kanan") }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            OutlinedButton(onClick = { duplicateActiveSheet(); showSheetManager = false }) { Text("Duplikat") }
+                            OutlinedButton(onClick = { hideActiveSheet(); showSheetManager = false }, enabled = !active.hidden && tabs.count { !it.hidden } > 1) { Text("Sembunyikan") }
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                if (tabs.size > 1) {
+                                    val updated = tabs.filterIndexed { index, _ -> index != activeTab }
+                                    publishWorkbook(updated, (activeTab - 1).coerceAtLeast(0))
+                                    showSheetManager = false
+                                } else {
+                                    workbookNotice = "Workbook harus memiliki minimal satu sheet."
+                                }
+                            },
+                            enabled = tabs.size > 1,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Hapus sheet") }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val clean = renameValue.trim().replace(Regex("[\\\\/?*\\[\\]:]"), "_")
+                        val duplicate = tabs.withIndex().any { (index, tab) ->
+                            index != activeTab && tab.name.equals(clean, ignoreCase = true)
+                        }
+                        when {
+                            clean.isBlank() -> workbookNotice = "Nama sheet tidak boleh kosong."
+                            duplicate -> workbookNotice = "Nama sheet sudah digunakan."
+                            else -> {
+                                tabs = tabs.mapIndexed { index, tab -> if (index == activeTab) tab.copy(name = clean) else tab }
+                                publishWorkbook(tabs, activeTab)
+                                workbookNotice = "Nama sheet diubah menjadi $clean."
+                                showSheetManager = false
+                            }
+                        }
+                    }) { Text("Simpan nama") }
+                },
+                dismissButton = { TextButton(onClick = { showSheetManager = false }) { Text("Tutup") } }
+            )
         }
         if (ribbonTab == "View" || ribbonTab == "Review" || ribbonTab == "Insert") {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
