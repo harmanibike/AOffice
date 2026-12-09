@@ -61,7 +61,7 @@ object FormulaEngine {
             } ?: return "#N/A"
             return (found.first + 1).toString()
         }
-        if (function in setOf("DATE", "DAY", "MONTH", "YEAR", "TODAY", "NOW", "DATEDIF", "EDATE", "EOMONTH", "WEEKDAY", "NETWORKDAYS", "WORKDAY")) {
+        if (function in setOf("DATE", "DAY", "MONTH", "YEAR", "TODAY", "NOW", "DATEDIF", "EDATE", "EOMONTH", "WEEKDAY", "NETWORKDAYS", "WORKDAY", "DATEVALUE", "TIME", "TIMEVALUE", "HOUR", "MINUTE", "SECOND")) {
             val today = java.time.LocalDate.now()
             fun serial(date: java.time.LocalDate): Long = java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.of(1899, 12, 30), date)
             fun dateArg(arg: String): java.time.LocalDate? {
@@ -81,9 +81,49 @@ object FormulaEngine {
             }
             fun isWorkday(date: java.time.LocalDate, holidays: Set<java.time.LocalDate>) =
                 date.dayOfWeek.value <= 5 && date !in holidays
+            fun timeFraction(arg: String): Double? {
+                val value = resolveArgument(arg, rows, visiting) ?: return null
+                value.toDoubleOrNull()?.let { return it - kotlin.math.floor(it) }
+                return try {
+                    val time = java.time.LocalTime.parse(value)
+                    time.toSecondOfDay() / 86400.0
+                } catch (_: Exception) { null }
+            }
+            fun clockParts(fraction: Double): java.time.LocalTime {
+                val seconds = (fraction * 86400.0).toLong().coerceIn(0, 86399)
+                return java.time.LocalTime.ofSecondOfDay(seconds)
+            }
             return when (function) {
                 "TODAY" -> if (args.isEmpty()) serial(today).toString() else null
                 "NOW" -> if (args.isEmpty()) format(serial(today) + java.time.LocalTime.now().toSecondOfDay() / 86400.0) else null
+                "DATEVALUE" -> {
+                    if (args.size != 1) return null
+                    val date = dateArg(args[0]) ?: return "#VALUE!"
+                    serial(date).toString()
+                }
+                "TIME" -> {
+                    if (args.size != 3) return null
+                    val hour = resolveArgument(args[0], rows, visiting)?.toIntOrNull() ?: return "#VALUE!"
+                    val minute = resolveArgument(args[1], rows, visiting)?.toIntOrNull() ?: return "#VALUE!"
+                    val second = resolveArgument(args[2], rows, visiting)?.toIntOrNull() ?: return "#VALUE!"
+                    if (hour < 0 || minute < 0 || second < 0) return "#NUM!"
+                    val total = ((hour.toLong() * 3600L + minute.toLong() * 60L + second.toLong()) % 86400L)
+                    format(total / 86400.0)
+                }
+                "TIMEVALUE" -> {
+                    if (args.size != 1) return null
+                    timeFraction(args[0])?.let(::format) ?: "#VALUE!"
+                }
+                "HOUR", "MINUTE", "SECOND" -> {
+                    if (args.size != 1) return null
+                    val fraction = timeFraction(args[0]) ?: return "#VALUE!"
+                    val time = clockParts(fraction)
+                    when (function) {
+                        "HOUR" -> time.hour.toString()
+                        "MINUTE" -> time.minute.toString()
+                        else -> time.second.toString()
+                    }
+                }
                 "DATE" -> {
                     if (args.size != 3) return null
                     val y = resolveArgument(args[0], rows, visiting)?.toIntOrNull() ?: return "#VALUE!"
