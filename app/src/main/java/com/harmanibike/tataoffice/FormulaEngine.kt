@@ -686,6 +686,66 @@ object FormulaEngine {
             if (function == "AVERAGEIF" && numbers.isEmpty()) return "#DIV/0!"
             return format(if (function == "SUMIF") numbers.sum() else numbers.average())
         }
+        if (function in setOf("LARGE", "SMALL", "RANK.EQ", "RANK.AVG", "PERCENTILE.INC", "QUARTILE.INC", "COUNTBLANK", "GEOMEAN", "HARMEAN", "AVEDEV")) {
+            fun numericValues(argument: String): List<Double> {
+                val range = parseRange(argument)
+                return if (range != null) range.mapNotNull { (r, c) ->
+                    evaluateCell(rows, r, c, visiting)?.toDoubleOrNull()
+                } else listOfNotNull(resolveArgument(argument, rows, visiting)?.toDoubleOrNull())
+            }
+            if (function == "COUNTBLANK") {
+                if (args.size != 1) return "#VALUE!"
+                val cells = parseRange(args[0]) ?: return "#VALUE!"
+                return cells.count { (r, c) -> evaluateCell(rows, r, c, visiting).isNullOrEmpty() }.toString()
+            }
+            if (function == "LARGE" || function == "SMALL") {
+                if (args.size != 2) return "#VALUE!"
+                val numbers = numericValues(args[0]).sorted()
+                val k = resolveArgument(args[1], rows, visiting)?.toIntOrNull() ?: return "#VALUE!"
+                if (k < 1 || k > numbers.size) return "#NUM!"
+                return format(if (function == "LARGE") numbers[numbers.size - k] else numbers[k - 1])
+            }
+            if (function == "RANK.EQ" || function == "RANK.AVG") {
+                if (args.size !in 2..3) return "#VALUE!"
+                val number = resolveArgument(args[0], rows, visiting)?.toDoubleOrNull() ?: return "#VALUE!"
+                val numbers = numericValues(args[1])
+                if (numbers.isEmpty()) return "#N/A"
+                val descending = args.getOrNull(2)?.let { resolveArgument(it, rows, visiting)?.toIntOrNull() != 1 } ?: true
+                val ahead = numbers.count { if (descending) it > number else it < number }
+                val tied = numbers.count { it == number }
+                if (tied == 0) return "#N/A"
+                return format(ahead + 1.0 + if (function == "RANK.AVG") (tied - 1) / 2.0 else 0.0)
+            }
+            if (function == "PERCENTILE.INC" || function == "QUARTILE.INC") {
+                if (args.size != 2) return "#VALUE!"
+                val numbers = numericValues(args[0]).sorted()
+                if (numbers.isEmpty()) return "#NUM!"
+                val parameter = resolveArgument(args[1], rows, visiting)?.toDoubleOrNull() ?: return "#VALUE!"
+                val percentile = if (function == "QUARTILE.INC") {
+                    if (parameter !in 0.0..4.0) return "#NUM!"
+                    parameter / 4.0
+                } else {
+                    if (parameter !in 0.0..1.0) return "#NUM!"
+                    parameter
+                }
+                val position = percentile * (numbers.size - 1)
+                val lower = position.toInt()
+                val upper = kotlin.math.ceil(position).toInt()
+                val fraction = position - lower
+                return format(numbers[lower] + (numbers[upper] - numbers[lower]) * fraction)
+            }
+            val numbers = args.flatMap(::numericValues)
+            if (numbers.isEmpty()) return "#NUM!"
+            return when (function) {
+                "GEOMEAN" -> if (numbers.any { it <= 0.0 }) "#NUM!" else format(kotlin.math.exp(numbers.map(kotlin.math::ln).average()))
+                "HARMEAN" -> if (numbers.any { it <= 0.0 }) "#NUM!" else format(numbers.size / numbers.sumOf { 1.0 / it })
+                "AVEDEV" -> {
+                    val average = numbers.average()
+                    format(numbers.map { kotlin.math.abs(it - average) }.average())
+                }
+                else -> "#VALUE!"
+            }
+        }
         if (function !in setOf(
             "SUM", "AVERAGE", "MIN", "MAX", "COUNT", "COUNTA", "PRODUCT", "MOD", "ABS",
             "ROUND", "ROUNDUP", "ROUNDDOWN", "INT", "TRUNC", "SQRT", "POWER",
