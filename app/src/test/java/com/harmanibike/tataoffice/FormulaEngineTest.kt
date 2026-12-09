@@ -320,4 +320,32 @@ class FormulaEngineTest {
         assertEquals("9", FormulaEngine.evaluateCell(forecastRows, 4, 1))
     }
 
+    @Test
+    fun dynamicArrayApiEvaluatesSequenceUniqueSortAndFilter() {
+        assertEquals(
+            listOf(listOf("1", "3", "5"), listOf("7", "9", "11")),
+            FormulaEngine.evaluateArrayFormula("=SEQUENCE(2,3,1,2)", emptyList())
+        )
+
+        val data = listOf(
+            listOf("Nama", "Nilai", "Lulus"),
+            listOf("Ani", "80", "TRUE"),
+            listOf("Budi", "60", "FALSE"),
+            listOf("Cici", "90", "TRUE"),
+            listOf("Ani", "80", "TRUE")
+        )
+        assertEquals(
+            listOf(listOf("Ani", "80", "TRUE"), listOf("Budi", "60", "FALSE"), listOf("Cici", "90", "TRUE")),
+            FormulaEngine.evaluateArrayFormula("=UNIQUE(A2:C5)", data)
+        )
+        assertEquals(
+            listOf(listOf("Budi", "60", "FALSE"), listOf("Ani", "80", "TRUE"), listOf("Ani", "80", "TRUE"), listOf("Cici", "90", "TRUE")),
+            FormulaEngine.evaluateArrayFormula("=SORT(A2:C5,2,1)", data)
+        )
+        assertEquals(
+            listOf(listOf("Ani", "80", "TRUE"), listOf("Cici", "90", "TRUE"), listOf("Ani", "80", "TRUE")),
+            FormulaEngine.evaluateArrayFormula("=FILTER(A2:C5,C2:C5)", data)
+        )
+    }
+
 }
