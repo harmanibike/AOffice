@@ -801,9 +801,26 @@ object FormulaEngine {
             }
             if (args.size !in 3..5) return "#VALUE!"
             val rate = numberAt(0) ?: return "#VALUE!"
+            if (rate <= -1.0) return "#NUM!"
+            if (function == "NPER") {
+                val pmt = numberAt(1) ?: return "#VALUE!"
+                val pv = numberAt(2) ?: return "#VALUE!"
+                val fv = numberAt(3, 0.0) ?: return "#VALUE!"
+                val type = numberAt(4, 0.0) ?: return "#VALUE!"
+                if (type !in 0.0..1.0) return "#NUM!"
+                if (rate == 0.0) {
+                    if (pmt == 0.0) return "#NUM!"
+                    return format(-(pv + fv) / pmt)
+                }
+                val numerator = pmt * (1.0 + rate * type) - fv * rate
+                val denominator = pv * rate + pmt * (1.0 + rate * type)
+                return if (denominator == 0.0 || numerator / denominator <= 0.0) "#NUM!"
+                    else format(kotlin.math.ln(numerator / denominator) / kotlin.math.ln(1.0 + rate))
+            }
             val periods = numberAt(1) ?: return "#VALUE!"
-            val due = numberAt(4, 0.0) ?: return "#VALUE!"
-            if (periods <= 0.0 || due !in 0.0..1.0 || rate <= -1.0) return "#NUM!"
+            if (periods <= 0.0) return "#NUM!"
+            val type = numberAt(4, 0.0) ?: return "#VALUE!"
+            if (type !in 0.0..1.0) return "#NUM!"
             val growth = Math.pow(1.0 + rate, periods)
             val annuity = if (rate == 0.0) periods else (growth - 1.0) / rate
             return when (function) {
@@ -811,32 +828,18 @@ object FormulaEngine {
                     val pv = numberAt(2) ?: return "#VALUE!"
                     val fv = numberAt(3, 0.0) ?: return "#VALUE!"
                     format(if (rate == 0.0) -(pv + fv) / periods
-                        else -(pv * growth + fv) * rate / ((1.0 + rate * due) * (growth - 1.0)))
+                        else -(pv * growth + fv) * rate / ((1.0 + rate * type) * (growth - 1.0)))
                 }
                 "PV" -> {
                     val pmt = numberAt(2) ?: return "#VALUE!"
                     val fv = numberAt(3, 0.0) ?: return "#VALUE!"
                     format(if (rate == 0.0) -(fv + pmt * periods)
-                        else -(fv + pmt * (1.0 + rate * due) * annuity) / growth)
+                        else -(fv + pmt * (1.0 + rate * type) * annuity) / growth)
                 }
                 "FV" -> {
                     val pmt = numberAt(2) ?: return "#VALUE!"
                     val pv = numberAt(3, 0.0) ?: return "#VALUE!"
-                    format(-(pv * growth + pmt * (1.0 + rate * due) * annuity))
-                }
-                "NPER" -> {
-                    val pmt = numberAt(2) ?: return "#VALUE!"
-                    val pv = numberAt(3) ?: return "#VALUE!"
-                    val fv = numberAt(4, 0.0) ?: return "#VALUE!"
-                    if (rate == 0.0) {
-                        if (pmt == 0.0) return "#NUM!"
-                        format(-(pv + fv) / pmt)
-                    } else {
-                        val numerator = pmt * (1.0 + rate * due) - fv * rate
-                        val denominator = pv * rate + pmt * (1.0 + rate * due)
-                        if (denominator == 0.0 || numerator / denominator <= 0.0) "#NUM!"
-                        else format(kotlin.math.ln(numerator / denominator) / kotlin.math.ln(1.0 + rate))
-                    }
+                    format(-(pv * growth + pmt * (1.0 + rate * type) * annuity))
                 }
                 else -> "#VALUE!"
             }
