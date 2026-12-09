@@ -1102,7 +1102,37 @@ private fun printPdfPage(context: Context, fileName: String, pageNumber: Int, bi
 private const val SHEET_MAX_ROWS = 1_048_576
 private const val SHEET_MAX_COLUMNS = 16_384
 
-private data class SheetTab(val name: String, val rows: List<List<String>>, val formats: Map<String, String>, val hidden: Boolean = false, val protected: Boolean = false, val tabColor: Long = 0xFF217346, val columnWidths: Map<Int, Int> = emptyMap(), val rowHeights: Map<Int, Int> = emptyMap(), val mergedCells: List<String> = emptyList())
+private data class SheetTab(val name: String, val rows: List<List<String>>, val formats: Map<String, String>, val hidden: Boolean = false, val protected: Boolean = false, val tabColor: Long = 0xFF217346, val columnWidths: Map<Int, Int> = emptyMap(), val rowHeights: Map<Int, Int> = emptyMap(), val mergedCells: List<String> = emptyList(), val chartMetadata: String = "")
+
+private data class SheetChartState(val range: String, val type: String, val title: String, val values: List<Pair<String, Float>>)
+
+private fun encodeSheetChartState(state: SheetChartState): String = JSONObject().apply {
+    put("range", state.range)
+    put("type", state.type)
+    put("title", state.title)
+    put("values", JSONArray().apply {
+        state.values.forEach { (label, value) ->
+            put(JSONObject().put("label", label).put("value", value.toDouble()))
+        }
+    })
+}.toString()
+
+private fun decodeSheetChartState(raw: String): SheetChartState? = runCatching {
+    val json = JSONObject(raw)
+    val array = json.optJSONArray("values") ?: JSONArray()
+    val values = (0 until array.length()).mapNotNull { index ->
+        val item = array.optJSONObject(index) ?: return@mapNotNull null
+        val label = item.optString("label")
+        val value = item.optDouble("value", Double.NaN)
+        if (value.isNaN() || value.isInfinite()) null else label to value.toFloat()
+    }
+    if (values.isEmpty()) null else SheetChartState(
+        json.optString("range", "A1:B5"),
+        json.optString("type", "Kolom"),
+        json.optString("title", "Grafik data"),
+        values
+    )
+}.getOrNull()
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -1167,17 +1197,18 @@ private fun SheetsScreen(
     }
     var ribbonTab by remember { mutableStateOf("Home") }
     var showMobileRibbonContent by remember { mutableStateOf(false) }
-    var tabs by remember(initialSheets) { mutableStateOf(initialSheets.map { SheetTab(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells) }.ifEmpty { listOf(SheetTab("Sheet1", rows, formats)) }) }
+    var tabs by remember(initialSheets) { mutableStateOf(initialSheets.map { SheetTab(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells, it.chartMetadata) }.ifEmpty { listOf(SheetTab("Sheet1", rows, formats)) }) }
     var activeTab by remember { mutableIntStateOf(0) }
     var renameValue by remember { mutableStateOf("Sheet1") }
     var targetSheetPosition by remember { mutableStateOf("1") }
     var showSheetManager by remember { mutableStateOf(false) }
     var workbookNotice by remember { mutableStateOf("") }
-    var chartRangeText by remember { mutableStateOf("A1:B5") }
-    var chartType by remember { mutableStateOf("Kolom") }
-    var chartTitle by remember { mutableStateOf("Grafik data") }
-    var chartVisible by remember { mutableStateOf(false) }
-    var chartValues by remember { mutableStateOf<List<Pair<String, Float>>>(emptyList()) }
+    val restoredChart = remember(initialSheets) { decodeSheetChartState(initialSheets.firstOrNull()?.chartMetadata.orEmpty()) }
+    var chartRangeText by remember(initialSheets) { mutableStateOf(restoredChart?.range ?: "A1:B5") }
+    var chartType by remember(initialSheets) { mutableStateOf(restoredChart?.type ?: "Kolom") }
+    var chartTitle by remember(initialSheets) { mutableStateOf(restoredChart?.title ?: "Grafik data") }
+    var chartVisible by remember(initialSheets) { mutableStateOf(restoredChart != null) }
+    var chartValues by remember(initialSheets) { mutableStateOf(restoredChart?.values ?: emptyList()) }
     var chartOffsetX by remember { mutableStateOf(0f) }
     var chartOffsetY by remember { mutableStateOf(0f) }
     var chartScale by remember { mutableStateOf(1f) }
@@ -1313,7 +1344,7 @@ private fun SheetsScreen(
         tabs = tabs.mapIndexed { index, tab ->
             if (index == activeTab) tab.copy(columnWidths = widths, rowHeights = heights) else tab
         }
-        onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells) })
+        onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells, it.chartMetadata) })
     }
     fun updateMergedRanges(addRange: Boolean) {
         val range = mergeRangeText.trim().uppercase()
@@ -1344,7 +1375,7 @@ private fun SheetsScreen(
         tabs = tabs.mapIndexed { index, tab ->
             if (index == activeTab) tab.copy(mergedCells = updatedRanges) else tab
         }
-        onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells) })
+        onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells, it.chartMetadata) })
         workbookNotice = if (addRange) "Rentang $range ditandai untuk digabung dan disimpan ke XLSX." else "Penggabungan $range dibatalkan."
     }
     fun replaceActive(
@@ -1364,7 +1395,7 @@ private fun SheetsScreen(
             redoHistory = emptyList()
         }
         tabs = updated
-        onWorkbookChange(updated.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells) })
+        onWorkbookChange(updated.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells, it.chartMetadata) })
         // Keep the parent document state synchronized so CSV export always saves the active sheet.
         onLoadSheet(boundedRows, newFormats)
     }
@@ -1503,7 +1534,7 @@ private fun SheetsScreen(
         selectedRow = selectedRow.coerceIn(0, (target.rows.size - 1).coerceAtLeast(0))
         selectedColumn = selectedColumn.coerceIn(0, ((target.rows.maxOfOrNull { it.size } ?: 1) - 1).coerceAtLeast(0))
         renameValue = target.name
-        onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells) })
+        onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells, it.chartMetadata) })
         onLoadSheet(target.rows, target.formats)
     }
     fun redoChange() {
@@ -1516,7 +1547,7 @@ private fun SheetsScreen(
         selectedRow = selectedRow.coerceIn(0, (target.rows.size - 1).coerceAtLeast(0))
         selectedColumn = selectedColumn.coerceIn(0, ((target.rows.maxOfOrNull { it.size } ?: 1) - 1).coerceAtLeast(0))
         renameValue = target.name
-        onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells) })
+        onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells, it.chartMetadata) })
         onLoadSheet(target.rows, target.formats)
     }
     fun chooseTab(index: Int) {
@@ -1525,6 +1556,12 @@ private fun SheetsScreen(
         selectedColumn = 0
         renameValue = tabs[index].name
         val target = tabs[index]
+        val savedChart = decodeSheetChartState(target.chartMetadata)
+        chartRangeText = savedChart?.range ?: "A1:B5"
+        chartType = savedChart?.type ?: "Kolom"
+        chartTitle = savedChart?.title ?: "Grafik data"
+        chartValues = savedChart?.values ?: emptyList()
+        chartVisible = savedChart != null
         onLoadSheet(target.rows, target.formats)
     }
     fun publishWorkbook(updated: List<SheetTab>, selectedIndex: Int) {
@@ -1536,7 +1573,7 @@ private fun SheetsScreen(
         renameValue = target.name
         selectedRow = 0
         selectedColumn = 0
-        onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells) })
+        onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells, it.chartMetadata) })
         onLoadSheet(target.rows, target.formats)
     }
     fun duplicateActiveSheet() {
@@ -1646,7 +1683,7 @@ private fun SheetsScreen(
                     color = Color(0xFF185C37),
                     shape = RoundedCornerShape(6.dp),
                     modifier = Modifier.clickable {
-                        onSaveXlsx(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells) })
+                        onSaveXlsx(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells, it.chartMetadata) })
                     }
                 ) {
                     Text("Simpan XLSX", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold,
@@ -1793,7 +1830,7 @@ private fun SheetsScreen(
                                 val name = "Sheet${tabs.size + 1}"
                                 val next = SheetTab(name, List(100) { List(12) { "" } }, emptyMap())
                                 tabs = tabs + next; activeTab = tabs.lastIndex; renameValue = name
-                                onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells) })
+                                onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells, it.chartMetadata) })
                                 onLoadSheet(next.rows, next.formats)
                             }) { Text("Lembar baru") }
                         }
@@ -1809,7 +1846,7 @@ private fun SheetsScreen(
                         OutlinedButton(onClick = {
                             val clean = renameValue.trim().ifBlank { active.name }.replace(Regex("[\\\\/?*\\[\\]:]"), "_")
                             tabs = tabs.mapIndexed { index, tab -> if (index == activeTab) tab.copy(name = clean) else tab }
-                            onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells) }); renameValue = clean
+                            onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells, it.chartMetadata) }); renameValue = clean
                         }) { Text("Terapkan nama") }
                     }
                 }
@@ -1828,7 +1865,7 @@ private fun SheetsScreen(
                     val name = "Sheet${tabs.size + 1}"
                     val next = SheetTab(name, List(100) { List(12) { "" } }, emptyMap())
                     tabs = tabs + next; activeTab = tabs.lastIndex; selectedRow = 0; selectedColumn = 0
-                    renameValue = name; onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells) })
+                    renameValue = name; onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells, it.chartMetadata) })
                     onLoadSheet(next.rows, next.formats)
                 }) { Text("+ Sheet") }
             }
@@ -1876,9 +1913,24 @@ private fun SheetsScreen(
                         Button(onClick = {
                             val parsed = extractSheetChartValues(gridRows, chartRangeText)
                             if (parsed.isEmpty()) workbookNotice = "Rentang tidak valid. Pilih dua kolom: kategori dan angka."
-                            else { chartValues = parsed; chartVisible = true; workbookNotice = "Grafik berhasil dibuat." }
+                            else {
+                                chartValues = parsed
+                                chartVisible = true
+                                val metadata = encodeSheetChartState(SheetChartState(chartRangeText, chartType, chartTitle, parsed))
+                                val updated = tabs.toMutableList().apply { this[activeTab] = this[activeTab].copy(chartMetadata = metadata) }
+                                tabs = updated
+                                onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells, it.chartMetadata) })
+                                workbookNotice = "Grafik berhasil dibuat dan disimpan bersama sheet."
+                            }
                         }) { Text("Buat grafik") }
-                        OutlinedButton(onClick = { chartVisible = false; chartValues = emptyList() }, enabled = chartVisible) { Text("Hapus grafik") }
+                        OutlinedButton(onClick = {
+                            chartVisible = false
+                            chartValues = emptyList()
+                            val updated = tabs.toMutableList().apply { this[activeTab] = this[activeTab].copy(chartMetadata = "") }
+                            tabs = updated
+                            onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells, it.chartMetadata) })
+                            workbookNotice = "Grafik dihapus dari sheet."
+                        }, enabled = chartVisible) { Text("Hapus grafik") }
                     }
                     Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFD9DEE5)))
                     Text("Diagram alur", fontWeight = FontWeight.SemiBold, color = Color(0xFF185C37))
@@ -2213,7 +2265,7 @@ private fun SheetsScreen(
                                                         true
                                                     }
                                                     Key.P -> { onPrint(); true }
-                                                    Key.S -> { onSaveXlsx(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells) }); workbookNotice = "Menyimpan buku kerja XLSX."; true }
+                                                    Key.S -> { onSaveXlsx(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells, it.chartMetadata) }); workbookNotice = "Menyimpan buku kerja XLSX."; true }
                                                     Key.F -> { ribbonTab = "Data"; workbookNotice = "Tab Data dibuka untuk pencarian."; true }
                                                     Key.C -> {
                                                         clipboardCell = value
@@ -2264,7 +2316,7 @@ private fun SheetsScreen(
                                                     Key.F10 -> { ribbonTab = "File"; workbookNotice = "Menu File dibuka."; true }
                                                     Key.F11 -> { sheetZoom = if (sheetZoom < 1.1f) 1.2f else 1f; workbookNotice = "Zoom ${(sheetZoom * 100).toInt()}%"; true }
                                                     Key.F12 -> {
-                                                        onSaveXlsx(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells) })
+                                                        onSaveXlsx(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells, it.chartMetadata) })
                                                         workbookNotice = "Menyimpan buku kerja XLSX."
                                                         true
                                                     }
@@ -2356,7 +2408,7 @@ private fun SheetsScreen(
                 val name = "Sheet${tabs.size + 1}"
                 val next = SheetTab(name, List(100) { List(12) { "" } }, emptyMap())
                 tabs = tabs + next
-                onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells) })
+                onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells, it.chartMetadata) })
                 activeTab = tabs.lastIndex
                 selectedRow = 0
                 selectedColumn = 0
@@ -2509,7 +2561,7 @@ private fun SheetsScreen(
                 OutlinedButton(onClick = {
                     val clean = renameValue.trim().ifBlank { active.name }.replace(Regex("[\\\\/?*\\[\\]:]"), "_")
                     tabs = tabs.mapIndexed { index, tab -> if (index == activeTab) tab.copy(name = clean) else tab }
-                    onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells) })
+                    onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells, it.chartMetadata) })
                     renameValue = clean
                 }) { Text("Ubah nama") }
             }
