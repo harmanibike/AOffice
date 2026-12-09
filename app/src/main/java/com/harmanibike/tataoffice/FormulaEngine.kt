@@ -34,6 +34,111 @@ object FormulaEngine {
         val function = match.groupValues[1].uppercase()
         val args = splitArguments(match.groupValues[2])
 
+
+        if (function == "INDEX") {
+            if (args.size !in 2..3) return null
+            val cells = parseRange(args[0]) ?: return "#REF!"
+            val rowNum = resolveArgument(args[1], rows, visiting)?.toIntOrNull() ?: return "#VALUE!"
+            val colNum = args.getOrNull(2)?.let { resolveArgument(it, rows, visiting)?.toIntOrNull() } ?: 1
+            if (rowNum < 1 || colNum < 1) return "#REF!"
+            val minRow = cells.minOf { it.first }; val minCol = cells.minOf { it.second }
+            val height = cells.maxOf { it.first } - minRow + 1
+            val width = cells.maxOf { it.second } - minCol + 1
+            if (rowNum > height || colNum > width) return "#REF!"
+            return evaluateCell(rows, minRow + rowNum - 1, minCol + colNum - 1, visiting) ?: ""
+        }
+        if (function == "MATCH") {
+            if (args.size !in 2..3) return null
+            val lookup = resolveArgument(args[0], rows, visiting) ?: return null
+            val cells = parseRange(args[1]) ?: return "#REF!"
+            val mode = args.getOrNull(2)?.let { resolveArgument(it, rows, visiting)?.toIntOrNull() } ?: 1
+            val indexed = cells.mapIndexed { index, p -> index to evaluateCell(rows, p.first, p.second, visiting).orEmpty() }
+            val found = when (mode) {
+                0 -> indexed.firstOrNull { lookupEquals(it.second, lookup) }
+                1 -> indexed.filter { (_, value) -> compareLookup(value, lookup) <= 0 }.maxByOrNull { it.first }
+                -1 -> indexed.filter { (_, value) -> compareLookup(value, lookup) >= 0 }.minByOrNull { it.first }
+                else -> return "#VALUE!"
+            } ?: return "#N/A"
+            return (found.first + 1).toString()
+        }
+        if (function in setOf("DATE", "DAY", "MONTH", "YEAR", "TODAY", "NOW", "DATEDIF")) {
+            val today = java.time.LocalDate.now()
+            fun serial(date: java.time.LocalDate): Long = java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.of(1899, 12, 30), date)
+            fun dateArg(arg: String): java.time.LocalDate? {
+                val value = resolveArgument(arg, rows, visiting) ?: return null
+                val number = value.toDoubleOrNull()
+                return if (number != null) java.time.LocalDate.of(1899, 12, 30).plusDays(number.toLong())
+                else try { java.time.LocalDate.parse(value) } catch (_: Exception) { null }
+            }
+            return when (function) {
+                "TODAY" -> if (args.isEmpty()) serial(today).toString() else null
+                "NOW" -> if (args.isEmpty()) format(serial(today) + java.time.LocalTime.now().toSecondOfDay() / 86400.0) else null
+                "DATE" -> {
+                    if (args.size != 3) return null
+                    val y = resolveArgument(args[0], rows, visiting)?.toIntOrNull() ?: return "#VALUE!"
+                    val m = resolveArgument(args[1], rows, visiting)?.toIntOrNull() ?: return "#VALUE!"
+                    val d = resolveArgument(args[2], rows, visiting)?.toIntOrNull() ?: return "#VALUE!"
+                    serial(java.time.LocalDate.of(y, 1, 1).plusMonths((m - 1).toLong()).plusDays((d - 1).toLong())).toString()
+                }
+                "DATEDIF" -> {
+                    if (args.size != 3) return null
+                    val start = dateArg(args[0]) ?: return "#VALUE!"
+                    val end = dateArg(args[1]) ?: return "#VALUE!"
+                    val unit = resolveArgument(args[2], rows, visiting)?.uppercase() ?: return null
+                    if (end.isBefore(start)) return "#NUM!"
+                    val months = java.time.temporal.ChronoUnit.MONTHS.between(start, end)
+                    when (unit) {
+                        "D" -> java.time.temporal.ChronoUnit.DAYS.between(start, end).toString()
+                        "M" -> months.toString()
+                        "Y" -> java.time.temporal.ChronoUnit.YEARS.between(start, end).toString()
+                        "YM" -> (months % 12).toString()
+                        else -> "#VALUE!"
+                    }
+                }
+                else -> {
+                    if (args.size != 1) return null
+                    val date = dateArg(args[0]) ?: return "#VALUE!"
+                    when (function) { "DAY" -> date.dayOfMonth.toString(); "MONTH" -> date.monthValue.toString(); else -> date.year.toString() }
+                }
+            }
+        }
+        if (function in setOf("MID", "FIND", "SEARCH", "SUBSTITUTE", "REPLACE", "VALUE")) {
+            val values = args.map { resolveArgument(it, rows, visiting) ?: return null }
+            return when (function) {
+                "MID" -> {
+                    if (values.size != 3) return null
+                    val start = values[1].toIntOrNull() ?: return "#VALUE!"
+                    val count = values[2].toIntOrNull() ?: return "#VALUE!"
+                    if (start < 1 || count < 0) return "#VALUE!"
+                    values[0].drop(start - 1).take(count)
+                }
+                "FIND", "SEARCH" -> {
+                    if (values.size !in 2..3) return null
+                    val start = values.getOrElse(2) { "1" }.toIntOrNull() ?: return "#VALUE!"
+                    if (start < 1 || start > values[0].length + 1) return "#VALUE!"
+                    val part = values[0].drop(start - 1)
+                    val index = if (function == "FIND") part.indexOf(values[1]) else part.indexOf(values[1], ignoreCase = true)
+                    if (index < 0) "#VALUE!" else (index + start).toString()
+                }
+                "SUBSTITUTE" -> {
+                    if (values.size !in 3..4) return null
+                    if (values.size == 3) values[0].replace(values[1], values[2]) else {
+                        val occurrence = values[3].toIntOrNull() ?: return "#VALUE!"
+                        var count = 0
+                        Regex(Regex.escape(values[1])).replace(values[0]) { count++; if (count == occurrence) values[2] else it.value }
+                    }
+                }
+                "REPLACE" -> {
+                    if (values.size != 4) return null
+                    val start = values[1].toIntOrNull() ?: return "#VALUE!"
+                    val count = values[2].toIntOrNull() ?: return "#VALUE!"
+                    if (start < 1 || count < 0) return "#VALUE!"
+                    values[0].take(start - 1) + values[3] + values[0].drop((start - 1 + count).coerceAtMost(values[0].length))
+                }
+                "VALUE" -> if (values.size == 1) values[0].replace(",", ".").toDoubleOrNull()?.let(::format) ?: "#VALUE!" else null
+                else -> null
+            }
+        }
         if (function in setOf("VLOOKUP", "HLOOKUP")) {
             if (args.size !in 3..4) return null
             val lookup = resolveArgument(args[0], rows, visiting) ?: return null
@@ -270,6 +375,12 @@ object FormulaEngine {
         }
     }
 
+
+
+    private fun compareLookup(actual: String, expected: String): Int {
+        val a = actual.toDoubleOrNull(); val b = expected.toDoubleOrNull()
+        return if (a != null && b != null) a.compareTo(b) else actual.compareTo(expected, ignoreCase = true)
+    }
 
     private fun lookupEquals(actual: String, expected: String): Boolean {
         val a = actual.toDoubleOrNull()
