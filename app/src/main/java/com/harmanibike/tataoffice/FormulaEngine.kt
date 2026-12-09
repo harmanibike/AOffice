@@ -329,27 +329,35 @@ object FormulaEngine {
         }
         if (function == "XLOOKUP") {
             if (args.size !in 3..6) return null
-            val lookup = resolveArgument(args[0], rows, visiting) ?: return null
-            val lookupCells = parseRange(args[1]) ?: return null
-            val returnCells = parseRange(args[2]) ?: return null
+            val lookup = resolveArgument(args[0], rows, visiting) ?: return "#VALUE!"
+            val lookupCells = parseRange(args[1]) ?: return "#VALUE!"
+            val returnCells = parseRange(args[2]) ?: return "#VALUE!"
             if (lookupCells.size != returnCells.size) return "#VALUE!"
             val matchMode = args.getOrNull(4)?.let { resolveArgument(it, rows, visiting)?.toIntOrNull() } ?: 0
-            val reverse = args.getOrNull(5)?.let { resolveArgument(it, rows, visiting)?.toIntOrNull() == -1 } ?: false
-            val indices = if (reverse) lookupCells.indices.reversed() else lookupCells.indices
-            var foundIndex: Int? = indices.firstOrNull { i ->
-                val p = lookupCells[i]
-                lookupEquals(evaluateCell(rows, p.first, p.second, visiting).orEmpty(), lookup)
+            val searchMode = args.getOrNull(5)?.let { resolveArgument(it, rows, visiting)?.toIntOrNull() } ?: 1
+            if (matchMode !in setOf(-1, 0, 1, 2) || searchMode !in setOf(1, -1, 2, -2)) return "#VALUE!"
+            val indices = if (searchMode == -1 || searchMode == -2) lookupCells.indices.reversed() else lookupCells.indices
+            val lookupValues = lookupCells.map { p -> evaluateCell(rows, p.first, p.second, visiting).orEmpty() }
+            fun wildcardMatch(pattern: String, value: String): Boolean {
+                val regex = pattern.map { ch ->
+                    when (ch) { '*' -> ".*"; '?' -> "."; '~' -> "\\\\~"; else -> Regex.escape(ch.toString()) }
+                }.joinToString("")
+                return Regex("^$regex$", RegexOption.IGNORE_CASE).matches(value)
             }
-            if (foundIndex == null && matchMode != 0) {
-                val target = lookup.toDoubleOrNull()
-                if (target != null) {
-                    foundIndex = indices.filter { i ->
-                        val p = lookupCells[i]
-                        val value = evaluateCell(rows, p.first, p.second, visiting)?.toDoubleOrNull()
-                        value != null && if (matchMode == -1) value < target else value > target
-                    }.minByOrNull { i ->
-                        val p = lookupCells[i]
-                        kotlin.math.abs((evaluateCell(rows, p.first, p.second, visiting)?.toDoubleOrNull() ?: target) - target)
+            var foundIndex = indices.firstOrNull { i ->
+                if (matchMode == 2) wildcardMatch(lookup, lookupValues[i])
+                else lookupEquals(lookupValues[i], lookup)
+            }
+            if (foundIndex == null && matchMode in setOf(-1, 1)) {
+                for (i in lookupValues.indices) {
+                    val comparison = compareLookup(lookupValues[i], lookup)
+                    val qualifies = if (matchMode == -1) comparison <= 0 else comparison >= 0
+                    if (!qualifies) continue
+                    val current = foundIndex
+                    if (current == null) foundIndex = i
+                    else {
+                        val relative = compareLookup(lookupValues[i], lookupValues[current])
+                        if ((matchMode == -1 && relative > 0) || (matchMode == 1 && relative < 0)) foundIndex = i
                     }
                 }
             }
