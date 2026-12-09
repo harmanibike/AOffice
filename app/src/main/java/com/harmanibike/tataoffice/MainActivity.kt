@@ -1544,6 +1544,15 @@ private fun SheetsScreen(
         updated.add(destination, moved)
         publishWorkbook(updated, destination)
     }
+    fun moveSheetToIndex(fromIndex: Int, destination: Int) {
+        if (fromIndex !in tabs.indices || destination !in tabs.indices || fromIndex == destination) return
+        val updated = tabs.toMutableList()
+        val moved = updated.removeAt(fromIndex)
+        updated.add(destination, moved)
+        publishWorkbook(updated, destination)
+        targetSheetPosition = (destination + 1).toString()
+        workbookNotice = "Sheet dipindahkan ke posisi ${destination + 1}."
+    }
     fun moveActiveSheetToPosition(position: Int) {
         val destination = position - 1
         if (destination !in tabs.indices) {
@@ -1554,12 +1563,7 @@ private fun SheetsScreen(
             workbookNotice = "Sheet sudah berada di posisi tersebut."
             return
         }
-        val updated = tabs.toMutableList()
-        val moved = updated.removeAt(activeTab)
-        updated.add(destination, moved)
-        publishWorkbook(updated, destination)
-        targetSheetPosition = (destination + 1).toString()
-        workbookNotice = "Sheet dipindahkan ke posisi ${destination + 1}."
+        moveSheetToIndex(activeTab, destination)
     }
     fun hideActiveSheet() {
         if (tabs.count { !it.hidden } <= 1) { workbookNotice = "Workbook harus menyisakan minimal satu sheet terlihat."; return }
@@ -2305,8 +2309,30 @@ private fun SheetsScreen(
             tabs.forEachIndexed { index, tab ->
                 if (!tab.hidden) {
                     val tabLabel = if (tab.protected) "🔒 " + tab.name else tab.name
-                    if (index == activeTab) Button(onClick = { chooseTab(index) }) { Text(tabLabel, color = Color(tab.tabColor)) }
-                    else OutlinedButton(onClick = { chooseTab(index) }) { Text(tabLabel, color = Color(tab.tabColor)) }
+                    val reorderModifier = Modifier.pointerInput(index, tabs.size) {
+                        var horizontalDrag = 0f
+                        detectDragGestures(
+                            onDragEnd = {
+                                val steps = (horizontalDrag / 90f).let { kotlin.math.roundToInt(it) }
+                                if (steps != 0) {
+                                    moveSheetToIndex(index, (index + steps).coerceIn(0, tabs.lastIndex))
+                                }
+                            },
+                            onDragCancel = { horizontalDrag = 0f },
+                            onDrag = { change, dragAmount ->
+                                change.consume()
+                                horizontalDrag += dragAmount.x
+                            }
+                        )
+                    }
+                    if (index == activeTab) Button(
+                        onClick = { chooseTab(index) },
+                        modifier = reorderModifier
+                    ) { Text(tabLabel, color = Color(tab.tabColor)) }
+                    else OutlinedButton(
+                        onClick = { chooseTab(index) },
+                        modifier = reorderModifier
+                    ) { Text(tabLabel, color = Color(tab.tabColor)) }
                 }
             }
             OutlinedButton(onClick = {
