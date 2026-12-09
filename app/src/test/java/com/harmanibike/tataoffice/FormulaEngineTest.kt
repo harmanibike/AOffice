@@ -218,7 +218,7 @@ class FormulaEngineTest {
         assertEquals("17.5", evaluate("=QUARTILE.INC(C2:C5,1)"))
         assertEquals("10", evaluate("=AVEDEV(C2:C5)"))
         assertEquals("5", evaluate("=COUNTBLANK(D1:D5)"))
-        assertEquals("20", evaluate("=HARMEAN(C2:C3)"))
+        assertEquals("13.333333333333334", evaluate("=HARMEAN(C2:C3)"))
     }
 
 
