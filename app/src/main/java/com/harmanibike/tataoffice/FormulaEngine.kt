@@ -687,26 +687,34 @@ object FormulaEngine {
             return format(if (function == "SUMIF") numbers.sum() else numbers.average())
         }
         if (function in setOf("CORREL", "PEARSON", "SLOPE", "INTERCEPT", "RSQ", "DEVSQ")) {
-            if (args.size != if (function == "DEVSQ") 1 else 2) return "#VALUE!"
-            fun series(argument: String): List<Double>? {
-                val cells = parseRange(argument) ?: return null
-                return cells.mapNotNull { (r, c) ->
+            val expectedArgs = if (function == "DEVSQ") 1 else 2
+            if (args.size != expectedArgs) return "#VALUE!"
+            fun coordinates(argument: String): List<Pair<Int, Int>>? = parseRange(argument)
+            if (function == "DEVSQ") {
+                val cells = coordinates(args[0]) ?: return "#VALUE!"
+                val numbers = cells.mapNotNull { (r, c) ->
                     evaluateCell(rows, r, c, visiting)?.toDoubleOrNull()
                 }
+                if (numbers.isEmpty()) return "#NUM!"
+                val mean = numbers.average()
+                return format(numbers.sumOf { (it - mean) * (it - mean) })
             }
-            val x = if (function == "DEVSQ") series(args[0]) ?: return "#VALUE!" else series(args[1]) ?: return "#VALUE!"
-            if (function == "DEVSQ") {
-                if (x.isEmpty()) return "#NUM!"
-                val mean = x.average()
-                return format(x.sumOf { (it - mean) * (it - mean) })
+            val yCells = coordinates(args[0]) ?: return "#VALUE!"
+            val xCells = coordinates(args[1]) ?: return "#VALUE!"
+            if (xCells.size != yCells.size) return "#N/A"
+            val pairs = xCells.zip(yCells).mapNotNull { (xCell, yCell) ->
+                val xValue = evaluateCell(rows, xCell.first, xCell.second, visiting)?.toDoubleOrNull()
+                val yValue = evaluateCell(rows, yCell.first, yCell.second, visiting)?.toDoubleOrNull()
+                if (xValue == null || yValue == null) null else xValue to yValue
             }
-            val y = series(args[0]) ?: return "#VALUE!"
-            if (x.size != y.size || x.size < 2) return "#N/A"
+            if (pairs.size < 2) return "#N/A"
+            val x = pairs.map { it.first }
+            val y = pairs.map { it.second }
             val meanX = x.average()
             val meanY = y.average()
             val sumXX = x.sumOf { (it - meanX) * (it - meanX) }
             val sumYY = y.sumOf { (it - meanY) * (it - meanY) }
-            val sumXY = x.indices.sumOf { (x[it] - meanX) * (y[it] - meanY) }
+            val sumXY = pairs.sumOf { (it.first - meanX) * (it.second - meanY) }
             if (sumXX == 0.0) return "#DIV/0!"
             val slope = sumXY / sumXX
             return when (function) {
