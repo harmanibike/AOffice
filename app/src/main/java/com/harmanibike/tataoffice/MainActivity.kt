@@ -1841,11 +1841,14 @@ private fun SheetsScreen(
                                 val initialWidth = customColumnWidths[column] ?: baseCellWidth.value.toInt()
                                 var totalDrag = 0f
                                 detectDragGestures(
-                                    onDragStart = { totalDrag = 0f }
+                                    onDragStart = { totalDrag = 0f },
+                                    onDragEnd = {
+                                        val finalWidth = (initialWidth + totalDrag.toInt()).coerceIn(48, 420)
+                                        if (finalWidth != initialWidth) updateDimensions(widths = customColumnWidths + (column to finalWidth))
+                                    }
                                 ) { change, dragAmount ->
                                     change.consume()
                                     totalDrag += dragAmount.x
-                                    updateDimensions(widths = customColumnWidths + (column to (initialWidth + totalDrag.toInt()).coerceIn(48, 420)))
                                 }
                             })
                     }
@@ -1882,11 +1885,14 @@ private fun SheetsScreen(
                                     val initialHeight = customRowHeights[rowIndex] ?: calculatedRowHeight
                                     var totalDrag = 0f
                                     detectDragGestures(
-                                        onDragStart = { totalDrag = 0f }
+                                        onDragStart = { totalDrag = 0f },
+                                        onDragEnd = {
+                                            val finalHeight = (initialHeight + totalDrag.toInt()).coerceIn(28, 180)
+                                            if (finalHeight != initialHeight) updateDimensions(heights = customRowHeights + (rowIndex to finalHeight))
+                                        }
                                     ) { change, dragAmount ->
                                         change.consume()
                                         totalDrag += dragAmount.y
-                                        updateDimensions(heights = customRowHeights + (rowIndex to (initialHeight + totalDrag.toInt()).coerceIn(28, 180)))
                                     }
                                 })
                         }
