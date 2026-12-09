@@ -304,4 +304,20 @@ class FormulaEngineTest {
         assertEquals("-3", evaluate("=FLOOR.MATH(-2.3)"))
     }
 
+    @Test
+    fun forecastAndProbabilityDistributionFunctionsWork() {
+        assertEquals(0.5, evaluate("=NORM.S.DIST(0,TRUE)")!!.toDouble(), 0.00001)
+        assertEquals(1.0 / kotlin.math.sqrt(2.0 * Math.PI), evaluate("=NORM.S.DIST(0,FALSE)")!!.toDouble(), 0.00001)
+        assertEquals("0.375", evaluate("=BINOM.DIST(2,4,0.5,FALSE)"))
+        assertEquals(0.1353352832, evaluate("=POISSON.DIST(0,2,FALSE)")!!.toDouble(), 1e-8)
+        val forecastRows = listOf(
+            listOf("X", "Y"),
+            listOf("1", "3"),
+            listOf("2", "5"),
+            listOf("3", "7"),
+            listOf("4", "=FORECAST.LINEAR(4,B2:B4,A2:A4)")
+        )
+        assertEquals("9", FormulaEngine.evaluateCell(forecastRows, 4, 1))
+    }
+
 }
