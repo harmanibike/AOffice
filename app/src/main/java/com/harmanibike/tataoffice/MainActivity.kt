@@ -345,6 +345,33 @@ private fun AOfficeApp() {
         }
     }
 
+    val saveSvg = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("image/svg+xml")
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri, "wt")?.bufferedWriter(Charsets.UTF_8)?.use { it.write(pendingSvg) }
+                    ?: error("Tidak dapat membuka lokasi penyimpanan")
+                vectorItems = CdrStudioCodec.fromSvg(pendingSvg)
+                statusMessage = "Desain berhasil disimpan sebagai SVG yang dapat diedit kembali."
+            }.onFailure { statusMessage = "Gagal menyimpan SVG: ${it.localizedMessage ?: "kesalahan file"}" }
+        }
+    }
+
+    val openSvg = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                val source = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                    ?: error("File SVG tidak dapat dibaca")
+                vectorItems = CdrStudioCodec.fromSvg(source)
+                showVectorStudio = true
+                statusMessage = "SVG berhasil dibuka."
+            }.onFailure { statusMessage = "Tidak dapat membuka SVG: ${it.localizedMessage ?: "format belum didukung"}" }
+        }
+    }
+
     val openDocument = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -662,6 +689,20 @@ private fun AOfficeApp() {
                         TextButton(
                             modifier = Modifier.fillMaxWidth(),
                             onClick = {
+                                vectorItems = CdrStudioCodec.newDocument().toList()
+                                statusMessage = "Kanvas desain baru dibuat."
+                                showCreateFileMenu = false
+                                showVectorStudio = true
+                            }
+                        ) {
+                            Column(Modifier.fillMaxWidth()) {
+                                Text("Design — Desain vektor SVG", fontWeight = FontWeight.SemiBold)
+                                Text("Buat sampul, banner, poster, dan background", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                            }
+                        }
+                        TextButton(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
                                 officeDraftPrefs.edit().remove("kind").remove("slides").apply()
                                 presentationSlides = listOf(OfficeSlide("Presentasi Baru", ""))
                                 presentationTheme = SlideTheme("Indigo", "FFFFFF", "EEF2FF", "312E81", "4F46E5")
@@ -683,6 +724,13 @@ private fun AOfficeApp() {
             )
         }
         when {
+            showVectorStudio -> VectorStudioScreen(
+                initialItems = vectorItems,
+                onSaveSvg = { svg -> pendingSvg = svg; saveSvg.launch("Desain Aksara.svg") },
+                onOpenSvg = { openSvg.launch(arrayOf("image/svg+xml", "image/svg", "text/xml", "application/xml")) },
+                onOpenCdr = { statusMessage = "Format CDR asli belum didukung. Ekspor file dari CorelDRAW sebagai SVG, lalu impor SVG di sini." },
+                onBack = { showVectorStudio = false }
+            )
             showSlides -> SlidesStudioScreen(
                 slides = presentationSlides,
                 onSlidesChange = { presentationSlides = it },
@@ -851,7 +899,7 @@ private fun AOfficeApp() {
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("Buat baru", fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                    Text("4 alat utama", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    Text("5 alat utama", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 5.dp))
                 }
                 if (screenWidthDp >= 840) {
@@ -873,6 +921,14 @@ private fun AOfficeApp() {
                             openDocument.launch(arrayOf("application/pdf"))
                         })
                     }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        OfficeToolCard("D", "Design", "Sampul • banner • vektor", Modifier.weight(1f), onClick = {
+                            vectorItems = CdrStudioCodec.newDocument().toList()
+                            statusMessage = "Kanvas desain baru dibuat."
+                            showVectorStudio = true
+                        })
+                        Spacer(Modifier.weight(3f))
+                    }
                 } else {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         OfficeToolCard("W", "Word", "Dokumen • DOCX / TXT", Modifier.weight(1f), onClick = {
@@ -893,6 +949,14 @@ private fun AOfficeApp() {
                         OfficeToolCard("PDF", "PDF", "Pembaca dokumen PDF", Modifier.weight(1f), onClick = {
                             openDocument.launch(arrayOf("application/pdf"))
                         })
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OfficeToolCard("D", "Design", "Sampul • banner • vektor", Modifier.weight(1f), onClick = {
+                            vectorItems = CdrStudioCodec.newDocument().toList()
+                            statusMessage = "Kanvas desain baru dibuat."
+                            showVectorStudio = true
+                        })
+                        Spacer(Modifier.weight(1f))
                     }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
