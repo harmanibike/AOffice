@@ -268,4 +268,25 @@ class FormulaEngineTest {
         assertEquals(expectedMirr, FormulaEngine.evaluateCell(cashFlows, 4, 0)!!.toDouble(), 1e-8)
     }
 
+    @Test
+    fun depreciationFunctionsCalculateExpectedPeriods() {
+        assertEquals("100", evaluate("=SLN(1000,100,9)"))
+        assertEquals("180", evaluate("=SYD(1000,100,5,1)"))
+        assertEquals("400", evaluate("=DDB(1000,100,5,1)"))
+        assertEquals("200", evaluate("=DB(1000,100,5,1)"))
+    }
+
+    @Test
+    fun xnpvAndXirrUseActualCashFlowDates() {
+        val data = listOf(
+            listOf("Cash", "Date"),
+            listOf("-1000", "2024-01-01"),
+            listOf("1100", "2025-01-01"),
+            listOf("=XNPV(0.1,A2:A3,B2:B3)"),
+            listOf("=XIRR(A2:A3,B2:B3)")
+        )
+        assertEquals(0.0, FormulaEngine.evaluateCell(data, 3, 0)!!.toDouble(), 0.02)
+        assertEquals(0.1, FormulaEngine.evaluateCell(data, 4, 0)!!.toDouble(), 0.002)
+    }
+
 }
