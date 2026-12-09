@@ -106,4 +106,27 @@ class FormulaEngineTest {
         assertEquals("#NUM!", evaluate("=TIME(-1,0,0)"))
     }
 
+    @Test
+    fun chooseSelectsAnItemByOneBasedIndex() {
+        assertEquals("dua", evaluate("=CHOOSE(2,\"satu\",\"dua\",\"tiga\")"))
+        assertEquals("#VALUE!", evaluate("=CHOOSE(0,\"satu\",\"dua\")"))
+    }
+
+    @Test
+    fun rowAndColumnReferenceFunctionsReturnDimensionsAndPositions() {
+        assertEquals("4", evaluate("=ROWS(A2:B5)"))
+        assertEquals("2", evaluate("=COLUMNS(A2:B5)"))
+        assertEquals("3", evaluate("=ROW(A3)"))
+        assertEquals("2", evaluate("=COLUMN(B3)"))
+    }
+
+    @Test
+    fun xmatchSupportsExactReverseAndApproximateNumericMatches() {
+        assertEquals("1", evaluate("=XMATCH(\"A\",A2:A5)"))
+        assertEquals("4", evaluate("=XMATCH(\"A\",A2:A5,0,-1)"))
+        assertEquals("2", evaluate("=XMATCH(25,C2:C5,-1)"))
+        assertEquals("3", evaluate("=XMATCH(25,C2:C5,1)"))
+        assertEquals("#N/A", evaluate("=XMATCH(\"Z\",A2:A5)"))
+    }
+
 }
