@@ -797,14 +797,14 @@ object FormulaEngine {
                         evaluateCell(rows, r, col, visiting)?.toDoubleOrNull()
                     } else listOfNotNull(resolveArgument(arg, rows, visiting)?.toDoubleOrNull())
                 }
-                return format(flows.mapIndexed { i, value -> value / kotlin.math.pow(1.0 + rate, (i + 1).toDouble()) }.sum())
+                return format(flows.mapIndexed { i, value -> value / Math.pow(1.0 + rate, (i + 1).toDouble()) }.sum())
             }
             if (args.size !in 3..5) return "#VALUE!"
             val rate = numberAt(0) ?: return "#VALUE!"
             val periods = numberAt(1) ?: return "#VALUE!"
             val due = numberAt(4, 0.0) ?: return "#VALUE!"
             if (periods <= 0.0 || due !in 0.0..1.0 || rate <= -1.0) return "#NUM!"
-            val growth = kotlin.math.pow(1.0 + rate, periods)
+            val growth = Math.pow(1.0 + rate, periods)
             val annuity = if (rate == 0.0) periods else (growth - 1.0) / rate
             return when (function) {
                 "PMT" -> {
