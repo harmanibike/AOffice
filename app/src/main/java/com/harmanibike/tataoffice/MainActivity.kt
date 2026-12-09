@@ -2329,6 +2329,31 @@ private fun SheetsScreen(
                         )
                         Text("Nama maksimal 31 karakter. Nama harus unik dan tidak boleh berisi \\ / ? * [ ] :",
                             fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Warna tab", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        val sheetColors = listOf(
+                            0xFF217346L, 0xFF4472C4L, 0xFF00A6A6L, 0xFFFFC000L,
+                            0xFFED7D31L, 0xFFC00000L, 0xFF7030A0L, 0xFFE84A8AL,
+                            0xFF607D8BL, 0xFF555555L, 0xFF8BC34AL, 0xFF000000L
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            sheetColors.chunked(6).forEach { colorRow ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                    colorRow.forEach { color ->
+                                        Surface(
+                                            modifier = Modifier.size(30.dp).clickable { setActiveTabColor(color) },
+                                            color = Color(color),
+                                            shape = RoundedCornerShape(8.dp),
+                                            border = androidx.compose.foundation.BorderStroke(
+                                                if (active.tabColor == color) 3.dp else 1.dp,
+                                                if (active.tabColor == color) MaterialTheme.colorScheme.primary else borderColor
+                                            )
+                                        ) {}
+                                    }
+                                }
+                            }
+                        }
+                        Text("Pilih warna untuk membedakan tab sheet. Warna ikut disimpan saat ekspor XLSX.",
+                            fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             OutlinedButton(onClick = { moveActiveSheet(-1) }, enabled = activeTab > 0) { Text("Pindah kiri") }
                             OutlinedButton(onClick = { moveActiveSheet(1) }, enabled = activeTab < tabs.lastIndex) { Text("Pindah kanan") }
