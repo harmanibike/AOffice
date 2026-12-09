@@ -271,9 +271,9 @@ class FormulaEngineTest {
     @Test
     fun depreciationFunctionsCalculateExpectedPeriods() {
         assertEquals("100", evaluate("=SLN(1000,100,9)"))
-        assertEquals("180", evaluate("=SYD(1000,100,5,1)"))
+        assertEquals("300", evaluate("=SYD(1000,100,5,1)"))
         assertEquals("400", evaluate("=DDB(1000,100,5,1)"))
-        assertEquals("200", evaluate("=DB(1000,100,5,1)"))
+        assertEquals(1000.0 * (1.0 - kotlin.math.pow(0.1, 0.2)), evaluate("=DB(1000,100,5,1)")!!.toDouble(), 1e-6)
     }
 
     @Test
