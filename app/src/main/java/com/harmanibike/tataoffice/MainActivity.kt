@@ -1813,7 +1813,7 @@ private fun SheetsScreen(
                         }) { Text("Buat grafik") }
                         OutlinedButton(onClick = { chartVisible = false; chartValues = emptyList() }, enabled = chartVisible) { Text("Hapus grafik") }
                     }
-                    HorizontalDivider(color = Color(0xFFD9DEE5))
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFD9DEE5)))
                     Text("Diagram alur", fontWeight = FontWeight.SemiBold, color = Color(0xFF185C37))
                     OutlinedTextField(value = diagramTitle, onValueChange = { diagramTitle = it.take(60) },
                         modifier = Modifier.fillMaxWidth().physicalKeyboardAware(), singleLine = true, label = { Text("Judul diagram") })
