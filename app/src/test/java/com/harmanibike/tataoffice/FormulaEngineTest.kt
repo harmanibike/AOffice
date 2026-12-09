@@ -182,4 +182,31 @@ class FormulaEngineTest {
     }
 
 
+    @Test
+    fun databaseFunctionsApplyHeaderBasedAndMultiConditionCriteria() {
+        val data = listOf(
+            listOf("Barang", "Wilayah", "Jumlah", "", "Wilayah", "Jumlah"),
+            listOf("A", "Timur", "10", "", "Timur", ">15"),
+            listOf("B", "Timur", "20"),
+            listOf("A", "Barat", "30"),
+            listOf("A", "Timur", "40"),
+            listOf("=DSUM(A1:C5,\"Jumlah\",E1:F2)"),
+            listOf("=DCOUNT(A1:C5,3,E1:F2)"),
+            listOf("=DAVERAGE(A1:C5,\"Jumlah\",E1:F2)")
+        )
+        assertEquals("60", FormulaEngine.evaluateCell(data, 5, 0))
+        assertEquals("2", FormulaEngine.evaluateCell(data, 6, 0))
+        assertEquals("30", FormulaEngine.evaluateCell(data, 7, 0))
+        val single = listOf(
+            listOf("Barang", "Wilayah", "Jumlah", "", "Wilayah", "Jumlah"),
+            listOf("A", "Timur", "10", "", "Timur", ">35"),
+            listOf("B", "Timur", "20"),
+            listOf("A", "Barat", "30"),
+            listOf("A", "Timur", "40"),
+            listOf("=DGET(A1:C5,\"Jumlah\",E1:F2)")
+        )
+        assertEquals("40", FormulaEngine.evaluateCell(single, 5, 0))
+    }
+
+
 }
