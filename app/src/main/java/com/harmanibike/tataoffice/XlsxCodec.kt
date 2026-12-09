@@ -10,16 +10,39 @@ data class XlsxDocument(val rows: List<List<String>>, val formats: Map<String, S
 data class XlsxSheet(val name: String, val rows: List<List<String>>, val formats: Map<String, String> = emptyMap(), val hidden: Boolean = false, val protected: Boolean = false, val tabColor: Long = 0xFF217346, val columnWidths: Map<Int, Int> = emptyMap(), val rowHeights: Map<Int, Int> = emptyMap(), val mergedCells: List<String> = emptyList(), val chartMetadata: String = "")
 
 object XlsxCodec {
+    // Batas dekompresi melindungi RAM saat membuka arsip XLSX yang rusak atau sangat besar.
+    private const val MAX_ZIP_ENTRY_BYTES = 128L * 1024L * 1024L
+    private const val MAX_ZIP_TOTAL_BYTES = 256L * 1024L * 1024L
+
+    private fun readZipEntry(zip: ZipInputStream, remainingTotal: Long): ByteArray {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        var entryBytes = 0L
+        while (true) {
+            val count = zip.read(buffer)
+            if (count < 0) break
+            entryBytes += count
+            if (entryBytes > MAX_ZIP_ENTRY_BYTES || entryBytes > remainingTotal) {
+                error("Workbook terlalu besar untuk dibuka dengan aman. Coba gunakan file yang lebih kecil atau pecah data ke beberapa workbook.")
+            }
+            output.write(buffer, 0, count)
+        }
+        return output.toByteArray()
+    }
+
     fun read(bytes: ByteArray): List<List<String>> = readDocument(bytes).rows
 
     fun readDocument(bytes: ByteArray): XlsxDocument {
         val entries = mutableMapOf<String, String>()
         val required = setOf("xl/worksheets/sheet1.xml", "xl/sharedStrings.xml", "xl/styles.xml")
+        var totalInflated = 0L
         ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: break
                 if (!entry.isDirectory && entry.name in required) {
-                    entries[entry.name] = zip.readBytes().toString(Charsets.UTF_8)
+                    val content = readZipEntry(zip, MAX_ZIP_TOTAL_BYTES - totalInflated)
+                    totalInflated += content.size
+                    entries[entry.name] = content.toString(Charsets.UTF_8)
                 }
                 zip.closeEntry()
             }
@@ -125,6 +148,7 @@ object XlsxCodec {
     fun readWorkbook(bytes: ByteArray): List<XlsxSheet> {
         // Ignore media, drawings, thumbnails and other ZIP parts not needed to populate the grid.
         val entries = mutableMapOf<String, ByteArray>()
+        var totalInflated = 0L
         ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: break
@@ -134,7 +158,11 @@ object XlsxCodec {
                     name == "xl/sharedStrings.xml" ||
                     name == "xl/styles.xml" ||
                     (name.startsWith("xl/worksheets/") && name.endsWith(".xml"))
-                if (!entry.isDirectory && needed) entries[name] = zip.readBytes()
+                if (!entry.isDirectory && needed) {
+                    val content = readZipEntry(zip, MAX_ZIP_TOTAL_BYTES - totalInflated)
+                    totalInflated += content.size
+                    entries[name] = content
+                }
                 zip.closeEntry()
             }
         }
