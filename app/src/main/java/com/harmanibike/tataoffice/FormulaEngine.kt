@@ -35,6 +35,39 @@ object FormulaEngine {
         val args = splitArguments(match.groupValues[2])
 
 
+        if (function == "ADDRESS") {
+            if (args.size !in 2..5) return null
+            val row = resolveArgument(args[0], rows, visiting)?.toIntOrNull() ?: return "#VALUE!"
+            val column = resolveArgument(args[1], rows, visiting)?.toIntOrNull() ?: return "#VALUE!"
+            val absMode = args.getOrNull(2)?.let { resolveArgument(it, rows, visiting)?.toIntOrNull() } ?: 1
+            val a1 = args.getOrNull(3)?.let { truthValue(resolveArgument(it, rows, visiting).orEmpty()) } ?: true
+            val sheet = args.getOrNull(4)?.let { resolveArgument(it, rows, visiting) }
+            if (row < 1 || column < 1 || absMode !in 1..4 || a1 == null) return "#VALUE!"
+            fun columnName(index: Int): String {
+                var n = index
+                var name = ""
+                while (n > 0) { val digit = (n - 1) % 26; name = ('A' + digit) + name; n = (n - 1) / 26 }
+                return name
+            }
+            val reference = if (a1) {
+                val col = columnName(column)
+                when (absMode) { 1 -> "$" + col + "$" + row; 2 -> col + "$" + row; 3 -> "$" + col + row; else -> col + row }
+            } else {
+                val r = if (absMode == 1 || absMode == 2) "R$row" else "R[$row]"
+                val c = if (absMode == 1 || absMode == 3) "C$column" else "C[$column]"
+                r + c
+            }
+            val prefix = sheet?.let { "'" + it.replace("'", "''") + "'!" }.orEmpty()
+            return prefix + reference
+        }
+        if (function == "INDIRECT") {
+            if (args.size !in 1..2) return null
+            val referenceText = resolveArgument(args[0], rows, visiting)?.trim() ?: return "#REF!"
+            val a1 = args.getOrNull(1)?.let { truthValue(resolveArgument(it, rows, visiting).orEmpty()) } ?: true
+            if (a1 != true) return "#REF!"
+            val reference = parseReference(referenceText) ?: return "#REF!"
+            return evaluateCell(rows, reference.first, reference.second, visiting) ?: ""
+        }
         if (function == "CHOOSE") {
             if (args.size < 2) return null
             val index = resolveArgument(args[0], rows, visiting)?.toIntOrNull() ?: return "#VALUE!"
@@ -526,7 +559,7 @@ object FormulaEngine {
         )) return null
         val values = mutableListOf<Double>()
         for (arg in args) {
-            val range = Regex("""^([A-Z]+[0-9]+):([A-Z]+[0-9]+)$""", RegexOption.IGNORE_CASE).matchEntire(arg.trim())
+            val range = Regex("""^(\\$?[A-Z]+\\$?[0-9]+):(\\$?[A-Z]+\\$?[0-9]+)$""", RegexOption.IGNORE_CASE).matchEntire(arg.trim())
             if (range != null) {
                 val start = parseReference(range.groupValues[1]) ?: return null
                 val end = parseReference(range.groupValues[2]) ?: return null
@@ -813,8 +846,208 @@ object FormulaEngine {
                 return value
             }
             val start = position
-            if (position < source.length && (source[position].isLetter())) {
+            if (position < source.length && (source[position].isLetter() || source[position] == '
+            while (position < source.length &&
+                (source[position].isDigit() || source[position] == '.' || source[position] == ',')) position++
+            require(position > start) { "Nilai angka diharapkan" }
+            return source.substring(start, position).replace(',', '.').toDouble()
+        }
+
+        private fun consume(char: Char): Boolean {
+            if (position < source.length && source[position] == char) {
+                position++
+                return true
+            }
+            return false
+        }
+
+        private fun skipSpaces() {
+            while (position < source.length && source[position].isWhitespace()) position++
+        }
+    }
+
+    private fun splitArguments(source: String): List<String> {
+        if (source.isBlank()) return emptyList()
+        val result = mutableListOf<String>()
+        var start = 0
+        var depth = 0
+        var inString = false
+        var index = 0
+        while (index < source.length) {
+            val char = source[index]
+            if (char == '"') {
+                if (inString && index + 1 < source.length && source[index + 1] == '"') {
+                    index += 2
+                    continue
+                }
+                inString = !inString
+            } else if (!inString) {
+                when (char) {
+                    '(' -> depth++
+                    ')' -> depth--
+                    ',', ';' -> if (depth == 0) {
+                        result.add(source.substring(start, index))
+                        start = index + 1
+                    }
+                }
+            }
+            index++
+        }
+        result.add(source.substring(start))
+        return result
+    }
+
+    private fun parseReference(reference: String): Pair<Int, Int>? {
+        val match = Regex("""^\\$?([A-Z]+)\\$?([0-9]+)$""", RegexOption.IGNORE_CASE).matchEntire(reference) ?: return null
+        var column = 0
+        match.groupValues[1].uppercase().forEach { column = column * 26 + (it - 'A' + 1) }
+        val row = match.groupValues[2].toIntOrNull()?.minus(1) ?: return null
+        if (row < 0 || column < 1) return null
+        return row to (column - 1)
+    }
+
+    private fun format(value: Double): String {
+        if (!value.isFinite()) return "#NUM!"
+        return if (value == value.toLong().toDouble()) value.toLong().toString()
+        else value.toString().trimEnd('0').trimEnd('.')
+    }
+}
+)) {
+                if (position < source.length && source[position] == '
+            while (position < source.length &&
+                (source[position].isDigit() || source[position] == '.' || source[position] == ',')) position++
+            require(position > start) { "Nilai angka diharapkan" }
+            return source.substring(start, position).replace(',', '.').toDouble()
+        }
+
+        private fun consume(char: Char): Boolean {
+            if (position < source.length && source[position] == char) {
+                position++
+                return true
+            }
+            return false
+        }
+
+        private fun skipSpaces() {
+            while (position < source.length && source[position].isWhitespace()) position++
+        }
+    }
+
+    private fun splitArguments(source: String): List<String> {
+        if (source.isBlank()) return emptyList()
+        val result = mutableListOf<String>()
+        var start = 0
+        var depth = 0
+        var inString = false
+        var index = 0
+        while (index < source.length) {
+            val char = source[index]
+            if (char == '"') {
+                if (inString && index + 1 < source.length && source[index + 1] == '"') {
+                    index += 2
+                    continue
+                }
+                inString = !inString
+            } else if (!inString) {
+                when (char) {
+                    '(' -> depth++
+                    ')' -> depth--
+                    ',', ';' -> if (depth == 0) {
+                        result.add(source.substring(start, index))
+                        start = index + 1
+                    }
+                }
+            }
+            index++
+        }
+        result.add(source.substring(start))
+        return result
+    }
+
+    private fun parseReference(reference: String): Pair<Int, Int>? {
+        val match = Regex("""^\\$?([A-Z]+)\\$?([0-9]+)$""", RegexOption.IGNORE_CASE).matchEntire(reference) ?: return null
+        var column = 0
+        match.groupValues[1].uppercase().forEach { column = column * 26 + (it - 'A' + 1) }
+        val row = match.groupValues[2].toIntOrNull()?.minus(1) ?: return null
+        if (row < 0 || column < 1) return null
+        return row to (column - 1)
+    }
+
+    private fun format(value: Double): String {
+        if (!value.isFinite()) return "#NUM!"
+        return if (value == value.toLong().toDouble()) value.toLong().toString()
+        else value.toString().trimEnd('0').trimEnd('.')
+    }
+}
+) position++
                 while (position < source.length && source[position].isLetter()) position++
+                if (position < source.length && source[position] == '
+            while (position < source.length &&
+                (source[position].isDigit() || source[position] == '.' || source[position] == ',')) position++
+            require(position > start) { "Nilai angka diharapkan" }
+            return source.substring(start, position).replace(',', '.').toDouble()
+        }
+
+        private fun consume(char: Char): Boolean {
+            if (position < source.length && source[position] == char) {
+                position++
+                return true
+            }
+            return false
+        }
+
+        private fun skipSpaces() {
+            while (position < source.length && source[position].isWhitespace()) position++
+        }
+    }
+
+    private fun splitArguments(source: String): List<String> {
+        if (source.isBlank()) return emptyList()
+        val result = mutableListOf<String>()
+        var start = 0
+        var depth = 0
+        var inString = false
+        var index = 0
+        while (index < source.length) {
+            val char = source[index]
+            if (char == '"') {
+                if (inString && index + 1 < source.length && source[index + 1] == '"') {
+                    index += 2
+                    continue
+                }
+                inString = !inString
+            } else if (!inString) {
+                when (char) {
+                    '(' -> depth++
+                    ')' -> depth--
+                    ',', ';' -> if (depth == 0) {
+                        result.add(source.substring(start, index))
+                        start = index + 1
+                    }
+                }
+            }
+            index++
+        }
+        result.add(source.substring(start))
+        return result
+    }
+
+    private fun parseReference(reference: String): Pair<Int, Int>? {
+        val match = Regex("""^\\$?([A-Z]+)\\$?([0-9]+)$""", RegexOption.IGNORE_CASE).matchEntire(reference) ?: return null
+        var column = 0
+        match.groupValues[1].uppercase().forEach { column = column * 26 + (it - 'A' + 1) }
+        val row = match.groupValues[2].toIntOrNull()?.minus(1) ?: return null
+        if (row < 0 || column < 1) return null
+        return row to (column - 1)
+    }
+
+    private fun format(value: Double): String {
+        if (!value.isFinite()) return "#NUM!"
+        return if (value == value.toLong().toDouble()) value.toLong().toString()
+        else value.toString().trimEnd('0').trimEnd('.')
+    }
+}
+) position++
                 while (position < source.length && source[position].isDigit()) position++
                 val reference = source.substring(start, position)
                 require(reference.any(Char::isDigit)) { "Referensi sel tidak valid" }
@@ -871,7 +1104,7 @@ object FormulaEngine {
     }
 
     private fun parseReference(reference: String): Pair<Int, Int>? {
-        val match = Regex("""^([A-Z]+)([0-9]+)$""", RegexOption.IGNORE_CASE).matchEntire(reference) ?: return null
+        val match = Regex("""^\\$?([A-Z]+)\\$?([0-9]+)$""", RegexOption.IGNORE_CASE).matchEntire(reference) ?: return null
         var column = 0
         match.groupValues[1].uppercase().forEach { column = column * 26 + (it - 'A' + 1) }
         val row = match.groupValues[2].toIntOrNull()?.minus(1) ?: return null
