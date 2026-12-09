@@ -37,6 +37,33 @@ class FormulaEngineTest {
     }
 
     @Test
+    fun ifsReturnsFirstMatchingResult() {
+        assertEquals("Sedang", evaluate("=IFS(C2>=30,\\"Tinggi\\",C2>=10,\\"Sedang\\",TRUE,\\"Rendah\\")"))
+    }
+
+    @Test
+    fun ifsReturnsNAWhenNoConditionMatches() {
+        assertEquals("#N/A", evaluate("=IFS(C2>100,\\"Tinggi\\",C2<0,\\"Rendah\\")"))
+    }
+
+    @Test
+    fun switchReturnsMatchingCaseOrDefault() {
+        assertEquals("East", evaluate("=SWITCH(B2,\\"Timur\\",\\"East\\",\\"Barat\\",\\"West\\",\\"Other\\")"))
+        assertEquals("Other", evaluate("=SWITCH(B2,\\"Utara\\",\\"North\\",\\"Other\\")"))
+    }
+
+    @Test
+    fun ifnaHandlesOnlyNotAvailableErrors() {
+        assertEquals("Tidak ditemukan", evaluate("=IFNA(MATCH(\\"X\\",A2:A5,0),\\"Tidak ditemukan\\")"))
+        assertEquals("20", evaluate("=IFNA(C3,0)"))
+    }
+
+    @Test
+    fun ifAcceptsBooleanCellValues() {
+        assertEquals("Lulus", evaluate("=IF(1,\\"Lulus\\",\\"Gagal\\")"))
+    }
+
+    @Test
     fun sumifsReturnsZeroWhenNothingMatches() {
         assertEquals("0", evaluate("=SUMIFS(C2:C5,A2:A5,\"Tidak ada\")"))
     }
