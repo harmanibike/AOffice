@@ -65,6 +65,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -1481,7 +1486,27 @@ private fun WriterScreen(
                     BasicTextField(
                         value = text,
                         onValueChange = { changeText(it) },
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        modifier = Modifier.weight(1f).fillMaxWidth().onPreviewKeyEvent { event ->
+                            if (event.type != KeyEventType.KeyDown || !event.isCtrlPressed) {
+                                false
+                            } else {
+                                when (event.key) {
+                                    Key.S -> { onSaveDocx(); true }
+                                    Key.Z -> {
+                                        if (canUndo) { historyIndex--; onTextChange(history[historyIndex]) }
+                                        true
+                                    }
+                                    Key.Y -> {
+                                        if (canRedo) { historyIndex++; onTextChange(history[historyIndex]) }
+                                        true
+                                    }
+                                    Key.B -> { onBoldChange(!bold); true }
+                                    Key.I -> { onItalicChange(!italic); true }
+                                    Key.F -> { showFindReplace = true; true }
+                                    else -> false
+                                }
+                            }
+                        },
                         textStyle = MaterialTheme.typography.bodySmall.copy(
                             color = Color(0xFF202124),
                             fontSize = (fontSize * 0.72f).sp,
