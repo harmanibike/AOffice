@@ -1056,47 +1056,7 @@ private fun SheetsScreen(
     val selectedAddress = "${sheetColumnName(selectedColumn + 1)}${selectedRow + 1}"
     val selectedValue = gridRows.getOrNull(selectedRow)?.getOrNull(selectedColumn).orEmpty()
     val selectedFormat = gridFormats[selectedAddress] ?: "Umum"
-    fun applyFormatToSelection(format: String) {
-        val updated = gridFormats.toMutableMap()
-        val rowLimit = gridRows.size
-        val columnLimit = maxOf(1, gridRows.maxOfOrNull { it.size } ?: 1)
-        when (selectedAxis) {
-            "row" -> {
-                val row = selectedRow.coerceIn(0, maxOf(0, rowLimit - 1))
-                for (column in 0 until columnLimit) {
-                    val address = "${sheetColumnName(column + 1)}${row + 1}"
-                    updated[address] = format
-                    onFormatChange(address, format)
-                }
-            }
-            "column" -> {
-                val column = selectedColumn.coerceIn(0, maxOf(0, columnLimit - 1))
-                for (row in 0 until rowLimit) {
-                    val address = "${sheetColumnName(column + 1)}${row + 1}"
-                    updated[address] = format
-                    onFormatChange(address, format)
-                }
-            }
-            "all" -> {
-                for (row in 0 until rowLimit) for (column in 0 until columnLimit) {
-                    val address = "${sheetColumnName(column + 1)}${row + 1}"
-                    updated[address] = format
-                    onFormatChange(address, format)
-                }
-            }
-            else -> {
-                updated[selectedAddress] = format
-                onFormatChange(selectedAddress, format)
-            }
-        }
-        replaceActive(newFormats = updated)
-        workbookNotice = when (selectedAxis) {
-            "row" -> "Format diterapkan ke baris ${selectedRow + 1}."
-            "column" -> "Format diterapkan ke kolom ${sheetColumnName(selectedColumn + 1)}."
-            "all" -> "Format diterapkan ke seluruh lembar."
-            else -> "Format diterapkan ke sel $selectedAddress."
-        }
-    }
+
     val selectedResult = FormulaEngine.evaluateCell(gridRows, selectedRow, selectedColumn)
     val displayedResult = formatSheetDisplay(selectedResult, gridFormats[selectedAddress] ?: "Umum")
     val horizontalGrid = rememberScrollState()
@@ -1169,6 +1129,47 @@ private fun SheetsScreen(
         onWorkbookChange(updated.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells) })
         // Keep the parent document state synchronized so CSV export always saves the active sheet.
         onLoadSheet(boundedRows, newFormats)
+    }
+    fun applyFormatToSelection(format: String) {
+        val updated = gridFormats.toMutableMap()
+        val rowLimit = gridRows.size
+        val columnLimit = maxOf(1, gridRows.maxOfOrNull { it.size } ?: 1)
+        when (selectedAxis) {
+            "row" -> {
+                val row = selectedRow.coerceIn(0, maxOf(0, rowLimit - 1))
+                for (column in 0 until columnLimit) {
+                    val address = "${sheetColumnName(column + 1)}${row + 1}"
+                    updated[address] = format
+                    onFormatChange(address, format)
+                }
+            }
+            "column" -> {
+                val column = selectedColumn.coerceIn(0, maxOf(0, columnLimit - 1))
+                for (row in 0 until rowLimit) {
+                    val address = "${sheetColumnName(column + 1)}${row + 1}"
+                    updated[address] = format
+                    onFormatChange(address, format)
+                }
+            }
+            "all" -> {
+                for (row in 0 until rowLimit) for (column in 0 until columnLimit) {
+                    val address = "${sheetColumnName(column + 1)}${row + 1}"
+                    updated[address] = format
+                    onFormatChange(address, format)
+                }
+            }
+            else -> {
+                updated[selectedAddress] = format
+                onFormatChange(selectedAddress, format)
+            }
+        }
+        replaceActive(newFormats = updated)
+        workbookNotice = when (selectedAxis) {
+            "row" -> "Format diterapkan ke baris ${selectedRow + 1}."
+            "column" -> "Format diterapkan ke kolom ${sheetColumnName(selectedColumn + 1)}."
+            "all" -> "Format diterapkan ke seluruh lembar."
+            else -> "Format diterapkan ke sel $selectedAddress."
+        }
     }
     fun insertSelectedRow(at: Int) {
         if (gridRows.size >= SHEET_MAX_ROWS) { workbookNotice = "Batas maksimum 1.048.576 baris sudah tercapai."; return }
