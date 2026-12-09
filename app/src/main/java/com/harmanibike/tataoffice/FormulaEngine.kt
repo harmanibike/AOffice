@@ -385,6 +385,68 @@ object FormulaEngine {
                 else -> null
             }
         }
+        if (function in setOf("DSUM", "DCOUNT", "DCOUNTA", "DAVERAGE", "DMAX", "DMIN", "DGET")) {
+            if (args.size != 3) return "#VALUE!"
+            val database = parseRange(args[0]) ?: return "#VALUE!"
+            val criteria = parseRange(args[2]) ?: return "#VALUE!"
+            val dbMinRow = database.minOf { it.first }
+            val dbMaxRow = database.maxOf { it.first }
+            val dbMinCol = database.minOf { it.second }
+            val dbMaxCol = database.maxOf { it.second }
+            val dbWidth = dbMaxCol - dbMinCol + 1
+            val headers = (dbMinCol..dbMaxCol).map { c ->
+                evaluateCell(rows, dbMinRow, c, visiting).orEmpty()
+            }
+            val fieldText = resolveArgument(args[1], rows, visiting)?.trim().orEmpty()
+            val fieldIndex = fieldText.toIntOrNull()?.minus(1)
+                ?: headers.indexOfFirst { it.equals(fieldText, ignoreCase = true) }
+            if (fieldIndex !in 0 until dbWidth) return "#VALUE!"
+            val criteriaMinRow = criteria.minOf { it.first }
+            val criteriaMaxRow = criteria.maxOf { it.first }
+            val criteriaMinCol = criteria.minOf { it.second }
+            val criteriaMaxCol = criteria.maxOf { it.second }
+            val criteriaHeaders = (criteriaMinCol..criteriaMaxCol).map { c ->
+                evaluateCell(rows, criteriaMinRow, c, visiting).orEmpty()
+            }
+            val criteriaColumns = criteriaHeaders.map { header ->
+                headers.indexOfFirst { it.equals(header, ignoreCase = true) }
+            }
+            if (criteriaColumns.any { it < 0 }) return "#VALUE!"
+            fun matchesRecord(recordRow: Int): Boolean {
+                for (criteriaRow in criteriaMinRow + 1..criteriaMaxRow) {
+                    var rowMatches = true
+                    for (offset in criteriaHeaders.indices) {
+                        val criterion = evaluateCell(rows, criteriaRow, criteriaMinCol + offset, visiting).orEmpty()
+                        if (criterion.isEmpty()) continue
+                        val dbColumn = dbMinCol + criteriaColumns[offset]
+                        val actual = evaluateCell(rows, recordRow, dbColumn, visiting).orEmpty()
+                        if (!matchesCriteria(actual, criterion)) { rowMatches = false; break }
+                    }
+                    if (rowMatches) return true
+                }
+                return false
+            }
+            val matchedRows = (dbMinRow + 1..dbMaxRow).filter(::matchesRecord)
+            val values = matchedRows.map { row ->
+                evaluateCell(rows, row, dbMinCol + fieldIndex, visiting).orEmpty()
+            }
+            return when (function) {
+                "DCOUNT" -> values.count { it.toDoubleOrNull() != null }.toString()
+                "DCOUNTA" -> values.count { it.isNotEmpty() }.toString()
+                "DSUM" -> format(values.mapNotNull { it.toDoubleOrNull() }.sum())
+                "DAVERAGE" -> {
+                    val numbers = values.mapNotNull { it.toDoubleOrNull() }
+                    if (numbers.isEmpty()) "#DIV/0!" else format(numbers.average())
+                }
+                "DMAX" -> values.mapNotNull { it.toDoubleOrNull() }.maxOrNull()?.let(::format) ?: "0"
+                "DMIN" -> values.mapNotNull { it.toDoubleOrNull() }.minOrNull()?.let(::format) ?: "0"
+                "DGET" -> {
+                    if (values.size != 1) "#NUM!"
+                    else values.first()
+                }
+                else -> "#VALUE!"
+            }
+        }
         if (function == "LOOKUP") {
             if (args.size !in 2..3) return null
             val lookup = resolveArgument(args[0], rows, visiting) ?: return "#N/A"
