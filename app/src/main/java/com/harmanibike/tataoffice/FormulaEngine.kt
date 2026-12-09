@@ -201,9 +201,39 @@ object FormulaEngine {
             val target = returnCells[foundIndex]
             return evaluateCell(rows, target.first, target.second, visiting) ?: ""
         }
+        if (function == "IFS") {
+            if (args.size < 2) return null
+            var index = 0
+            while (index + 1 < args.size) {
+                val condition = evaluateCondition(args[index], rows, visiting)
+                    ?: resolveArgument(args[index], rows, visiting)?.let(::truthValue)
+                    ?: return "#VALUE!"
+                if (condition) return resolveArgument(args[index + 1], rows, visiting)
+                index += 2
+            }
+            return if (index < args.size) resolveArgument(args[index], rows, visiting) else "#N/A"
+        }
+        if (function == "SWITCH") {
+            if (args.size < 3) return null
+            val expressionValue = resolveArgument(args[0], rows, visiting) ?: return null
+            var index = 1
+            while (index + 1 < args.size) {
+                val candidate = resolveArgument(args[index], rows, visiting) ?: return null
+                if (lookupEquals(expressionValue, candidate)) return resolveArgument(args[index + 1], rows, visiting)
+                index += 2
+            }
+            return if (index < args.size) resolveArgument(args[index], rows, visiting) else "#N/A"
+        }
+        if (function == "IFNA") {
+            if (args.size != 2) return null
+            val primary = resolveArgument(args[0], rows, visiting)
+            return if (primary == null || primary == "#N/A") resolveArgument(args[1], rows, visiting) else primary
+        }
         if (function == "IF") {
             if (args.size !in 2..3) return null
-            val condition = evaluateCondition(args[0], rows, visiting) ?: return null
+            val condition = evaluateCondition(args[0], rows, visiting)
+                ?: resolveArgument(args[0], rows, visiting)?.let(::truthValue)
+                ?: return "#VALUE!"
             val selected = if (condition) args[1] else args.getOrElse(2) { "FALSE" }
             return resolveArgument(selected, rows, visiting)
         }
@@ -452,6 +482,12 @@ object FormulaEngine {
             "<" -> comparison < 0
             else -> comparison == 0
         }
+    }
+
+    private fun truthValue(value: String): Boolean? = when (value.trim().uppercase()) {
+        "TRUE" -> true
+        "FALSE", "" -> false
+        else -> value.toDoubleOrNull()?.let { it != 0.0 }
     }
 
     private fun evaluateCondition(source: String, rows: List<List<String>>, visiting: MutableSet<String>): Boolean? {
