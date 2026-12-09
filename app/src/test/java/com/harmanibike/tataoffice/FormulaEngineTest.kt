@@ -289,4 +289,19 @@ class FormulaEngineTest {
         assertEquals(0.1, FormulaEngine.evaluateCell(data, 4, 0)!!.toDouble(), 0.002)
     }
 
+    @Test
+    fun extendedMathAndTrigonometryFunctionsMatchExcelExamples() {
+        assertEquals("120", evaluate("=FACT(5)"))
+        assertEquals("10", evaluate("=COMBIN(5,2)"))
+        assertEquals("60", evaluate("=PERMUT(5,3)"))
+        assertEquals("6", evaluate("=GCD(24,18,30)"))
+        assertEquals("72", evaluate("=LCM(8,9)"))
+        assertEquals("-4", evaluate("=EVEN(-3)"))
+        assertEquals("-3", evaluate("=ODD(-2)"))
+        assertEquals("180", evaluate("=DEGREES(PI())"))
+        assertEquals("1", evaluate("=SIN(PI()/2)"))
+        assertEquals("-3", evaluate("=CEILING.MATH(-2.3)"))
+        assertEquals("-2", evaluate("=FLOOR.MATH(-2.3)"))
+    }
+
 }
