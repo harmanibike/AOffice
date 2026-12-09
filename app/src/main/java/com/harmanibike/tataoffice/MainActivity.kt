@@ -1216,6 +1216,15 @@ private fun SheetsScreen(
     // Lebar kolom standar seperti spreadsheet desktop; 12 kolom awal digeser horizontal.
     val baseCellWidth = 108.dp
     val cellWidth = baseCellWidth * sheetZoom
+    // Prefix sum lebar kolom: rentang sel gabungan dapat dihitung O(1).
+    val columnWidthPrefix = remember(customColumnWidths, columnCount, baseCellWidth.value) {
+        IntArray(columnCount + 1).also { prefix ->
+            for (column in 0 until columnCount) {
+                prefix[column + 1] = prefix[column] +
+                    (customColumnWidths[column] ?: baseCellWidth.value.toInt())
+            }
+        }
+    }
     val isTabletLayout = screenWidthDp >= 700
     val borderColor = MaterialTheme.colorScheme.outlineVariant
     val activeColor = MaterialTheme.colorScheme.primary
@@ -1988,9 +1997,7 @@ private fun SheetsScreen(
                             val value = row.getOrNull(cellColumnIndex).orEmpty()
                             val isSelected = selectedRow == rowIndex && selectedColumn == columnIndex
                             val rowHeight = sharedRowHeight
-                            val mergedWidth = remember(span.first, span.last, customColumnWidths, baseCellWidth.value) {
-                                (span.first..span.last).sumOf { customColumnWidths[it] ?: baseCellWidth.value.toInt() }
-                            }
+                            val mergedWidth = columnWidthPrefix[span.last + 1] - columnWidthPrefix[span.first]
                             val columnWidth = mergedWidth.dp * sheetZoom
                             val cellContextKey = rowIndex * SHEET_MAX_COLUMNS + cellColumnIndex
                             Box(modifier = Modifier.width(columnWidth).height(rowHeight)
