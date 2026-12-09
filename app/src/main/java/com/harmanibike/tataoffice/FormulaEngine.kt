@@ -33,6 +33,69 @@ object FormulaEngine {
         val match = Regex("""^([A-Za-z]+)\((.*)\)$""").matchEntire(expression.trim()) ?: return evaluateArithmetic(expression, rows, visiting)
         val function = match.groupValues[1].uppercase()
         val args = splitArguments(match.groupValues[2])
+
+        if (function in setOf("VLOOKUP", "HLOOKUP")) {
+            if (args.size !in 3..4) return null
+            val lookup = resolveArgument(args[0], rows, visiting) ?: return null
+            val table = parseRange(args[1]) ?: return null
+            val index = resolveArgument(args[2], rows, visiting)?.toIntOrNull() ?: return "#VALUE!"
+            if (index < 1) return "#REF!"
+            val exact = args.getOrNull(3)?.let { resolveArgument(it, rows, visiting)?.uppercase() !in setOf("TRUE", "1") } ?: false
+            val minRow = table.minOf { it.first }
+            val maxRow = table.maxOf { it.first }
+            val minCol = table.minOf { it.second }
+            val maxCol = table.maxOf { it.second }
+            val height = maxRow - minRow + 1
+            val width = maxCol - minCol + 1
+            val vertical = function == "VLOOKUP"
+            if ((vertical && index > width) || (!vertical && index > height)) return "#REF!"
+            val candidates = if (vertical) (minRow..maxRow).map { r -> r to minCol }
+                else (minCol..maxCol).map { c -> minRow to c }
+            val found = candidates.firstOrNull { (r, c) ->
+                val actual = evaluateCell(rows, r, c, visiting).orEmpty()
+                lookupEquals(actual, lookup)
+            } ?: if (!exact) {
+                candidates.lastOrNull { (r, c) ->
+                    val actual = evaluateCell(rows, r, c, visiting).orEmpty()
+                    val a = actual.toDoubleOrNull()
+                    val b = lookup.toDoubleOrNull()
+                    a != null && b != null && a <= b
+                }
+            } else null
+            if (found == null) return "#N/A"
+            val target = if (vertical) found.first to (minCol + index - 1) else (minRow + index - 1) to found.second
+            return evaluateCell(rows, target.first, target.second, visiting) ?: ""
+        }
+        if (function == "XLOOKUP") {
+            if (args.size !in 3..6) return null
+            val lookup = resolveArgument(args[0], rows, visiting) ?: return null
+            val lookupCells = parseRange(args[1]) ?: return null
+            val returnCells = parseRange(args[2]) ?: return null
+            if (lookupCells.size != returnCells.size) return "#VALUE!"
+            val matchMode = args.getOrNull(4)?.let { resolveArgument(it, rows, visiting)?.toIntOrNull() } ?: 0
+            val reverse = args.getOrNull(5)?.let { resolveArgument(it, rows, visiting)?.toIntOrNull() == -1 } ?: false
+            val indices = if (reverse) lookupCells.indices.reversed() else lookupCells.indices
+            var foundIndex: Int? = indices.firstOrNull { i ->
+                val p = lookupCells[i]
+                lookupEquals(evaluateCell(rows, p.first, p.second, visiting).orEmpty(), lookup)
+            }
+            if (foundIndex == null && matchMode != 0) {
+                val target = lookup.toDoubleOrNull()
+                if (target != null) {
+                    foundIndex = indices.filter { i ->
+                        val p = lookupCells[i]
+                        val value = evaluateCell(rows, p.first, p.second, visiting)?.toDoubleOrNull()
+                        value != null && if (matchMode == -1) value < target else value > target
+                    }.minByOrNull { i ->
+                        val p = lookupCells[i]
+                        kotlin.math.abs((evaluateCell(rows, p.first, p.second, visiting)?.toDoubleOrNull() ?: target) - target)
+                    }
+                }
+            }
+            if (foundIndex == null) return args.getOrNull(3)?.let { resolveArgument(it, rows, visiting) } ?: "#N/A"
+            val target = returnCells[foundIndex]
+            return evaluateCell(rows, target.first, target.second, visiting) ?: ""
+        }
         if (function == "IF") {
             if (args.size !in 2..3) return null
             val condition = evaluateCondition(args[0], rows, visiting) ?: return null
@@ -205,6 +268,13 @@ object FormulaEngine {
         return buildList {
             for (row in minRow..maxRow) for (column in minColumn..maxColumn) add(row to column)
         }
+    }
+
+
+    private fun lookupEquals(actual: String, expected: String): Boolean {
+        val a = actual.toDoubleOrNull()
+        val b = expected.toDoubleOrNull()
+        return if (a != null && b != null) a == b else actual.equals(expected, ignoreCase = true)
     }
 
     private fun matchesCriteria(actual: String, criteria: String): Boolean {
