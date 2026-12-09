@@ -1002,7 +1002,7 @@ object FormulaEngine {
             "SUM", "AVERAGE", "MIN", "MAX", "COUNT", "COUNTA", "PRODUCT", "MOD", "ABS",
             "ROUND", "ROUNDUP", "ROUNDDOWN", "INT", "TRUNC", "SQRT", "POWER",
             "MEDIAN", "MODE", "MODE.SNGL", "STDEV", "STDEV.S", "STDEV.P", "VAR", "VAR.S", "VAR.P",
-            "CEILING", "FLOOR", "LOG", "LN", "LOG10", "EXP", "PI", "SIGN"
+            "CEILING", "FLOOR", "CEILING.MATH", "FLOOR.MATH", "LOG", "LN", "LOG10", "EXP", "PI", "SIGN", "EVEN", "ODD", "FACT", "GCD", "LCM", "COMBIN", "PERMUT", "RADIANS", "DEGREES", "SIN", "COS", "TAN", "ASIN", "ACOS", "ATAN", "ATAN2"
         )) return null
         val values = mutableListOf<Double>()
         for (arg in args) {
@@ -1119,6 +1119,73 @@ object FormulaEngine {
             "SIGN" -> {
                 val value = values.singleOrNull() ?: return null
                 when { value < 0.0 -> -1.0; value > 0.0 -> 1.0; else -> 0.0 }
+            }
+            "CEILING.MATH", "FLOOR.MATH" -> {
+                if (values.size !in 1..3) return null
+                val number = values[0]
+                val significance = kotlin.math.abs(values.getOrElse(1) { 1.0 })
+                if (significance == 0.0) 0.0 else {
+                    val quotient = kotlin.math.abs(number) / significance
+                    val rounded = if (function == "CEILING.MATH") kotlin.math.ceil(quotient) else kotlin.math.floor(quotient)
+                    rounded * significance * if (number < 0.0) -1.0 else 1.0
+                }
+            }
+            "EVEN", "ODD" -> {
+                val number = values.singleOrNull() ?: return null
+                val magnitude = kotlin.math.abs(number)
+                val rounded = if (function == "EVEN") kotlin.math.ceil(magnitude / 2.0) * 2.0
+                    else kotlin.math.ceil((magnitude - 1.0).coerceAtLeast(0.0) / 2.0) * 2.0 + 1.0
+                rounded * if (number < 0.0) -1.0 else 1.0
+            }
+            "FACT" -> {
+                val n = values.singleOrNull()?.toInt() ?: return null
+                if (n < 0 || n > 170) return "#NUM!"
+                (2..n).fold(1.0) { acc, v -> acc * v }
+            }
+            "GCD", "LCM" -> {
+                if (values.isEmpty()) return "#VALUE!"
+                val numbers = values.map {
+                    if (!it.isFinite() || it < 0.0 || it > Int.MAX_VALUE) return "#NUM!"
+                    it.toInt()
+                }
+                fun gcd(a: Int, b: Int): Int = if (b == 0) a else gcd(b, a % b)
+                if (function == "GCD") numbers.reduce(::gcd).toDouble()
+                else numbers.fold(1.0) { acc, n ->
+                    if (n == 0) 0.0 else {
+                        val g = gcd(acc.toLong().coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), n)
+                        acc / g * n
+                    }
+                }
+            }
+            "COMBIN", "PERMUT" -> {
+                if (values.size != 2) return null
+                val n = values[0].toInt()
+                val k = values[1].toInt()
+                if (n < 0 || k < 0 || k > n || n > 170) return "#NUM!"
+                val count = if (function == "COMBIN") minOf(k, n - k) else k
+                (0 until count).fold(1.0) { acc, index ->
+                    acc * (n - index).toDouble() / if (function == "COMBIN") (index + 1).toDouble() else 1.0
+                }
+            }
+            "RADIANS", "DEGREES" -> {
+                val value = values.singleOrNull() ?: return null
+                if (function == "RADIANS") Math.toRadians(value) else Math.toDegrees(value)
+            }
+            "SIN", "COS", "TAN", "ASIN", "ACOS", "ATAN" -> {
+                val value = values.singleOrNull() ?: return null
+                when (function) {
+                    "SIN" -> kotlin.math.sin(value)
+                    "COS" -> kotlin.math.cos(value)
+                    "TAN" -> kotlin.math.tan(value)
+                    "ASIN" -> if (value !in -1.0..1.0) return "#NUM!" else kotlin.math.asin(value)
+                    "ACOS" -> if (value !in -1.0..1.0) return "#NUM!" else kotlin.math.acos(value)
+                    else -> kotlin.math.atan(value)
+                }
+            }
+            "ATAN2" -> {
+                if (values.size != 2) return null
+                if (values[0] == 0.0 && values[1] == 0.0) return "#DIV/0!"
+                kotlin.math.atan2(values[1], values[0])
             }
             else -> return null
         }
