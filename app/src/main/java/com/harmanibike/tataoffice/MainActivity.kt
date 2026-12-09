@@ -1129,6 +1129,7 @@ private fun SheetsScreen(
         }
     }
     var ribbonTab by remember { mutableStateOf("Home") }
+    var showMobileRibbonContent by remember { mutableStateOf(false) }
     var tabs by remember(initialSheets) { mutableStateOf(initialSheets.map { SheetTab(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells) }.ifEmpty { listOf(SheetTab("Sheet1", rows, formats)) }) }
     var activeTab by remember { mutableIntStateOf(0) }
     var renameValue by remember { mutableStateOf("Sheet1") }
@@ -1542,7 +1543,14 @@ private fun SheetsScreen(
         OfficeRibbon(
             tabs = listOf("File", "Home", "Insert", "Formulas", "Data", "View"),
             selected = ribbonTab,
-            onSelect = { ribbonTab = it },
+            onSelect = { tab ->
+                if (!isTabletLayout && ribbonTab == tab && showMobileRibbonContent) {
+                    showMobileRibbonContent = false
+                } else {
+                    ribbonTab = tab
+                    showMobileRibbonContent = true
+                }
+            },
             commands = when (ribbonTab) {
                 "File" -> listOf("Buka", "Simpan CSV", "Simpan XLSX")
                 "Insert" -> listOf("Baris", "Kolom", "Sheet")
@@ -1552,6 +1560,18 @@ private fun SheetsScreen(
                 else -> listOf("Potong", "Salin", "Tempel", "Format sel", "Tambah baris", "Tambah kolom")
             }
         )
+        if (isTabletLayout || showMobileRibbonContent) {
+        if (!isTabletLayout) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            ) {
+                TextButton(onClick = { showMobileRibbonContent = false }) {
+                    Text("Tutup menu  ×", fontSize = 12.sp)
+                }
+            }
+        }
         if (ribbonTab == "Home" && isTabletLayout) {
             Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.Top) {
@@ -2207,6 +2227,7 @@ private fun SheetsScreen(
                     renameValue = clean
                 }) { Text("Ubah nama") }
             }
+        }
         }
         if (workbookNotice.isNotBlank()) Text(workbookNotice, color = activeColor, fontSize = 11.sp)
         if (status.isNotBlank()) Text(status, color = activeColor, fontSize = 11.sp)
