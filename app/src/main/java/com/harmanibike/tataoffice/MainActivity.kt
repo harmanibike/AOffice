@@ -1145,6 +1145,9 @@ private fun SheetsScreen(
     var chartTitle by remember { mutableStateOf("Grafik data") }
     var chartVisible by remember { mutableStateOf(false) }
     var chartValues by remember { mutableStateOf<List<Pair<String, Float>>>(emptyList()) }
+    var chartOffsetX by remember { mutableStateOf(0f) }
+    var chartOffsetY by remember { mutableStateOf(0f) }
+    var chartScale by remember { mutableStateOf(1f) }
     var diagramVisible by remember { mutableStateOf(false) }
     var diagramTitle by remember { mutableStateOf("Alur proses") }
     var diagramType by remember { mutableStateOf("Proses") }
@@ -2316,7 +2319,11 @@ private fun SheetsScreen(
             }
         }
         }
-        if (chartVisible && chartValues.isNotEmpty()) SheetChartCard(chartTitle.ifBlank { "Grafik data" }, chartType, chartValues)
+        if (chartVisible && chartValues.isNotEmpty()) SheetChartCard(
+            chartTitle.ifBlank { "Grafik data" }, chartType, chartValues, chartOffsetX, chartOffsetY, chartScale,
+            onMove = { dx, dy -> chartOffsetX += dx; chartOffsetY += dy },
+            onResize = { factor -> chartScale = (chartScale * factor).coerceIn(0.7f, 1.5f) }
+        )
         if (diagramVisible) SheetFlowDiagram(diagramTitle.ifBlank { "Diagram alur" }, diagramType, diagramSteps.lines().map { it.trim() }.filter { it.isNotEmpty() })
         if (workbookNotice.isNotBlank()) Text(workbookNotice, color = activeColor, fontSize = 11.sp)
         if (status.isNotBlank()) Text(status, color = activeColor, fontSize = 11.sp)
@@ -3536,11 +3543,42 @@ private fun extractSheetChartValues(rows: List<List<String>>, rangeText: String)
 }
 
 @Composable
-private fun SheetChartCard(title: String, type: String, values: List<Pair<String, Float>>) {
+private fun SheetChartCard(
+    title: String,
+    type: String,
+    values: List<Pair<String, Float>>,
+    offsetX: Float,
+    offsetY: Float,
+    scale: Float,
+    onMove: (Float, Float) -> Unit,
+    onResize: (Float) -> Unit
+) {
     val colors = listOf(Color(0xFF217346), Color(0xFF4472C4), Color(0xFFFFC000), Color(0xFFED7D31), Color(0xFF7030A0), Color(0xFF00A6A6))
-    Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD9DEE5))) {
+    Card(modifier = Modifier.fillMaxWidth().graphicsLayer {
+            translationX = offsetX
+            translationY = offsetY
+            scaleX = scale
+            scaleY = scale
+        }, colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF4472C4))) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text("Pindahkan grafik", color = Color(0xFF4472C4), fontSize = 10.sp,
+                    modifier = Modifier.weight(1f).pointerInput(Unit) {
+                        detectDragGestures { change, drag ->
+                            change.consume()
+                            onMove(drag.x, drag.y)
+                        }
+                    })
+                Text("Ubah ukuran", color = Color(0xFF4472C4), fontSize = 10.sp,
+                    modifier = Modifier.pointerInput(scale) {
+                        detectDragGestures { change, drag ->
+                            change.consume()
+                            val factor = 1f + (drag.x + drag.y) / 500f
+                            onResize(factor.coerceIn(0.85f, 1.15f))
+                        }
+                    })
+            }
             Text(title, fontWeight = FontWeight.Bold, color = Color(0xFF263238))
             Canvas(Modifier.fillMaxWidth().height(190.dp)) {
                 val left = 24.dp.toPx(); val right = size.width - 12.dp.toPx()
