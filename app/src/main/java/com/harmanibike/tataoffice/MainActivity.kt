@@ -749,6 +749,21 @@ private fun AOfficeApp() {
                     val suggested = writerFileName.substringBeforeLast(".").ifBlank { "Dokumen" } + ".docx"
                     saveDocx.launch(suggested)
                 },
+                onNewDocument = {
+                    writerFileName = "Dokumen Baru.txt"
+                    writerText = ""
+                    writerTable = null
+                    writerImages = emptyList()
+                    writerBold = false
+                    writerItalic = false
+                    writerUnderline = false
+                    writerParagraphAlignment = "Kiri"
+                    writerLineSpacing = 1f
+                    writerFontSize = 12
+                    writerFontFamily = "Arial"
+                    writerColumnCount = 1
+                    statusMessage = "Dokumen baru dibuat."
+                },
                 onBack = { showWriter = false }
             )
             showPdfReader && selectedUri != null -> PdfReaderScreen(
@@ -2127,6 +2142,7 @@ private fun WriterScreen(
     onSave: () -> Unit,
     onSaveDocx: () -> Unit,
     onPrint: () -> Unit,
+    onNewDocument: () -> Unit,
     onBack: () -> Unit
 ) {
     var findText by remember { mutableStateOf("") }
@@ -2547,6 +2563,7 @@ private fun WriterScreen(
                                     false
                                 } else if (event.isCtrlPressed) {
                                     when (event.key) {
+                                        Key.N -> { onNewDocument(); true }
                                         Key.A -> { editorValue = editorValue.copy(selection = TextRange(0, editorValue.text.length)); true }
                                         Key.P -> { onPrint(); true }
                                         Key.B -> { onBoldChange(!bold); true }
