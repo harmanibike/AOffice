@@ -1096,9 +1096,46 @@ private fun SheetsScreen(
                                     textStyle = MaterialTheme.typography.bodySmall.copy(
                                         color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp
                                     ),
-                                    modifier = Modifier.fillMaxWidth().heightIn(min = (rowHeight - 4.dp), max = 176.dp).onFocusChanged { focus ->
-                                        if (focus.isFocused) { selectedRow = rowIndex; selectedColumn = cellColumnIndex }
-                                    }
+                                    modifier = Modifier.fillMaxWidth()
+                                        .heightIn(min = (rowHeight - 4.dp), max = 176.dp)
+                                        .onFocusChanged { focus ->
+                                            if (focus.isFocused) { selectedRow = rowIndex; selectedColumn = cellColumnIndex }
+                                        }
+                                        .onPreviewKeyEvent { event ->
+                                            if (event.type != KeyEventType.KeyDown) {
+                                                false
+                                            } else if (event.isCtrlPressed) {
+                                                when (event.key) {
+                                                    Key.C -> { clipboardCell = value; true }
+                                                    Key.X -> {
+                                                        clipboardCell = value
+                                                        updateCell(rowIndex, cellColumnIndex, "")
+                                                        true
+                                                    }
+                                                    Key.V -> {
+                                                        clipboardCell?.let { updateCell(rowIndex, cellColumnIndex, it) }
+                                                        true
+                                                    }
+                                                    Key.Z -> { undoChange(); true }
+                                                    Key.Y -> { redoChange(); true }
+                                                    Key.S -> {
+                                                        onSaveXlsx(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells) })
+                                                        true
+                                                    }
+                                                    else -> false
+                                                }
+                                            } else {
+                                                when (event.key) {
+                                                    Key.DirectionUp -> { selectedRow = (rowIndex - 1).coerceAtLeast(0); true }
+                                                    Key.DirectionDown -> { selectedRow = (rowIndex + 1).coerceAtMost(SHEET_MAX_ROWS - 1); true }
+                                                    Key.DirectionLeft -> { selectedColumn = (cellColumnIndex - 1).coerceAtLeast(0); true }
+                                                    Key.DirectionRight -> { selectedColumn = (cellColumnIndex + 1).coerceAtMost(SHEET_MAX_COLUMNS - 1); true }
+                                                    Key.Enter -> { selectedRow = (rowIndex + 1).coerceAtMost(SHEET_MAX_ROWS - 1); true }
+                                                    Key.Tab -> { selectedColumn = (cellColumnIndex + 1).coerceAtMost(SHEET_MAX_COLUMNS - 1); true }
+                                                    else -> false
+                                                }
+                                            }
+                                        }
                                 )
                             }
                             columnIndex = span.last + 1
