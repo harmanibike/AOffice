@@ -138,4 +138,26 @@ class FormulaEngineTest {
         assertEquals("Tidak", evaluate("=XLOOKUP(\"Z\",A2:A5,C2:C5,\"Tidak\")"))
     }
 
+    @Test
+    fun addressBuildsAbsoluteAndRelativeA1References() {
+        assertEquals("$" + "A" + "$" + "1", evaluate("=ADDRESS(1,1)"))
+        assertEquals("C2", evaluate("=ADDRESS(2,3,4)"))
+        assertEquals("C$" + "2", evaluate("=ADDRESS(2,3,2)"))
+        assertEquals("$" + "C2", evaluate("=ADDRESS(2,3,3)"))
+    }
+
+    @Test
+    fun absoluteReferencesWorkInCellsRangesAndIndirect() {
+        val data = listOf(
+            listOf("10", "20"),
+            listOf("30", "40"),
+            listOf("=\$A\$1+\$B\$2", "=SUM(\$A\$1:\$A\$2)"),
+            listOf("=INDIRECT(\"\$A\$2\")", "=SUM(A1:\$B\$2)")
+        )
+        assertEquals("50", FormulaEngine.evaluateCell(data, 2, 0))
+        assertEquals("40", FormulaEngine.evaluateCell(data, 2, 1))
+        assertEquals("30", FormulaEngine.evaluateCell(data, 3, 0))
+        assertEquals("100", FormulaEngine.evaluateCell(data, 3, 1))
+    }
+
 }
