@@ -354,7 +354,12 @@ object FormulaEngine {
             if (function == "AVERAGEIF" && numbers.isEmpty()) return "#DIV/0!"
             return format(if (function == "SUMIF") numbers.sum() else numbers.average())
         }
-        if (function !in setOf("SUM", "AVERAGE", "MIN", "MAX", "COUNT", "COUNTA", "PRODUCT", "MOD", "ABS", "ROUND", "ROUNDUP", "ROUNDDOWN", "INT", "TRUNC", "SQRT", "POWER")) return null
+        if (function !in setOf(
+            "SUM", "AVERAGE", "MIN", "MAX", "COUNT", "COUNTA", "PRODUCT", "MOD", "ABS",
+            "ROUND", "ROUNDUP", "ROUNDDOWN", "INT", "TRUNC", "SQRT", "POWER",
+            "MEDIAN", "MODE", "MODE.SNGL", "STDEV", "STDEV.S", "STDEV.P", "VAR", "VAR.S", "VAR.P",
+            "CEILING", "FLOOR", "LOG", "LN", "LOG10", "EXP", "PI", "SIGN"
+        )) return null
         val values = mutableListOf<Double>()
         for (arg in args) {
             val range = Regex("""^([A-Z]+[0-9]+):([A-Z]+[0-9]+)$""", RegexOption.IGNORE_CASE).matchEntire(arg.trim())
@@ -426,6 +431,50 @@ object FormulaEngine {
             "POWER" -> {
                 if (values.size != 2) return null
                 Math.pow(values[0], values[1])
+            }
+            "MEDIAN" -> {
+                if (values.isEmpty()) return "#NUM!"
+                val sorted = values.sorted()
+                val middle = sorted.size / 2
+                if (sorted.size % 2 == 1) sorted[middle]
+                else (sorted[middle - 1] + sorted[middle]) / 2.0
+            }
+            "MODE", "MODE.SNGL" -> {
+                values.groupingBy { it }.eachCount().entries
+                    .filter { it.value > 1 }
+                    .maxByOrNull { it.value }?.key ?: return "#N/A"
+            }
+            "STDEV", "STDEV.S", "VAR", "VAR.S", "STDEV.P", "VAR.P" -> {
+                val sample = function in setOf("STDEV", "STDEV.S", "VAR", "VAR.S")
+                if (values.isEmpty() || (sample && values.size < 2)) return "#DIV/0!"
+                val mean = values.average()
+                val sumSquares = values.sumOf { (it - mean) * (it - mean) }
+                val variance = sumSquares / if (sample) (values.size - 1) else values.size
+                if (function.startsWith("STDEV")) kotlin.math.sqrt(variance) else variance
+            }
+            "CEILING", "FLOOR" -> {
+                if (values.size !in 1..2) return null
+                val significance = values.getOrElse(1) { 1.0 }
+                if (significance <= 0.0) return "#NUM!"
+                val quotient = values[0] / significance
+                (if (function == "CEILING") kotlin.math.ceil(quotient) else kotlin.math.floor(quotient)) * significance
+            }
+            "LOG" -> {
+                if (values.size !in 1..2) return null
+                val base = values.getOrElse(1) { 10.0 }
+                if (values[0] <= 0.0 || base <= 0.0 || base == 1.0) return "#NUM!"
+                kotlin.math.ln(values[0]) / kotlin.math.ln(base)
+            }
+            "LN", "LOG10" -> {
+                val value = values.singleOrNull() ?: return null
+                if (value <= 0.0) return "#NUM!"
+                if (function == "LN") kotlin.math.ln(value) else kotlin.math.log10(value)
+            }
+            "EXP" -> kotlin.math.exp(values.singleOrNull() ?: return null)
+            "PI" -> if (values.isEmpty()) Math.PI else return null
+            "SIGN" -> {
+                val value = values.singleOrNull() ?: return null
+                when { value < 0.0 -> -1.0; value > 0.0 -> 1.0; else -> 0.0 }
             }
             else -> return null
         }
