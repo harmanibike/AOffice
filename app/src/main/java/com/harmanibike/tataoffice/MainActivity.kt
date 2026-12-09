@@ -1689,9 +1689,20 @@ private fun SheetsScreen(
                                         })
                                     }
                                 }
+                                var cellEditorValue by remember(rowIndex, cellColumnIndex) {
+                                    mutableStateOf(TextFieldValue(value, TextRange(value.length)))
+                                }
+                                LaunchedEffect(value) {
+                                    if (cellEditorValue.text != value) {
+                                        cellEditorValue = TextFieldValue(value, TextRange(value.length))
+                                    }
+                                }
                                 BasicTextField(
-                                    value = value,
-                                    onValueChange = { updateCell(rowIndex, cellColumnIndex, it) },
+                                    value = cellEditorValue,
+                                    onValueChange = {
+                                        cellEditorValue = it
+                                        updateCell(rowIndex, cellColumnIndex, it.text)
+                                    },
                                     singleLine = false,
                                     maxLines = 10,
                                     textStyle = MaterialTheme.typography.bodySmall.copy(
@@ -1704,6 +1715,12 @@ private fun SheetsScreen(
                                                 false
                                             } else if (event.isCtrlPressed) {
                                                 when (event.key) {
+                                                    Key.A -> {
+                                                        cellEditorValue = cellEditorValue.copy(
+                                                            selection = TextRange(0, cellEditorValue.text.length)
+                                                        )
+                                                        true
+                                                    }
                                                     Key.P -> { onPrint(); true }
                                                     Key.S -> { onSaveXlsx(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells) }); workbookNotice = "Menyimpan buku kerja XLSX."; true }
                                                     Key.F -> { ribbonTab = "Data"; workbookNotice = "Tab Data dibuka untuk pencarian."; true }
