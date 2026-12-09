@@ -222,4 +222,26 @@ class FormulaEngineTest {
     }
 
 
+    @Test
+    fun correlationAndRegressionFunctionsWorkWithPairedData() {
+        val data = listOf(
+            listOf("X", "Y"),
+            listOf("1", "2"),
+            listOf("2", "4"),
+            listOf("3", "6"),
+            listOf("4", "8"),
+            listOf("=CORREL(A2:A5,B2:B5)"),
+            listOf("=SLOPE(B2:B5,A2:A5)"),
+            listOf("=INTERCEPT(B2:B5,A2:A5)"),
+            listOf("=RSQ(B2:B5,A2:A5)"),
+            listOf("=DEVSQ(A2:A5)")
+        )
+        assertEquals("1", FormulaEngine.evaluateCell(data, 5, 0))
+        assertEquals("2", FormulaEngine.evaluateCell(data, 6, 0))
+        assertEquals("0", FormulaEngine.evaluateCell(data, 7, 0))
+        assertEquals("1", FormulaEngine.evaluateCell(data, 8, 0))
+        assertEquals("5", FormulaEngine.evaluateCell(data, 9, 0))
+    }
+
+
 }
