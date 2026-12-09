@@ -63,6 +63,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
@@ -454,6 +456,7 @@ private fun SheetsScreen(
     var renameValue by remember { mutableStateOf("Sheet1") }
     var workbookNotice by remember { mutableStateOf("") }
     var clipboardCell by remember { mutableStateOf<String?>(null) }
+    val clipboardManager = LocalClipboardManager.current
     var searchText by remember { mutableStateOf("") }
     var replaceText by remember { mutableStateOf("") }
     var mergeRangeText by remember { mutableStateOf("A1:B2") }
@@ -557,7 +560,9 @@ private fun SheetsScreen(
         val top = minOf(aRow, bRow); val bottom = maxOf(aRow, bRow)
         val left = minOf(aCol, bCol); val right = maxOf(aCol, bCol)
         val matrix = (top..bottom).map { r -> (left..right).map { c -> gridRows.getOrNull(r)?.getOrNull(c).orEmpty() } }
-        clipboardCell = matrix.joinToString("\\n") { it.joinToString("\\t") }
+        val tsv = matrix.joinToString("\\n") { it.joinToString("\\t") }
+        clipboardCell = tsv
+        clipboardManager.setText(AnnotatedString(tsv))
         if (cut) {
             if (active.protected) { workbookNotice = "Sheet dilindungi. Nonaktifkan proteksi untuk memotong."; return }
             val changed = gridRows.mapIndexed { r, row ->
@@ -566,6 +571,27 @@ private fun SheetsScreen(
             replaceActive(newRows = changed)
         }
         workbookNotice = if (cut) "Rentang dipotong dan siap ditempel." else "Rentang disalin ke clipboard AOffice."
+    }
+    fun pasteClipboard(text: String, startRow: Int, startColumn: Int) {
+        if (active.protected) { workbookNotice = "Sheet dilindungi. Nonaktifkan proteksi untuk menempel."; return }
+        val matrix = text.trimEnd('\\n', '\\r').split('\\n').map { it.removeSuffix("\\r").split('\\t') }
+        if (matrix.isEmpty() || matrix.all { it.isEmpty() }) return
+        if (startRow + matrix.size > SHEET_MAX_ROWS || startColumn + (matrix.maxOfOrNull { it.size } ?: 0) > SHEET_MAX_COLUMNS) {
+            workbookNotice = "Rentang tempel melewati batas maksimum Excel."
+            return
+        }
+        val changed = sourceRows.toMutableList()
+        while (changed.size < startRow + matrix.size) changed.add(emptyList())
+        matrix.forEachIndexed { rowOffset, values ->
+            val target = changed[startRow + rowOffset].toMutableList()
+            while (target.size < startColumn + values.size) target.add("")
+            values.forEachIndexed { columnOffset, value -> target[startColumn + columnOffset] = value }
+            changed[startRow + rowOffset] = target
+        }
+        replaceActive(newRows = changed)
+        selectedRow = startRow
+        selectedColumn = startColumn
+        workbookNotice = "Data clipboard ditempel ke lembar kerja."
     }
     fun updateCell(row: Int, column: Int, value: String) {
         if (row !in 0 until SHEET_MAX_ROWS || column !in 0 until SHEET_MAX_COLUMNS) {
@@ -1106,14 +1132,20 @@ private fun SheetsScreen(
                                                 false
                                             } else if (event.isCtrlPressed) {
                                                 when (event.key) {
-                                                    Key.C -> { clipboardCell = value; true }
+                                                    Key.C -> {
+                                                        clipboardCell = value
+                                                        clipboardManager.setText(AnnotatedString(value))
+                                                        true
+                                                    }
                                                     Key.X -> {
                                                         clipboardCell = value
+                                                        clipboardManager.setText(AnnotatedString(value))
                                                         updateCell(rowIndex, cellColumnIndex, "")
                                                         true
                                                     }
                                                     Key.V -> {
-                                                        clipboardCell?.let { updateCell(rowIndex, cellColumnIndex, it) }
+                                                        val pasted = clipboardManager.getText()?.text ?: clipboardCell
+                                                        pasted?.let { pasteClipboard(it, rowIndex, cellColumnIndex) }
                                                         true
                                                     }
                                                     Key.Z -> { undoChange(); true }
