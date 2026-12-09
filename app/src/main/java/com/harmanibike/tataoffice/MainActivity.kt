@@ -1107,11 +1107,16 @@ private fun SheetsScreen(
         onWorkbookChange(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells) })
         workbookNotice = if (addRange) "Rentang $range ditandai untuk digabung dan disimpan ke XLSX." else "Penggabungan $range dibatalkan."
     }
-    fun replaceActive(newRows: List<List<String>> = gridRows, newFormats: Map<String, String> = gridFormats) {
+    fun replaceActive(
+        newRows: List<List<String>> = gridRows,
+        newFormats: Map<String, String> = gridFormats,
+        newColumnWidths: Map<Int, Int> = active.columnWidths,
+        newRowHeights: Map<Int, Int> = active.rowHeights
+    ) {
         // Semua jalur perubahan data dibatasi ke ukuran maksimum format Excel.
         val boundedRows = newRows.take(SHEET_MAX_ROWS).map { it.take(SHEET_MAX_COLUMNS) }
         val updated = tabs.mapIndexed { index, tab ->
-            if (index == activeTab) tab.copy(rows = boundedRows, formats = newFormats) else tab
+            if (index == activeTab) tab.copy(rows = boundedRows, formats = newFormats, columnWidths = newColumnWidths, rowHeights = newRowHeights) else tab
         }
         if (updated != tabs) {
             undoHistory = (undoHistory + listOf(tabs)).takeLast(50)
@@ -1125,28 +1130,40 @@ private fun SheetsScreen(
     fun insertSelectedRow(at: Int) {
         if (gridRows.size >= SHEET_MAX_ROWS) { workbookNotice = "Batas maksimum 1.048.576 baris sudah tercapai."; return }
         val result = transformSheetStructure(gridRows, gridFormats, at, true, true)
-        replaceActive(newRows = result.first, newFormats = result.second)
+        val movedHeights = active.rowHeights.mapNotNull { (row, height) ->
+            when { row >= at -> (row + 1).takeIf { it < SHEET_MAX_ROWS }?.let { it to height }; else -> row to height }
+        }.toMap()
+        replaceActive(newRows = result.first, newFormats = result.second, newRowHeights = movedHeights)
         selectedRow = at.coerceIn(0, SHEET_MAX_ROWS - 1)
         workbookNotice = "Baris baru disisipkan."
     }
     fun insertSelectedColumn(at: Int) {
         if (columnCount >= SHEET_MAX_COLUMNS) { workbookNotice = "Batas maksimum 16.384 kolom (XFD) sudah tercapai."; return }
         val result = transformSheetStructure(gridRows, gridFormats, at, false, true)
-        replaceActive(newRows = result.first, newFormats = result.second)
+        val movedWidths = active.columnWidths.mapNotNull { (column, width) ->
+            when { column >= at -> (column + 1).takeIf { it < SHEET_MAX_COLUMNS }?.let { it to width }; else -> column to width }
+        }.toMap()
+        replaceActive(newRows = result.first, newFormats = result.second, newColumnWidths = movedWidths)
         selectedColumn = at.coerceIn(0, SHEET_MAX_COLUMNS - 1)
         workbookNotice = "Kolom baru disisipkan."
     }
     fun deleteSelectedRow() {
         if (gridRows.size <= 1) { workbookNotice = "Minimal satu baris harus tersisa."; return }
         val result = transformSheetStructure(gridRows, gridFormats, selectedRow, true, false)
-        replaceActive(newRows = result.first, newFormats = result.second)
+        val movedHeights = active.rowHeights.mapNotNull { (row, height) ->
+            when { row == selectedRow -> null; row > selectedRow -> (row - 1) to height; else -> row to height }
+        }.toMap()
+        replaceActive(newRows = result.first, newFormats = result.second, newRowHeights = movedHeights)
         selectedRow = selectedRow.coerceAtMost((result.first.size - 1).coerceAtLeast(0))
         workbookNotice = "Baris terpilih telah dihapus."
     }
     fun deleteSelectedColumn() {
         if (columnCount <= 1) { workbookNotice = "Minimal satu kolom harus tersisa."; return }
         val result = transformSheetStructure(gridRows, gridFormats, selectedColumn, false, false)
-        replaceActive(newRows = result.first, newFormats = result.second)
+        val movedWidths = active.columnWidths.mapNotNull { (column, width) ->
+            when { column == selectedColumn -> null; column > selectedColumn -> (column - 1) to width; else -> column to width }
+        }.toMap()
+        replaceActive(newRows = result.first, newFormats = result.second, newColumnWidths = movedWidths)
         selectedColumn = selectedColumn.coerceAtMost((columnCount - 2).coerceAtLeast(0))
         workbookNotice = "Kolom terpilih telah dihapus."
     }
