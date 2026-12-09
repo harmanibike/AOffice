@@ -1114,10 +1114,9 @@ private fun SheetsScreen(
         manager?.registerInputDeviceListener(listener, null)
         onDispose { manager?.unregisterInputDeviceListener(listener) }
     }
-    LaunchedEffect(focusedCellAddress, sheetHasPhysicalKeyboard) {
-        if (focusedCellAddress != null) {
-            if (sheetHasPhysicalKeyboard) sheetKeyboard?.hide() else sheetKeyboard?.show()
-        }
+    // Selecting a cell is a viewing action; the formula/input bar is the explicit edit area.
+    LaunchedEffect(sheetHasPhysicalKeyboard) {
+        if (sheetHasPhysicalKeyboard) sheetKeyboard?.hide()
     }
     var sheetZoom by remember { mutableStateOf(0.7f) }
     var pinchScale by remember { mutableStateOf(1f) }
@@ -2035,6 +2034,7 @@ private fun SheetsScreen(
                                     onValueChange = {
                                         cellEditorValue = it
                                     },
+                                    readOnly = true,
                                     singleLine = false,
                                     maxLines = 10,
                                     textStyle = MaterialTheme.typography.bodySmall.copy(
