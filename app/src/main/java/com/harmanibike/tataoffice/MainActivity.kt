@@ -199,11 +199,20 @@ private fun AOfficeApp() {
         if (showSheets) {
             delay(900)
             runCatching {
-                val bytes = XlsxCodec.writeWorkbook(workbookSheets.mapIndexed { index, sheet ->
-                    if (index == 0) sheet.copy(rows = sheetRows, formats = sheetFormats) else sheet
-                })
-                officeDraftPrefs.edit().putString("kind", "excel")
-                    .putString("excel", Base64.encodeToString(bytes, Base64.NO_WRAP)).apply()
+                withContext(Dispatchers.IO) {
+                    val bytes = XlsxCodec.writeWorkbook(workbookSheets.mapIndexed { index, sheet ->
+                        if (index == 0) sheet.copy(rows = sheetRows, formats = sheetFormats) else sheet
+                    })
+                    val target = java.io.File(context.filesDir, "excel_autosave.xlsx")
+                    val temporary = java.io.File(context.filesDir, "excel_autosave.tmp")
+                    temporary.writeBytes(bytes)
+                    if (target.exists() && !target.delete()) error("Draf Excel lama tidak dapat diganti.")
+                    if (!temporary.renameTo(target)) {
+                        temporary.delete()
+                        error("Draf Excel tidak dapat disimpan secara aman.")
+                    }
+                    officeDraftPrefs.edit().putString("kind", "excel").remove("excel").apply()
+                }
             }
         }
     }
@@ -275,6 +284,8 @@ private fun AOfficeApp() {
                 context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(XlsxCodec.writeWorkbook(workbookSheets)) }
                     ?: error("Tidak dapat membuka lokasi penyimpanan")
                 officeDraftPrefs.edit().remove("kind").remove("excel").apply()
+                java.io.File(context.filesDir, "excel_autosave.xlsx").delete()
+                java.io.File(context.filesDir, "excel_autosave.tmp").delete()
                 statusMessage = "Lembar kerja XLSX berhasil disimpan."
             } catch (error: Exception) {
                 statusMessage = "Gagal menyimpan XLSX: ${error.localizedMessage ?: "kesalahan file"}"
@@ -463,7 +474,10 @@ private fun AOfficeApp() {
                             coroutineScope.launch {
                                 runCatching {
                                     val sheets = withContext(Dispatchers.IO) {
-                                        XlsxCodec.readWorkbook(Base64.decode(encoded, Base64.DEFAULT))
+                                        val autosave = java.io.File(context.filesDir, "excel_autosave.xlsx")
+                                        val draftBytes = if (autosave.isFile) autosave.readBytes()
+                                            else Base64.decode(encoded, Base64.DEFAULT)
+                                        XlsxCodec.readWorkbook(draftBytes)
                                     }
                                     workbookSheets = sheets
                                     sheetRows = sheets.firstOrNull()?.rows ?: listOf(listOf(""))
