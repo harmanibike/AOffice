@@ -679,7 +679,7 @@ object FormulaEngine {
     }
 
     private fun parseRange(source: String): List<Pair<Int, Int>>? {
-        val match = Regex("""^([A-Z]+[0-9]+):([A-Z]+[0-9]+)$""", RegexOption.IGNORE_CASE).matchEntire(source.trim())
+        val match = Regex("""^(\$?[A-Z]+\$?[0-9]+):(\$?[A-Z]+\$?[0-9]+)$""", RegexOption.IGNORE_CASE).matchEntire(source.trim())
             ?: return null
         val start = parseReference(match.groupValues[1]) ?: return null
         val end = parseReference(match.groupValues[2]) ?: return null
@@ -898,7 +898,7 @@ object FormulaEngine {
     }
 
     private fun parseReference(reference: String): Pair<Int, Int>? {
-        val match = Regex("""^\\$?([A-Z]+)\\$?([0-9]+)$""", RegexOption.IGNORE_CASE).matchEntire(reference) ?: return null
+        val match = Regex("""^\$?([A-Z]+)\$?([0-9]+)$""", RegexOption.IGNORE_CASE).matchEntire(reference) ?: return null
         var column = 0
         match.groupValues[1].uppercase().forEach { column = column * 26 + (it - 'A' + 1) }
         val row = match.groupValues[2].toIntOrNull()?.minus(1) ?: return null
