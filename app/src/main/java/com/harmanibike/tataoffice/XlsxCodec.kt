@@ -190,7 +190,7 @@ object XlsxCodec {
         val chartMetadataBySheet = Regex("""<definedName\b[^>]*name="AksaraChart_([0-9]+)"[^>]*>(.*?)</definedName>""", setOf(RegexOption.DOT_MATCHES_ALL))
             .findAll(workbook).mapNotNull { match ->
                 val index = match.groupValues[1].toIntOrNull()?.minus(1) ?: return@mapNotNull null
-                val encoded = match.groupValues[2].trim().removeSurrounding("\\\"")
+                val encoded = match.groupValues[2].trim().removeSurrounding("\"")
                 val decoded = runCatching { java.util.Base64.getDecoder().decode(encoded).toString(Charsets.UTF_8) }.getOrNull()
                 if (decoded.isNullOrBlank()) null else index to decoded
             }.toMap()
