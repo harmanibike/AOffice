@@ -264,6 +264,47 @@ object FormulaEngine {
             }
             return format(total)
         }
+        if (function in setOf("COUNTIFS", "SUMIFS", "AVERAGEIFS", "MAXIFS", "MINIFS")) {
+            val isCount = function == "COUNTIFS"
+            if ((isCount && (args.size < 2 || args.size % 2 != 0)) ||
+                (!isCount && (args.size < 3 || args.size % 2 != 1))) return null
+
+            val valueCells = if (isCount) null else parseRange(args[0]) ?: return "#REF!"
+            val criteriaStart = if (isCount) 0 else 1
+            val criteriaRanges = mutableListOf<List<Pair<Int, Int>>>()
+            val criteriaValues = mutableListOf<String>()
+            var argumentIndex = criteriaStart
+            while (argumentIndex < args.size) {
+                criteriaRanges.add(parseRange(args[argumentIndex]) ?: return "#REF!")
+                criteriaValues.add(resolveArgument(args[argumentIndex + 1], rows, visiting) ?: return null)
+                argumentIndex += 2
+            }
+
+            val expectedSize = criteriaRanges.first().size
+            if (criteriaRanges.any { it.size != expectedSize } ||
+                (valueCells != null && valueCells.size != expectedSize)) return "#VALUE!"
+
+            val matchingIndices = (0 until expectedSize).filter { index ->
+                criteriaRanges.indices.all { criteriaIndex ->
+                    val (row, column) = criteriaRanges[criteriaIndex][index]
+                    val actual = evaluateCell(rows, row, column, visiting).orEmpty()
+                    matchesCriteria(actual, criteriaValues[criteriaIndex])
+                }
+            }
+            if (isCount) return matchingIndices.size.toString()
+
+            val matchingNumbers = matchingIndices.mapNotNull { index ->
+                val (row, column) = valueCells!![index]
+                evaluateCell(rows, row, column, visiting)?.toDoubleOrNull()
+            }
+            return when (function) {
+                "SUMIFS" -> format(matchingNumbers.sum())
+                "AVERAGEIFS" -> if (matchingNumbers.isEmpty()) "#DIV/0!" else format(matchingNumbers.average())
+                "MAXIFS" -> matchingNumbers.maxOrNull()?.let(::format) ?: "0"
+                "MINIFS" -> matchingNumbers.minOrNull()?.let(::format) ?: "0"
+                else -> null
+            }
+        }
         if (function in setOf("COUNTIF", "SUMIF", "AVERAGEIF")) {
             if (args.size !in 2..3 || (function != "COUNTIF" && args.size == 3 && parseRange(args[0]) == null)) return null
             val criteriaCells = parseRange(args[0]) ?: return null
