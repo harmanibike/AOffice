@@ -1122,6 +1122,34 @@ private fun SheetsScreen(
         // Keep the parent document state synchronized so CSV export always saves the active sheet.
         onLoadSheet(boundedRows, newFormats)
     }
+    fun insertSelectedRow(at: Int) {
+        if (gridRows.size >= SHEET_MAX_ROWS) { workbookNotice = "Batas maksimum 1.048.576 baris sudah tercapai."; return }
+        val result = transformSheetStructure(gridRows, gridFormats, at, true, true)
+        replaceActive(newRows = result.first, newFormats = result.second)
+        selectedRow = at.coerceIn(0, SHEET_MAX_ROWS - 1)
+        workbookNotice = "Baris baru disisipkan."
+    }
+    fun insertSelectedColumn(at: Int) {
+        if (columnCount >= SHEET_MAX_COLUMNS) { workbookNotice = "Batas maksimum 16.384 kolom (XFD) sudah tercapai."; return }
+        val result = transformSheetStructure(gridRows, gridFormats, at, false, true)
+        replaceActive(newRows = result.first, newFormats = result.second)
+        selectedColumn = at.coerceIn(0, SHEET_MAX_COLUMNS - 1)
+        workbookNotice = "Kolom baru disisipkan."
+    }
+    fun deleteSelectedRow() {
+        if (gridRows.size <= 1) { workbookNotice = "Minimal satu baris harus tersisa."; return }
+        val result = transformSheetStructure(gridRows, gridFormats, selectedRow, true, false)
+        replaceActive(newRows = result.first, newFormats = result.second)
+        selectedRow = selectedRow.coerceAtMost((result.first.size - 1).coerceAtLeast(0))
+        workbookNotice = "Baris terpilih telah dihapus."
+    }
+    fun deleteSelectedColumn() {
+        if (columnCount <= 1) { workbookNotice = "Minimal satu kolom harus tersisa."; return }
+        val result = transformSheetStructure(gridRows, gridFormats, selectedColumn, false, false)
+        replaceActive(newRows = result.first, newFormats = result.second)
+        selectedColumn = selectedColumn.coerceAtMost((columnCount - 2).coerceAtLeast(0))
+        workbookNotice = "Kolom terpilih telah dihapus."
+    }
     fun copyRange(cut: Boolean) {
         val match = Regex("^([A-Z]+)([1-9][0-9]*):([A-Z]+)([1-9][0-9]*)$").matchEntire(mergeRangeText.trim().uppercase())
         if (match == null) { workbookNotice = "Rentang tidak valid. Contoh A1:C3."; return }
@@ -1391,18 +1419,12 @@ private fun SheetsScreen(
                     border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD9DEE5))) {
                     Column(Modifier.padding(10.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                            OutlinedButton(onClick = {
-                                if (gridRows.size < SHEET_MAX_ROWS) {
-                                    val result = transformSheetStructure(gridRows, gridFormats, selectedRow, true, true)
-                                    replaceActive(newRows = result.first, newFormats = result.second)
-                                } else workbookNotice = "Batas maksimum 1.048.576 baris sudah tercapai."
-                            }, enabled = gridRows.size < SHEET_MAX_ROWS) { Text("Sisipkan baris") }
-                            OutlinedButton(onClick = {
-                                if (columnCount < SHEET_MAX_COLUMNS) {
-                                    val result = transformSheetStructure(gridRows, gridFormats, selectedColumn, false, true)
-                                    replaceActive(newRows = result.first, newFormats = result.second)
-                                } else workbookNotice = "Batas maksimum 16.384 kolom (XFD) sudah tercapai."
-                            }, enabled = columnCount < SHEET_MAX_COLUMNS) { Text("Sisipkan kolom") }
+                            OutlinedButton(onClick = { insertSelectedRow(selectedRow) }, enabled = gridRows.size < SHEET_MAX_ROWS) { Text("Baris di atas") }
+                            OutlinedButton(onClick = { insertSelectedRow(selectedRow + 1) }, enabled = gridRows.size < SHEET_MAX_ROWS) { Text("Baris di bawah") }
+                            OutlinedButton(onClick = { deleteSelectedRow() }, enabled = gridRows.size > 1) { Text("Hapus baris") }
+                            OutlinedButton(onClick = { insertSelectedColumn(selectedColumn) }, enabled = columnCount < SHEET_MAX_COLUMNS) { Text("Kolom di kiri") }
+                            OutlinedButton(onClick = { insertSelectedColumn(selectedColumn + 1) }, enabled = columnCount < SHEET_MAX_COLUMNS) { Text("Kolom di kanan") }
+                            OutlinedButton(onClick = { deleteSelectedColumn() }, enabled = columnCount > 1) { Text("Hapus kolom") }
                             OutlinedButton(onClick = {
                                 val name = "Sheet${tabs.size + 1}"
                                 val next = SheetTab(name, List(100) { List(12) { "" } }, emptyMap())
@@ -1432,18 +1454,12 @@ private fun SheetsScreen(
         if (ribbonTab == "Insert" && !isTabletLayout) {
             Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                OutlinedButton(onClick = {
-                    if (gridRows.size < SHEET_MAX_ROWS) {
-                        val transformed = transformSheetStructure(gridRows, gridFormats, selectedRow, true, true)
-                        replaceActive(newRows = transformed.first, newFormats = transformed.second)
-                    } else workbookNotice = "Batas maksimum 1.048.576 baris sudah tercapai."
-                }, enabled = gridRows.size < SHEET_MAX_ROWS) { Text("+ Baris") }
-                OutlinedButton(onClick = {
-                    if (columnCount < SHEET_MAX_COLUMNS) {
-                        val transformed = transformSheetStructure(gridRows, gridFormats, selectedColumn, false, true)
-                        replaceActive(newRows = transformed.first, newFormats = transformed.second)
-                    } else workbookNotice = "Batas maksimum 16.384 kolom (XFD) sudah tercapai."
-                }, enabled = columnCount < SHEET_MAX_COLUMNS) { Text("+ Kolom") }
+                OutlinedButton(onClick = { insertSelectedRow(selectedRow) }, enabled = gridRows.size < SHEET_MAX_ROWS) { Text("Baris di atas") }
+                OutlinedButton(onClick = { insertSelectedRow(selectedRow + 1) }, enabled = gridRows.size < SHEET_MAX_ROWS) { Text("Baris di bawah") }
+                OutlinedButton(onClick = { deleteSelectedRow() }, enabled = gridRows.size > 1) { Text("Hapus baris") }
+                OutlinedButton(onClick = { insertSelectedColumn(selectedColumn) }, enabled = columnCount < SHEET_MAX_COLUMNS) { Text("Kolom di kiri") }
+                OutlinedButton(onClick = { insertSelectedColumn(selectedColumn + 1) }, enabled = columnCount < SHEET_MAX_COLUMNS) { Text("Kolom di kanan") }
+                OutlinedButton(onClick = { deleteSelectedColumn() }, enabled = columnCount > 1) { Text("Hapus kolom") }
                 OutlinedButton(onClick = {
                     val name = "Sheet${tabs.size + 1}"
                     val next = SheetTab(name, List(100) { List(12) { "" } }, emptyMap())
