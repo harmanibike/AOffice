@@ -784,6 +784,93 @@ object FormulaEngine {
                 else -> "#VALUE!"
             }
         }
+        if (function in setOf("SLN", "SYD", "DB", "DDB")) {
+            fun value(index: Int, default: Double? = null): Double? =
+                args.getOrNull(index)?.let { resolveArgument(it, rows, visiting)?.toDoubleOrNull() } ?: default
+            if (args.size !in 3..5) return "#VALUE!"
+            val cost = value(0) ?: return "#VALUE!"
+            val salvage = value(1) ?: return "#VALUE!"
+            val life = value(2) ?: return "#VALUE!"
+            val period = value(3, 1.0) ?: return "#VALUE!"
+            val factor = value(4, 2.0) ?: return "#VALUE!"
+            if (cost < 0.0 || salvage < 0.0 || salvage > cost || life <= 0.0 || period < 1.0 || factor <= 0.0) return "#NUM!"
+            if (function == "SLN") return format((cost - salvage) / life)
+            if (period > kotlin.math.ceil(life)) return "0"
+            if (function == "SYD") return format((cost - salvage) * (life - period + 1.0) * 2.0 / (life * (life + 1.0)))
+            if (function == "DDB") {
+                var book = cost
+                var depreciation = 0.0
+                repeat(period.toInt()) { index ->
+                    val amount = minOf(book, book * factor / life, maxOf(0.0, book - salvage))
+                    depreciation = amount
+                    book -= amount
+                }
+                return format(depreciation)
+            }
+            val months = value(4, 12.0) ?: return "#VALUE!"
+            if (months !in 1.0..12.0) return "#NUM!"
+            val rate = 1.0 - Math.pow(salvage / cost, 1.0 / life)
+            var book = cost
+            var depreciation = 0.0
+            repeat(period.toInt()) { index ->
+                depreciation = if (index == 0) cost * rate * months / 12.0
+                    else if (index.toDouble() < life) book * rate
+                    else book * rate * (12.0 - months) / 12.0
+                depreciation = minOf(depreciation, maxOf(0.0, book - salvage))
+                book -= depreciation
+            }
+            return format(depreciation)
+        }
+        if (function == "XNPV" || function == "XIRR") {
+            if (args.size !in 2..3) return "#VALUE!"
+            fun dateValue(argument: String): java.time.LocalDate? {
+                val raw = resolveArgument(argument, rows, visiting) ?: argument.trim().trim('"')
+                val serial = raw.toDoubleOrNull()
+                return try {
+                    if (serial != null) java.time.LocalDate.of(1899, 12, 30).plusDays(serial.toLong())
+                    else java.time.LocalDate.parse(raw)
+                } catch (_: Exception) { null }
+            }
+            fun values(argument: String): List<Double> {
+                val cells = parseRange(argument) ?: return listOfNotNull(resolveArgument(argument, rows, visiting)?.toDoubleOrNull())
+                return cells.mapNotNull { (r, col) -> evaluateCell(rows, r, col, visiting)?.toDoubleOrNull() }
+            }
+            fun dates(argument: String): List<java.time.LocalDate> {
+                val cells = parseRange(argument) ?: return listOfNotNull(dateValue(argument))
+                return cells.mapNotNull { (r, col) -> evaluateCell(rows, r, col, visiting)?.let { dateValue(it) } }
+            }
+            val cash = values(args[0])
+            val dateList = dates(args[1])
+            if (cash.size < 2 || cash.size != dateList.size || dateList.zipWithNext().any { it.first.isAfter(it.second) }) return "#NUM!"
+            val base = dateList.first()
+            if (function == "XNPV") {
+                val rate = resolveArgument(args.getOrNull(2) ?: return "#VALUE!", rows, visiting)?.toDoubleOrNull() ?: return "#VALUE!"
+                if (rate <= -1.0) return "#NUM!"
+                return format(cash.zip(dateList).sumOf { (amount, date) ->
+                    amount / Math.pow(1.0 + rate, java.time.temporal.ChronoUnit.DAYS.between(base, date) / 365.0)
+                })
+            }
+            if (args.size == 3 && resolveArgument(args[2], rows, visiting)?.toDoubleOrNull() == null) return "#VALUE!"
+            val guess = args.getOrNull(2)?.let { resolveArgument(it, rows, visiting)?.toDoubleOrNull() } ?: 0.1
+            if (cash.none { it < 0.0 } || cash.none { it > 0.0 }) return "#NUM!"
+            var rate = guess.coerceAtLeast(-0.99)
+            repeat(100) {
+                val f = cash.zip(dateList).sumOf { (amount, date) ->
+                    amount / Math.pow(1.0 + rate, java.time.temporal.ChronoUnit.DAYS.between(base, date) / 365.0)
+                }
+                if (kotlin.math.abs(f) < 1e-9) return format(rate)
+                val h = 1e-6
+                val nextF = cash.zip(dateList).sumOf { (amount, date) ->
+                    amount / Math.pow(1.0 + rate + h, java.time.temporal.ChronoUnit.DAYS.between(base, date) / 365.0)
+                }
+                val derivative = (nextF - f) / h
+                if (!derivative.isFinite() || kotlin.math.abs(derivative) < 1e-12) return "#NUM!"
+                val next = rate - f / derivative
+                if (!next.isFinite() || next <= -1.0 || next > 1e6) return "#NUM!"
+                rate = next
+            }
+            return "#NUM!"
+        }
         if (function in setOf("RATE", "IRR", "MIRR")) {
             fun rangeNumbers(argument: String): List<Double> {
                 val cells = parseRange(argument) ?: return listOfNotNull(resolveArgument(argument, rows, visiting)?.toDoubleOrNull())
