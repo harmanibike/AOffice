@@ -61,7 +61,7 @@ object FormulaEngine {
             } ?: return "#N/A"
             return (found.first + 1).toString()
         }
-        if (function in setOf("DATE", "DAY", "MONTH", "YEAR", "TODAY", "NOW", "DATEDIF")) {
+        if (function in setOf("DATE", "DAY", "MONTH", "YEAR", "TODAY", "NOW", "DATEDIF", "EDATE", "EOMONTH", "WEEKDAY", "NETWORKDAYS", "WORKDAY")) {
             val today = java.time.LocalDate.now()
             fun serial(date: java.time.LocalDate): Long = java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.of(1899, 12, 30), date)
             fun dateArg(arg: String): java.time.LocalDate? {
@@ -70,6 +70,17 @@ object FormulaEngine {
                 return if (number != null) java.time.LocalDate.of(1899, 12, 30).plusDays(number.toLong())
                 else try { java.time.LocalDate.parse(value) } catch (_: Exception) { null }
             }
+            fun holidayDates(arg: String): Set<java.time.LocalDate> {
+                val cells = parseRange(arg) ?: return setOfNotNull(dateArg(arg))
+                return cells.mapNotNull { (row, col) ->
+                    val value = evaluateCell(rows, row, col, visiting) ?: return@mapNotNull null
+                    val serialValue = value.toDoubleOrNull()
+                    if (serialValue != null) java.time.LocalDate.of(1899, 12, 30).plusDays(serialValue.toLong())
+                    else try { java.time.LocalDate.parse(value) } catch (_: Exception) { null }
+                }.toSet()
+            }
+            fun isWorkday(date: java.time.LocalDate, holidays: Set<java.time.LocalDate>) =
+                date.dayOfWeek.value <= 5 && date !in holidays
             return when (function) {
                 "TODAY" -> if (args.isEmpty()) serial(today).toString() else null
                 "NOW" -> if (args.isEmpty()) format(serial(today) + java.time.LocalTime.now().toSecondOfDay() / 86400.0) else null
@@ -79,6 +90,52 @@ object FormulaEngine {
                     val m = resolveArgument(args[1], rows, visiting)?.toIntOrNull() ?: return "#VALUE!"
                     val d = resolveArgument(args[2], rows, visiting)?.toIntOrNull() ?: return "#VALUE!"
                     serial(java.time.LocalDate.of(y, 1, 1).plusMonths((m - 1).toLong()).plusDays((d - 1).toLong())).toString()
+                }
+                "EDATE", "EOMONTH" -> {
+                    if (args.size != 2) return null
+                    val date = dateArg(args[0]) ?: return "#VALUE!"
+                    val months = resolveArgument(args[1], rows, visiting)?.toLongOrNull() ?: return "#VALUE!"
+                    val shifted = if (function == "EDATE") date.plusMonths(months)
+                        else date.plusMonths(months).withDayOfMonth(1).plusMonths(1).minusDays(1)
+                    serial(shifted).toString()
+                }
+                "WEEKDAY" -> {
+                    if (args.size !in 1..2) return null
+                    val date = dateArg(args[0]) ?: return "#VALUE!"
+                    val returnType = args.getOrNull(1)?.let { resolveArgument(it, rows, visiting)?.toIntOrNull() } ?: 1
+                    when (returnType) {
+                        1 -> (date.dayOfWeek.value % 7 + 1).toString()
+                        2 -> date.dayOfWeek.value.toString()
+                        3 -> (date.dayOfWeek.value - 1).toString()
+                        else -> "#NUM!"
+                    }
+                }
+                "NETWORKDAYS" -> {
+                    if (args.size !in 2..3) return null
+                    val start = dateArg(args[0]) ?: return "#VALUE!"
+                    val end = dateArg(args[1]) ?: return "#VALUE!"
+                    val holidays = args.getOrNull(2)?.let(::holidayDates).orEmpty()
+                    val direction = if (end.isBefore(start)) -1 else 1
+                    var date = if (direction > 0) start else end
+                    val last = if (direction > 0) end else start
+                    var count = 0
+                    while (!date.isAfter(last)) {
+                        if (isWorkday(date, holidays)) count++
+                        date = date.plusDays(1)
+                    }
+                    (count * direction).toString()
+                }
+                "WORKDAY" -> {
+                    if (args.size !in 2..3) return null
+                    var date = dateArg(args[0]) ?: return "#VALUE!"
+                    var remaining = resolveArgument(args[1], rows, visiting)?.toIntOrNull() ?: return "#VALUE!"
+                    val holidays = args.getOrNull(2)?.let(::holidayDates).orEmpty()
+                    val direction = if (remaining < 0) -1L else 1L
+                    while (remaining != 0) {
+                        date = date.plusDays(direction)
+                        if (isWorkday(date, holidays)) remaining -= direction.toInt()
+                    }
+                    serial(date).toString()
                 }
                 "DATEDIF" -> {
                     if (args.size != 3) return null
