@@ -2437,7 +2437,7 @@ private fun sheetColumnName(index: Int): String {
 }
 
 @Composable
-private fun Modifier.physicalKeyboardAware(): Modifier = composed {
+internal fun Modifier.physicalKeyboardAware(): Modifier = composed {
     val context = LocalContext.current
     val keyboard = LocalSoftwareKeyboardController.current
     var focused by remember { mutableStateOf(false) }
