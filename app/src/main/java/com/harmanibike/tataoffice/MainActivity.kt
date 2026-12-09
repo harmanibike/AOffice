@@ -1153,6 +1153,7 @@ private fun SheetsScreen(
     var tabs by remember(initialSheets) { mutableStateOf(initialSheets.map { SheetTab(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells) }.ifEmpty { listOf(SheetTab("Sheet1", rows, formats)) }) }
     var activeTab by remember { mutableIntStateOf(0) }
     var renameValue by remember { mutableStateOf("Sheet1") }
+    var targetSheetPosition by remember { mutableStateOf("1") }
     var showSheetManager by remember { mutableStateOf(false) }
     var workbookNotice by remember { mutableStateOf("") }
     var chartRangeText by remember { mutableStateOf("A1:B5") }
@@ -1542,6 +1543,23 @@ private fun SheetsScreen(
         val moved = updated.removeAt(activeTab)
         updated.add(destination, moved)
         publishWorkbook(updated, destination)
+    }
+    fun moveActiveSheetToPosition(position: Int) {
+        val destination = position - 1
+        if (destination !in tabs.indices) {
+            workbookNotice = "Posisi harus antara 1 dan ${tabs.size}."
+            return
+        }
+        if (destination == activeTab) {
+            workbookNotice = "Sheet sudah berada di posisi tersebut."
+            return
+        }
+        val updated = tabs.toMutableList()
+        val moved = updated.removeAt(activeTab)
+        updated.add(destination, moved)
+        publishWorkbook(updated, destination)
+        targetSheetPosition = (destination + 1).toString()
+        workbookNotice = "Sheet dipindahkan ke posisi ${destination + 1}."
     }
     fun hideActiveSheet() {
         if (tabs.count { !it.hidden } <= 1) { workbookNotice = "Workbook harus menyisakan minimal satu sheet terlihat."; return }
@@ -2357,6 +2375,30 @@ private fun SheetsScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             OutlinedButton(onClick = { moveActiveSheet(-1) }, enabled = activeTab > 0) { Text("Pindah kiri") }
                             OutlinedButton(onClick = { moveActiveSheet(1) }, enabled = activeTab < tabs.lastIndex) { Text("Pindah kanan") }
+                        }
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                        ) {
+                            OutlinedTextField(
+                                value = targetSheetPosition,
+                                onValueChange = { targetSheetPosition = it.filter(Char::isDigit).take(3) },
+                                modifier = Modifier.weight(1f).physicalKeyboardAware(),
+                                singleLine = true,
+                                label = { Text("Posisi tujuan") },
+                                supportingText = { Text("1 sampai ${tabs.size}") }
+                            )
+                            OutlinedButton(
+                                onClick = {
+                                    val position = targetSheetPosition.toIntOrNull()
+                                    if (position == null) {
+                                        workbookNotice = "Masukkan nomor posisi sheet."
+                                    } else {
+                                        moveActiveSheetToPosition(position)
+                                    }
+                                },
+                                enabled = tabs.size > 1
+                            ) { Text("Pindahkan") }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             OutlinedButton(onClick = { duplicateActiveSheet(); showSheetManager = false }) { Text("Duplikat") }
