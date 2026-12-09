@@ -792,8 +792,8 @@ object FormulaEngine {
             val salvage = value(1) ?: return "#VALUE!"
             val life = value(2) ?: return "#VALUE!"
             val period = value(3, 1.0) ?: return "#VALUE!"
-            val factor = value(4, 2.0) ?: return "#VALUE!"
-            if (cost < 0.0 || salvage < 0.0 || salvage > cost || life <= 0.0 || period < 1.0 || factor <= 0.0) return "#NUM!"
+            val factor = value(4, if (function == "DB") 12.0 else 2.0) ?: return "#VALUE!"
+            if (cost <= 0.0 || salvage < 0.0 || salvage > cost || life <= 0.0 || period < 1.0 || factor <= 0.0) return "#NUM!"
             if (function == "SLN") return format((cost - salvage) / life)
             if (period > kotlin.math.ceil(life)) return "0"
             if (function == "SYD") return format((cost - salvage) * (life - period + 1.0) * 2.0 / (life * (life + 1.0)))
