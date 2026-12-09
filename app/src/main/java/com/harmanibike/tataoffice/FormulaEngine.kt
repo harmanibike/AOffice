@@ -791,46 +791,49 @@ object FormulaEngine {
                 if (args.size < 2) return "#VALUE!"
                 val rate = numberAt(0) ?: return "#VALUE!"
                 if (rate <= -1.0) return "#NUM!"
-                val cashFlows = args.drop(1).flatMap { argument ->
-                    val range = parseRange(argument)
-                    if (range != null) range.mapNotNull { (r, c) ->
-                        evaluateCell(rows, r, c, visiting)?.toDoubleOrNull()
-                    } else listOfNotNull(resolveArgument(argument, rows, visiting)?.toDoubleOrNull())
+                val flows = args.drop(1).flatMap { arg ->
+                    val cells = parseRange(arg)
+                    if (cells != null) cells.mapNotNull { (r, col) ->
+                        evaluateCell(rows, r, col, visiting)?.toDoubleOrNull()
+                    } else listOfNotNull(resolveArgument(arg, rows, visiting)?.toDoubleOrNull())
                 }
-                return format(cashFlows.mapIndexed { index, value ->
-                    value / kotlin.math.pow(1.0 + rate, (index + 1).toDouble())
-                }.sum())
+                return format(flows.mapIndexed { i, value -> value / kotlin.math.pow(1.0 + rate, (i + 1).toDouble()) }.sum())
             }
             if (args.size !in 3..5) return "#VALUE!"
             val rate = numberAt(0) ?: return "#VALUE!"
             val periods = numberAt(1) ?: return "#VALUE!"
-            val principalOrPayment = numberAt(2) ?: return "#VALUE!"
-            val futureValue = numberAt(3, 0.0) ?: return "#VALUE!"
             val due = numberAt(4, 0.0) ?: return "#VALUE!"
             if (periods <= 0.0 || due !in 0.0..1.0 || rate <= -1.0) return "#NUM!"
             val growth = kotlin.math.pow(1.0 + rate, periods)
             val annuity = if (rate == 0.0) periods else (growth - 1.0) / rate
             return when (function) {
-                "PMT" -> format(if (rate == 0.0) -(principalOrPayment + futureValue) / periods
-                    else -(principalOrPayment * growth + futureValue) * rate / ((1.0 + rate * due) * (growth - 1.0)))
-                "PV" -> format(if (rate == 0.0) -(futureValue + principalOrPayment * periods)
-                    else -(futureValue + principalOrPayment * (1.0 + rate * due) * annuity) / growth)
-                "FV" -> format(-(principalOrPayment * growth + futureValue * 0.0 +
-                    numberAt(3, 0.0)!! * 0.0 + numberAt(2)!! * 0.0).let {
-                    val payment = principalOrPayment
-                    val presentValue = numberAt(3, 0.0) ?: 0.0
-                    presentValue * growth + payment * (1.0 + rate * due) * annuity
-                })
+                "PMT" -> {
+                    val pv = numberAt(2) ?: return "#VALUE!"
+                    val fv = numberAt(3, 0.0) ?: return "#VALUE!"
+                    format(if (rate == 0.0) -(pv + fv) / periods
+                        else -(pv * growth + fv) * rate / ((1.0 + rate * due) * (growth - 1.0)))
+                }
+                "PV" -> {
+                    val pmt = numberAt(2) ?: return "#VALUE!"
+                    val fv = numberAt(3, 0.0) ?: return "#VALUE!"
+                    format(if (rate == 0.0) -(fv + pmt * periods)
+                        else -(fv + pmt * (1.0 + rate * due) * annuity) / growth)
+                }
+                "FV" -> {
+                    val pmt = numberAt(2) ?: return "#VALUE!"
+                    val pv = numberAt(3, 0.0) ?: return "#VALUE!"
+                    format(-(pv * growth + pmt * (1.0 + rate * due) * annuity))
+                }
                 "NPER" -> {
-                    val payment = principalOrPayment
+                    val pmt = numberAt(2) ?: return "#VALUE!"
                     val pv = numberAt(3) ?: return "#VALUE!"
                     val fv = numberAt(4, 0.0) ?: return "#VALUE!"
                     if (rate == 0.0) {
-                        if (payment == 0.0) return "#NUM!"
-                        format(-(pv + fv) / payment)
+                        if (pmt == 0.0) return "#NUM!"
+                        format(-(pv + fv) / pmt)
                     } else {
-                        val numerator = payment * (1.0 + rate * due) - fv * rate
-                        val denominator = pv * rate + payment * (1.0 + rate * due)
+                        val numerator = pmt * (1.0 + rate * due) - fv * rate
+                        val denominator = pv * rate + pmt * (1.0 + rate * due)
                         if (denominator == 0.0 || numerator / denominator <= 0.0) "#NUM!"
                         else format(kotlin.math.ln(numerator / denominator) / kotlin.math.ln(1.0 + rate))
                     }
