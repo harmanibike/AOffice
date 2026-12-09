@@ -1186,7 +1186,14 @@ private fun SheetsScreen(
     val gridFormats = active.formats
     val displayRows = remember(sourceRows, rowCount, columnCount, selectedColumn, filterText, filterEnabled) {
         if (!filterEnabled || filterText.isBlank()) {
-            (0 until rowCount).map { index -> IndexedValue(index, gridRows[index]) }
+            // Daftar baris lazy: jangan alokasikan IndexedValue untuk seluruh workbook.
+            object : AbstractList<IndexedValue<List<String>>>() {
+                override val size: Int = rowCount
+                override fun get(index: Int): IndexedValue<List<String>> {
+                    if (index !in 0 until size) throw IndexOutOfBoundsException("Row $index outside 0 until $size")
+                    return IndexedValue(index, gridRows[index])
+                }
+            }
         } else {
             buildList {
                 for (index in 0 until rowCount) {
