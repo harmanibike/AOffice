@@ -22,6 +22,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
@@ -1086,6 +1087,14 @@ private fun SheetsScreen(
     var selectedColumn by remember { mutableIntStateOf(0) }
     var selectedAxis by remember { mutableStateOf("cell") }
     var sheetZoom by remember { mutableStateOf(1f) }
+    var pinchScale by remember { mutableStateOf(1f) }
+    LaunchedEffect(pinchScale) {
+        if (pinchScale != 1f) {
+            delay(120)
+            sheetZoom = (sheetZoom * pinchScale).coerceIn(0.55f, 2.25f)
+            pinchScale = 1f
+        }
+    }
     var ribbonTab by remember { mutableStateOf("Home") }
     var tabs by remember(initialSheets) { mutableStateOf(initialSheets.map { SheetTab(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells) }.ifEmpty { listOf(SheetTab("Sheet1", rows, formats)) }) }
     var activeTab by remember { mutableIntStateOf(0) }
@@ -1815,8 +1824,12 @@ private fun SheetsScreen(
         }
         Column(modifier = Modifier.weight(1f).fillMaxWidth()
             .pointerInput(Unit) { detectTransformGestures { _, _, zoomChange, _ ->
-                sheetZoom = (sheetZoom * zoomChange).coerceIn(0.55f, 2.25f)
-            } }) {
+                pinchScale = (pinchScale * zoomChange).coerceIn(0.55f / sheetZoom, 2.25f / sheetZoom)
+            } }
+            .graphicsLayer {
+                scaleX = pinchScale
+                scaleY = pinchScale
+            }) {
             Row(modifier = Modifier.horizontalScroll(horizontalGrid)) {
                 Box(modifier = Modifier.width(rowHeaderWidth).height((if (isTabletLayout) 34.dp else 28.dp) * sheetZoom)
                     .background(if (selectedAxis == "all") activeColor.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceVariant)
