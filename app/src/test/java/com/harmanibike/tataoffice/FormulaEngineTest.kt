@@ -129,4 +129,13 @@ class FormulaEngineTest {
         assertEquals("#N/A", evaluate("=XMATCH(\"Z\",A2:A5)"))
     }
 
+    @Test
+    fun xlookupSupportsNearestWildcardAndReverseSearch() {
+        assertEquals("B", evaluate("=XLOOKUP(25,C2:C5,A2:A5,\"Tidak\",-1)"))
+        assertEquals("A", evaluate("=XLOOKUP(25,C2:C5,A2:A5,\"Tidak\",1)"))
+        assertEquals("A", evaluate("=XLOOKUP(\"A*\",A2:A5,C2:C5,\"Tidak\",2)"))
+        assertEquals("40", evaluate("=XLOOKUP(\"A\",A2:A5,C2:C5,\"Tidak\",0,-1)"))
+        assertEquals("Tidak", evaluate("=XLOOKUP(\"Z\",A2:A5,C2:C5,\"Tidak\")"))
+    }
+
 }
