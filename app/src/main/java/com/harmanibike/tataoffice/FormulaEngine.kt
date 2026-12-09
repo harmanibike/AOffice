@@ -79,17 +79,20 @@ object FormulaEngine {
             }
             if (exact != null) return (exact + 1).toString()
             if (matchMode == 0 || matchMode == 2) return "#N/A"
-            val target = lookup
-            val candidates = values.indices.mapNotNull { i ->
-                val comparison = compareLookup(values[i], target)
+            var best: Int? = null
+            for (i in values.indices) {
+                val comparison = compareLookup(values[i], lookup)
                 val qualifies = if (matchMode == -1) comparison <= 0 else comparison >= 0
-                if (qualifies) i else null
+                if (!qualifies) continue
+                val currentBest = best
+                if (currentBest == null) {
+                    best = i
+                } else {
+                    val relative = compareLookup(values[i], values[currentBest])
+                    if ((matchMode == -1 && relative > 0) || (matchMode == 1 && relative < 0)) best = i
+                }
             }
-            val best = candidates.minByOrNull { i ->
-                kotlin.math.abs((values[i].toDoubleOrNull() ?: Double.NaN) - (target.toDoubleOrNull() ?: Double.NaN))
-                    .let { if (it.isNaN()) kotlin.math.abs(i.toDouble()) else it }
-            } ?: return "#N/A"
-            return (best + 1).toString()
+            return best?.let { (it + 1).toString() } ?: "#N/A"
         }
         if (function == "INDEX") {
             if (args.size !in 2..3) return null
