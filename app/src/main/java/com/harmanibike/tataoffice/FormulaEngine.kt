@@ -2,6 +2,85 @@ package com.harmanibike.tataoffice
 
 /** Small offline formula evaluator for common spreadsheet functions. */
 object FormulaEngine {
+    /**
+     * Evaluates dynamic-array formulas into a rectangular result.
+     * The worksheet UI can consume this independently from the legacy scalar cell API.
+     */
+    fun evaluateArrayFormula(formula: String, rows: List<List<String>>): List<List<String>>? {
+        val expression = formula.trim().removePrefix("=")
+        val match = Regex("""^([A-Za-z.]+)\\((.*)\\)$""").matchEntire(expression) ?: return null
+        val function = match.groupValues[1].uppercase()
+        val args = splitArguments(match.groupValues[2])
+        val visiting = mutableSetOf<String>()
+
+        fun rangeValues(source: String): List<List<String>>? {
+            val cells = parseRange(source.trim()) ?: return null
+            val minRow = cells.minOf { it.first }
+            val maxRow = cells.maxOf { it.first }
+            val minCol = cells.minOf { it.second }
+            val maxCol = cells.maxOf { it.second }
+            return (minRow..maxRow).map { r ->
+                (minCol..maxCol).map { c -> evaluateCell(rows, r, c, visiting).orEmpty() }
+            }
+        }
+        fun scalar(index: Int, default: String? = null): String? =
+            args.getOrNull(index)?.let { resolveArgument(it, rows, visiting) } ?: default
+
+        return when (function) {
+            "SEQUENCE" -> {
+                if (args.size !in 1..4) return null
+                val rowCount = scalar(0)?.toIntOrNull() ?: return null
+                val columnCount = scalar(1, "1")?.toIntOrNull() ?: return null
+                val start = scalar(2, "1")?.toDoubleOrNull() ?: return null
+                val step = scalar(3, "1")?.toDoubleOrNull() ?: return null
+                if (rowCount !in 1..1000 || columnCount !in 1..1000 || rowCount * columnCount > 10000) return null
+                (0 until rowCount).map { r ->
+                    (0 until columnCount).map { c -> format(start + (r * columnCount + c) * step) }
+                }
+            }
+            "UNIQUE" -> {
+                if (args.size !in 1..3) return null
+                val source = rangeValues(args[0]) ?: return null
+                val byColumn = scalar(1, "FALSE")?.let(::truthValue) == true
+                val exactlyOnce = scalar(2, "FALSE")?.let(::truthValue) == true
+                val vectors = if (byColumn) source.firstOrNull().orEmpty().indices.map { c -> source.map { it[c] } }
+                    else source
+                val counts = vectors.groupingBy { it }.eachCount()
+                val selected = vectors.distinct().filter { !exactlyOnce || counts[it] == 1 }
+                if (byColumn) listOf(selected.flatMap { it }) else selected
+            }
+            "SORT" -> {
+                if (args.size !in 1..4) return null
+                val source = rangeValues(args[0]) ?: return null
+                val sortIndex = scalar(1, "1")?.toIntOrNull() ?: return null
+                val order = scalar(2, "1")?.toIntOrNull() ?: return null
+                val byColumn = scalar(3, "FALSE")?.let(::truthValue) == true
+                if (sortIndex < 1 || order !in setOf(1, -1)) return null
+                if (byColumn) {
+                    if (sortIndex > source.size) return null
+                    val columns = source.firstOrNull()?.indices?.map { c -> source.map { it[c] } }.orEmpty()
+                    val sorted = columns.sortedWith(compareBy<List<String>> { it[sortIndex - 1].toDoubleOrNull() ?: Double.NaN }.thenBy { it[sortIndex - 1] })
+                    val ordered = if (order == 1) sorted else sorted.reversed()
+                    source.indices.map { r -> ordered.map { it[r] } }
+                } else {
+                    if (sortIndex > (source.firstOrNull()?.size ?: 0)) return null
+                    val sorted = source.sortedWith(compareBy<List<String>> { it[sortIndex - 1].toDoubleOrNull() ?: Double.NaN }.thenBy { it[sortIndex - 1] })
+                    if (order == 1) sorted else sorted.reversed()
+                }
+            }
+            "FILTER" -> {
+                if (args.size !in 2..3) return null
+                val source = rangeValues(args[0]) ?: return null
+                val include = rangeValues(args[1])?.flatten() ?: return null
+                if (include.size != source.size) return null
+                val filtered = source.filterIndexed { index, _ -> truthValue(include[index]) == true }
+                if (filtered.isNotEmpty()) filtered
+                else scalar(2)?.let { listOf(listOf(it)) }
+            }
+            else -> null
+        }
+    }
+
     fun evaluateCell(rows: List<List<String>>, rowIndex: Int, columnIndex: Int): String? {
         return evaluateCell(rows, rowIndex, columnIndex, mutableSetOf())
     }
