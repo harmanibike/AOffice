@@ -1154,9 +1154,18 @@ private fun SheetsScreen(
     }
     val selectedAddress = "${sheetColumnName(selectedColumn + 1)}${selectedRow + 1}"
     val selectedValue = gridRows.getOrNull(selectedRow)?.getOrNull(selectedColumn).orEmpty()
+    var cellEditDraft by remember(selectedAddress, selectedValue) { mutableStateOf(selectedValue) }
+    LaunchedEffect(cellEditDraft, selectedAddress, selectedRow, selectedColumn) {
+        delay(350)
+        if (cellEditDraft != selectedValue) {
+            updateCell(selectedRow, selectedColumn, cellEditDraft)
+        }
+    }
     val selectedFormat = gridFormats[selectedAddress] ?: "Umum"
 
-    val selectedResult = FormulaEngine.evaluateCell(gridRows, selectedRow, selectedColumn)
+    val selectedResult = remember(gridRows, selectedRow, selectedColumn) {
+        FormulaEngine.evaluateCell(gridRows, selectedRow, selectedColumn)
+    }
     val displayedResult = formatSheetDisplay(selectedResult, gridFormats[selectedAddress] ?: "Umum")
     val horizontalGrid = rememberScrollState()
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
@@ -2039,8 +2048,8 @@ private fun SheetsScreen(
                     Text(selectedAddress, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.background(Color(0xFFF1F3F5), RoundedCornerShape(4.dp)).padding(7.dp))
                     OutlinedTextField(
-                        value = selectedValue,
-                        onValueChange = { updateCell(selectedRow, selectedColumn, it) },
+                        value = cellEditDraft,
+                        onValueChange = { cellEditDraft = it },
                         modifier = Modifier.weight(1f).physicalKeyboardAware(),
                         singleLine = true,
                         placeholder = { Text("Masukkan teks atau rumus", maxLines = 1) },
