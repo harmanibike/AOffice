@@ -283,7 +283,7 @@ object XlsxCodec {
             val chartDefinedNames = normalized.mapIndexedNotNull { index, sheet ->
                 if (sheet.chartMetadata.isBlank()) null else {
                     val encoded = java.util.Base64.getEncoder().encodeToString(sheet.chartMetadata.toByteArray(Charsets.UTF_8))
-                    """<definedName name="AksaraChart_\${index + 1}">"$encoded"</definedName>"""
+                    """<definedName name="AksaraChart_${index + 1}">"$encoded"</definedName>"""
                 }
             }.joinToString("")
             val definedNamesXml = if (chartDefinedNames.isEmpty()) "" else "<definedNames>$chartDefinedNames</definedNames>"
