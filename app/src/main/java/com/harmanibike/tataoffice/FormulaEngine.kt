@@ -686,6 +686,36 @@ object FormulaEngine {
             if (function == "AVERAGEIF" && numbers.isEmpty()) return "#DIV/0!"
             return format(if (function == "SUMIF") numbers.sum() else numbers.average())
         }
+        if (function in setOf("CORREL", "PEARSON", "SLOPE", "INTERCEPT", "RSQ", "DEVSQ")) {
+            if (args.size != if (function == "DEVSQ") 1 else 2) return "#VALUE!"
+            fun series(argument: String): List<Double>? {
+                val cells = parseRange(argument) ?: return null
+                return cells.mapNotNull { (r, c) ->
+                    evaluateCell(rows, r, c, visiting)?.toDoubleOrNull()
+                }
+            }
+            val x = if (function == "DEVSQ") series(args[0]) ?: return "#VALUE!" else series(args[1]) ?: return "#VALUE!"
+            if (function == "DEVSQ") {
+                if (x.isEmpty()) return "#NUM!"
+                val mean = x.average()
+                return format(x.sumOf { (it - mean) * (it - mean) })
+            }
+            val y = series(args[0]) ?: return "#VALUE!"
+            if (x.size != y.size || x.size < 2) return "#N/A"
+            val meanX = x.average()
+            val meanY = y.average()
+            val sumXX = x.sumOf { (it - meanX) * (it - meanX) }
+            val sumYY = y.sumOf { (it - meanY) * (it - meanY) }
+            val sumXY = x.indices.sumOf { (x[it] - meanX) * (y[it] - meanY) }
+            if (sumXX == 0.0) return "#DIV/0!"
+            val slope = sumXY / sumXX
+            return when (function) {
+                "CORREL", "PEARSON" -> if (sumYY == 0.0) "#DIV/0!" else format(sumXY / kotlin.math.sqrt(sumXX * sumYY))
+                "SLOPE" -> format(slope)
+                "INTERCEPT" -> format(meanY - slope * meanX)
+                else -> if (sumYY == 0.0) "#DIV/0!" else format((sumXY * sumXY) / (sumXX * sumYY))
+            }
+        }
         if (function in setOf("LARGE", "SMALL", "RANK.EQ", "RANK.AVG", "PERCENTILE.INC", "QUARTILE.INC", "COUNTBLANK", "GEOMEAN", "HARMEAN", "AVEDEV")) {
             fun numericValues(argument: String): List<Double> {
                 val range = parseRange(argument)
