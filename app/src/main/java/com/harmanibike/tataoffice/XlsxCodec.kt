@@ -187,6 +187,13 @@ object XlsxCodec {
             }
             id to normalized.joinToString("/")
         }
+        val chartMetadataBySheet = Regex("""<definedName\b[^>]*name="AksaraChart_([0-9]+)"[^>]*>(.*?)</definedName>""", setOf(RegexOption.DOT_MATCHES_ALL))
+            .findAll(workbook).mapNotNull { match ->
+                val index = match.groupValues[1].toIntOrNull()?.minus(1) ?: return@mapNotNull null
+                val encoded = match.groupValues[2].trim().removeSurrounding("\\\"")
+                val decoded = runCatching { java.util.Base64.getDecoder().decode(encoded).toString(Charsets.UTF_8) }.getOrNull()
+                if (decoded.isNullOrBlank()) null else index to decoded
+            }.toMap()
         val sheetMatches = Regex("""<sheet\b([^>]*)/?>""").findAll(workbook).toList()
         if (sheetMatches.isEmpty()) {
             val fallback = readDocument(bytes)
@@ -214,7 +221,8 @@ object XlsxCodec {
                 hidden = Regex("""state="(hidden|veryHidden)"""").containsMatchIn(attrs),
                 protected = Regex("""<sheetProtection\b""").containsMatchIn(sheetXml),
                 tabColor = Regex("""<tabColor\b[^>]*rgb="(?:FF)?([0-9A-Fa-f]{6})"""")
-                    .find(sheetXml)?.groupValues?.get(1)?.let { (0xFF000000L or it.toLong(16)) } ?: 0xFF217346
+                    .find(sheetXml)?.groupValues?.get(1)?.let { (0xFF000000L or it.toLong(16)) } ?: 0xFF217346,
+                chartMetadata = chartMetadataBySheet[index].orEmpty()
             )
         }
         if (result.isNotEmpty()) return result
@@ -272,7 +280,14 @@ object XlsxCodec {
             val sheetsXml = normalized.mapIndexed { index, sheet ->
                 """<sheet name="${escape(sheet.name)}" sheetId="${index + 1}" state="${if (sheet.hidden) "hidden" else "visible"}" r:id="rId${index + 1}"/>"""
             }.joinToString("")
-            add(zip, "xl/workbook.xml", """<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>$sheetsXml</sheets></workbook>""")
+            val chartDefinedNames = normalized.mapIndexedNotNull { index, sheet ->
+                if (sheet.chartMetadata.isBlank()) null else {
+                    val encoded = java.util.Base64.getEncoder().encodeToString(sheet.chartMetadata.toByteArray(Charsets.UTF_8))
+                    """<definedName name="AksaraChart_\${index + 1}">"$encoded"</definedName>"""
+                }
+            }.joinToString("")
+            val definedNamesXml = if (chartDefinedNames.isEmpty()) "" else "<definedNames>$chartDefinedNames</definedNames>"
+            add(zip, "xl/workbook.xml", """<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>$sheetsXml</sheets>$definedNamesXml</workbook>""")
             val relationships = normalized.indices.joinToString("") { index ->
                 """<Relationship Id="rId${index + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${index + 1}.xml"/>"""
             } + """<Relationship Id="rId${normalized.size + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>"""
