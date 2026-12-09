@@ -21,6 +21,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.text.BasicTextField
@@ -1139,6 +1140,14 @@ private fun SheetsScreen(
     var activeTab by remember { mutableIntStateOf(0) }
     var renameValue by remember { mutableStateOf("Sheet1") }
     var workbookNotice by remember { mutableStateOf("") }
+    var chartRangeText by remember { mutableStateOf("A1:B5") }
+    var chartType by remember { mutableStateOf("Kolom") }
+    var chartTitle by remember { mutableStateOf("Grafik data") }
+    var chartVisible by remember { mutableStateOf(false) }
+    var chartValues by remember { mutableStateOf<List<Pair<String, Float>>>(emptyList()) }
+    var diagramVisible by remember { mutableStateOf(false) }
+    var diagramTitle by remember { mutableStateOf("Alur proses") }
+    var diagramSteps by remember { mutableStateOf("Mulai\nProses\nKeputusan\nSelesai") }
     var clipboardCell by remember { mutableStateOf<String?>(null) }
     var contextMenuCellKey by remember { mutableIntStateOf(-1) }
     val sheetClipboardManager = LocalClipboardManager.current
@@ -1591,6 +1600,7 @@ private fun SheetsScreen(
             commands = when (ribbonTab) {
                 "File" -> listOf("Buka", "Simpan CSV", "Simpan XLSX")
                 "Insert" -> listOf("Baris", "Kolom", "Sheet")
+                "Insert" -> listOf("Baris", "Kolom", "Sheet", "Grafik", "Diagram")
                 "Formulas" -> listOf("fx", "SUM", "AVERAGE", "MIN", "MAX", "COUNT")
                 "Data" -> listOf("Format angka", "Rupiah", "Persen", "Kelola sheet")
                 "View" -> listOf("Grid", "Sel aktif", "Lembar kerja")
@@ -1776,6 +1786,42 @@ private fun SheetsScreen(
                 }
                 if (active.mergedCells.isNotEmpty()) {
                     Text("Rentang tergabung: " + active.mergedCells.joinToString(", "), fontSize = 11.sp)
+                }
+            }
+        }
+        if (ribbonTab == "Insert") {
+            Surface(color = Color(0xFFF8FAFC), shape = RoundedCornerShape(8.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD9DEE5)), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("Grafik dari data lembar kerja", fontWeight = FontWeight.SemiBold, color = Color(0xFF185C37))
+                    OutlinedTextField(value = chartRangeText, onValueChange = { chartRangeText = it.uppercase().filter { ch -> ch.isLetterOrDigit() || ch == ':' }.take(24) },
+                        modifier = Modifier.fillMaxWidth().physicalKeyboardAware(), singleLine = true, label = { Text("Rentang kategori dan nilai (contoh A1:B5)") })
+                    Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("Kolom", "Batang", "Garis", "Lingkaran").forEach { type ->
+                            if (chartType == type) Button(onClick = { chartType = type }) { Text(type) }
+                            else OutlinedButton(onClick = { chartType = type }) { Text(type) }
+                        }
+                    }
+                    OutlinedTextField(value = chartTitle, onValueChange = { chartTitle = it.take(60) },
+                        modifier = Modifier.fillMaxWidth().physicalKeyboardAware(), singleLine = true, label = { Text("Judul grafik") })
+                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Button(onClick = {
+                            val parsed = extractSheetChartValues(gridRows, chartRangeText)
+                            if (parsed.isEmpty()) workbookNotice = "Rentang tidak valid. Pilih dua kolom: kategori dan angka."
+                            else { chartValues = parsed; chartVisible = true; workbookNotice = "Grafik berhasil dibuat." }
+                        }) { Text("Buat grafik") }
+                        OutlinedButton(onClick = { chartVisible = false; chartValues = emptyList() }, enabled = chartVisible) { Text("Hapus grafik") }
+                    }
+                    Divider(color = Color(0xFFD9DEE5))
+                    Text("Diagram alur", fontWeight = FontWeight.SemiBold, color = Color(0xFF185C37))
+                    OutlinedTextField(value = diagramTitle, onValueChange = { diagramTitle = it.take(60) },
+                        modifier = Modifier.fillMaxWidth().physicalKeyboardAware(), singleLine = true, label = { Text("Judul diagram") })
+                    OutlinedTextField(value = diagramSteps, onValueChange = { diagramSteps = it.take(500) },
+                        modifier = Modifier.fillMaxWidth().physicalKeyboardAware(), minLines = 3, label = { Text("Satu langkah per baris") })
+                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Button(onClick = { if (diagramSteps.lines().count { it.isNotBlank() } < 2) workbookNotice = "Diagram perlu minimal dua langkah." else { diagramVisible = true; workbookNotice = "Diagram alur dibuat." } }) { Text("Buat diagram") }
+                        OutlinedButton(onClick = { diagramVisible = false }, enabled = diagramVisible) { Text("Tutup diagram") }
+                    }
                 }
             }
         }
@@ -2263,6 +2309,8 @@ private fun SheetsScreen(
             }
         }
         }
+        if (chartVisible && chartValues.isNotEmpty()) SheetChartCard(chartTitle.ifBlank { "Grafik data" }, chartType, chartValues)
+        if (diagramVisible) SheetFlowDiagram(diagramTitle.ifBlank { "Diagram alur" }, diagramSteps.lines().map { it.trim() }.filter { it.isNotEmpty() })
         if (workbookNotice.isNotBlank()) Text(workbookNotice, color = activeColor, fontSize = 11.sp)
         if (status.isNotBlank()) Text(status, color = activeColor, fontSize = 11.sp)
 
@@ -3464,6 +3512,97 @@ private fun queryDisplayName(context: Context, uri: Uri): String {
         } ?: uri.lastPathSegment ?: "Dokumen"
     } catch (_: Exception) { uri.lastPathSegment ?: "Dokumen" }
 }
+
+
+private fun extractSheetChartValues(rows: List<List<String>>, rangeText: String): List<Pair<String, Float>> {
+    val match = Regex("^([A-Z]+)([0-9]+):([A-Z]+)([0-9]+)$").matchEntire(rangeText.trim().uppercase()) ?: return emptyList()
+    fun col(text: String) = text.fold(0) { acc, ch -> acc * 26 + (ch - 'A' + 1) } - 1
+    val c1 = col(match.groupValues[1]); val r1 = match.groupValues[2].toIntOrNull()?.minus(1) ?: return emptyList()
+    val c2 = col(match.groupValues[3]); val r2 = match.groupValues[4].toIntOrNull()?.minus(1) ?: return emptyList()
+    val left = minOf(c1, c2); val right = maxOf(c1, c2); val top = minOf(r1, r2); val bottom = maxOf(r1, r2)
+    if (right - left != 1 || bottom <= top || bottom - top > 100 || top < 0 || left < 0) return emptyList()
+    return (top + 1..bottom).mapNotNull { row ->
+        val label = rows.getOrNull(row)?.getOrNull(left)?.takeIf { it.isNotBlank() } ?: "Item ${row + 1}"
+        val number = rows.getOrNull(row)?.getOrNull(right)?.replace(",", ".")?.toFloatOrNull()
+        if (number == null || !number.isFinite()) null else label to number
+    }
+}
+
+@Composable
+private fun SheetChartCard(title: String, type: String, values: List<Pair<String, Float>>) {
+    val colors = listOf(Color(0xFF217346), Color(0xFF4472C4), Color(0xFFFFC000), Color(0xFFED7D31), Color(0xFF7030A0), Color(0xFF00A6A6))
+    Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD9DEE5))) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, fontWeight = FontWeight.Bold, color = Color(0xFF263238))
+            Canvas(Modifier.fillMaxWidth().height(190.dp)) {
+                val left = 24.dp.toPx(); val right = size.width - 12.dp.toPx()
+                val top = 12.dp.toPx(); val bottom = size.height - 22.dp.toPx()
+                val maxValue = values.maxOfOrNull { it.second }?.coerceAtLeast(0.01f) ?: 1f
+                val minValue = values.minOfOrNull { it.second }?.coerceAtMost(0f) ?: 0f
+                val span = (maxValue - minValue).coerceAtLeast(0.01f)
+                if (type == "Lingkaran") {
+                    val total = values.sumOf { kotlin.math.abs(it.second.toDouble()) }.toFloat().coerceAtLeast(0.01f)
+                    val diameter = minOf(size.width, size.height - 8.dp.toPx()) * 0.82f
+                    var start = -90f
+                    values.forEachIndexed { index, item ->
+                        val sweep = kotlin.math.abs(item.second) / total * 360f
+                        drawArc(colors[index % colors.size], start, sweep, true,
+                            topLeft = androidx.compose.ui.geometry.Offset((size.width - diameter) / 2, (size.height - diameter) / 2),
+                            size = androidx.compose.ui.geometry.Size(diameter, diameter))
+                        start += sweep
+                    }
+                } else {
+                    repeat(4) { i ->
+                        val y = top + (bottom - top) * i / 3f
+                        drawLine(Color(0xFFE6E9ED), androidx.compose.ui.geometry.Offset(left, y), androidx.compose.ui.geometry.Offset(right, y), 1.dp.toPx())
+                    }
+                    val step = (right - left) / values.size.coerceAtLeast(1)
+                    val points = values.mapIndexed { index, item ->
+                        androidx.compose.ui.geometry.Offset(left + step * (index + 0.5f), bottom - ((item.second - minValue) / span) * (bottom - top))
+                    }
+                    if (type == "Garis") {
+                        points.zipWithNext().forEach { (a, b) -> drawLine(Color(0xFF217346), a, b, 3.dp.toPx()) }
+                        points.forEach { drawCircle(Color(0xFF217346), 4.dp.toPx(), it) }
+                    } else {
+                        points.forEachIndexed { index, point ->
+                            val barWidth = step * 0.58f
+                            drawRect(colors[index % colors.size], androidx.compose.ui.geometry.Offset(point.x - barWidth / 2, point.y),
+                                androidx.compose.ui.geometry.Size(barWidth, bottom - point.y))
+                        }
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                values.forEachIndexed { index, item ->
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Box(Modifier.size(9.dp).background(colors[index % colors.size], RoundedCornerShape(2.dp)))
+                        Text("${item.first}: ${"%.2f".format(item.second)}", fontSize = 10.sp, color = Color(0xFF455A64))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SheetFlowDiagram(title: String, steps: List<String>) {
+    Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFFF8FAFC)),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD9DEE5))) {
+        Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+            Text(title, fontWeight = FontWeight.Bold, color = Color(0xFF263238))
+            steps.forEachIndexed { index, step ->
+                Surface(color = when (index) { 0 -> Color(0xFFE2F0D9); steps.lastIndex -> Color(0xFFDDEBF7); else -> Color.White },
+                    shape = if (index == 0 || index == steps.lastIndex) RoundedCornerShape(24.dp) else RoundedCornerShape(8.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF78909C))) {
+                    Text(step, modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                }
+                if (index < steps.lastIndex) Text("↓", color = Color(0xFF217346), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
 
 private fun getPdfPageCount(context: Context, uri: Uri): Int {
     return try {
