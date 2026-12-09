@@ -1147,6 +1147,7 @@ private fun SheetsScreen(
     var chartValues by remember { mutableStateOf<List<Pair<String, Float>>>(emptyList()) }
     var diagramVisible by remember { mutableStateOf(false) }
     var diagramTitle by remember { mutableStateOf("Alur proses") }
+    var diagramType by remember { mutableStateOf("Proses") }
     var diagramSteps by remember { mutableStateOf("Mulai\nProses\nKeputusan\nSelesai") }
     var clipboardCell by remember { mutableStateOf<String?>(null) }
     var contextMenuCellKey by remember { mutableIntStateOf(-1) }
@@ -1797,7 +1798,7 @@ private fun SheetsScreen(
                     OutlinedTextField(value = chartRangeText, onValueChange = { chartRangeText = it.uppercase().filter { ch -> ch.isLetterOrDigit() || ch == ':' }.take(24) },
                         modifier = Modifier.fillMaxWidth().physicalKeyboardAware(), singleLine = true, label = { Text("Rentang kategori dan nilai (contoh A1:B5)") })
                     Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("Kolom", "Batang", "Garis", "Lingkaran").forEach { type ->
+                        listOf("Kolom", "Batang", "Garis", "Lingkaran", "Kombinasi").forEach { type ->
                             if (chartType == type) Button(onClick = { chartType = type }) { Text(type) }
                             else OutlinedButton(onClick = { chartType = type }) { Text(type) }
                         }
@@ -1816,6 +1817,12 @@ private fun SheetsScreen(
                     Text("Diagram alur", fontWeight = FontWeight.SemiBold, color = Color(0xFF185C37))
                     OutlinedTextField(value = diagramTitle, onValueChange = { diagramTitle = it.take(60) },
                         modifier = Modifier.fillMaxWidth().physicalKeyboardAware(), singleLine = true, label = { Text("Judul diagram") })
+                    Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("Proses", "Organisasi", "Hierarki", "Siklus").forEach { kind ->
+                            if (diagramType == kind) Button(onClick = { diagramType = kind }) { Text(kind) }
+                            else OutlinedButton(onClick = { diagramType = kind }) { Text(kind) }
+                        }
+                    }
                     OutlinedTextField(value = diagramSteps, onValueChange = { diagramSteps = it.take(500) },
                         modifier = Modifier.fillMaxWidth().physicalKeyboardAware(), minLines = 3, label = { Text("Satu langkah per baris") })
                     Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -2310,7 +2317,7 @@ private fun SheetsScreen(
         }
         }
         if (chartVisible && chartValues.isNotEmpty()) SheetChartCard(chartTitle.ifBlank { "Grafik data" }, chartType, chartValues)
-        if (diagramVisible) SheetFlowDiagram(diagramTitle.ifBlank { "Diagram alur" }, diagramSteps.lines().map { it.trim() }.filter { it.isNotEmpty() })
+        if (diagramVisible) SheetFlowDiagram(diagramTitle.ifBlank { "Diagram alur" }, diagramType, diagramSteps.lines().map { it.trim() }.filter { it.isNotEmpty() })
         if (workbookNotice.isNotBlank()) Text(workbookNotice, color = activeColor, fontSize = 11.sp)
         if (status.isNotBlank()) Text(status, color = activeColor, fontSize = 11.sp)
 
@@ -3561,9 +3568,14 @@ private fun SheetChartCard(title: String, type: String, values: List<Pair<String
                     val points = values.mapIndexed { index, item ->
                         androidx.compose.ui.geometry.Offset(left + step * (index + 0.5f), bottom - ((item.second - minValue) / span) * (bottom - top))
                     }
-                    if (type == "Garis") {
-                        points.zipWithNext().forEach { (a, b) -> drawLine(Color(0xFF217346), a, b, 3.dp.toPx()) }
-                        points.forEach { drawCircle(Color(0xFF217346), 4.dp.toPx(), it) }
+                    if (type == "Garis" || type == "Kombinasi") {
+                        if (type == "Kombinasi") points.forEachIndexed { index, point ->
+                            val barWidth = step * 0.48f
+                            drawRect(colors[index % colors.size], androidx.compose.ui.geometry.Offset(point.x - barWidth / 2, point.y),
+                                androidx.compose.ui.geometry.Size(barWidth, bottom - point.y))
+                        }
+                        points.zipWithNext().forEach { (a, b) -> drawLine(Color(0xFF1565C0), a, b, 3.dp.toPx()) }
+                        points.forEach { drawCircle(Color(0xFF1565C0), 4.dp.toPx(), it) }
                     } else if (type == "Batang") {
                         val band = (bottom - top) / values.size.coerceAtLeast(1)
                         values.forEachIndexed { index, item ->
@@ -3594,19 +3606,51 @@ private fun SheetChartCard(title: String, type: String, values: List<Pair<String
 }
 
 @Composable
-private fun SheetFlowDiagram(title: String, steps: List<String>) {
+private fun SheetFlowDiagram(title: String, type: String, steps: List<String>) {
+    val nodes = steps.take(12)
     Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFFF8FAFC)),
         border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD9DEE5))) {
-        Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(title, fontWeight = FontWeight.Bold, color = Color(0xFF263238))
-            steps.forEachIndexed { index, step ->
-                Surface(color = when (index) { 0 -> Color(0xFFE2F0D9); steps.lastIndex -> Color(0xFFDDEBF7); else -> Color.White },
-                    shape = if (index == 0 || index == steps.lastIndex) RoundedCornerShape(24.dp) else RoundedCornerShape(8.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF78909C))) {
-                    Text(step, modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            when (type) {
+                "Siklus" -> {
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        nodes.forEachIndexed { index, step ->
+                            Surface(color = Color(0xFFE2F0D9), shape = RoundedCornerShape(18.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF78909C))) {
+                                Text(step, modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), fontSize = 12.sp)
+                            }
+                            if (index < nodes.lastIndex) Text("↻", color = Color(0xFF217346), fontSize = 20.sp)
+                        }
+                    }
+                    Text("↺ Siklus berulang", color = Color(0xFF217346), fontSize = 11.sp)
                 }
-                if (index < steps.lastIndex) Text("↓", color = Color(0xFF217346), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                "Organisasi", "Hierarki" -> {
+                    nodes.forEachIndexed { index, step ->
+                        val indent = if (type == "Organisasi") (index % 3) * 18 else index.coerceAtMost(3) * 14
+                        Surface(color = if (index == 0) Color(0xFFDDEBF7) else Color.White,
+                            shape = RoundedCornerShape(8.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF78909C)),
+                            modifier = Modifier.padding(start = indent.dp)) {
+                            Text(step, modifier = Modifier.padding(horizontal = 24.dp, vertical = 9.dp), fontSize = 12.sp)
+                        }
+                        if (index < nodes.lastIndex) Text(if (type == "Organisasi") "↙   ↓   ↘" else "↓", color = Color(0xFF217346), fontSize = 18.sp)
+                    }
+                }
+                else -> {
+                    nodes.forEachIndexed { index, step ->
+                        Surface(color = when (index) { 0 -> Color(0xFFE2F0D9); nodes.lastIndex -> Color(0xFFDDEBF7); else -> Color.White },
+                            shape = if (index == 0 || index == nodes.lastIndex) RoundedCornerShape(24.dp) else RoundedCornerShape(8.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF78909C))) {
+                            Text(step, modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp), fontSize = 13.sp)
+                        }
+                        if (index < nodes.lastIndex) Text("↓", color = Color(0xFF217346), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
             }
+            if (steps.size > 12) Text("Maksimal 12 langkah ditampilkan.", fontSize = 10.sp, color = Color.Gray)
         }
     }
 }
