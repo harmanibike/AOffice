@@ -1528,18 +1528,36 @@ private fun SheetsScreen(
                     OutlinedButton(onClick = { clipboardCell = selectedValue }) { Text("Salin") }
                     OutlinedButton(onClick = { clipboardCell = selectedValue; updateCell(selectedRow, selectedColumn, "") }) { Text("Potong") }
                     OutlinedButton(onClick = {
-                        clipboardCell?.let { copied ->
-                            val matrix = copied.trimEnd('\n', '\r').split(Regex("\\r?\\n")).map { it.split('\t') }
-                            val requiredRows = selectedRow + matrix.size
-                            val requiredColumns = maxOf(columnCount, selectedColumn + (matrix.maxOfOrNull { it.size } ?: 1))
-                            val expanded = MutableList(maxOf(gridRows.size, requiredRows)) { r ->
-                                MutableList(requiredColumns) { c -> gridRows.getOrNull(r)?.getOrNull(c).orEmpty() }
+                        val copied = clipboardCell ?: sheetClipboardManager.getText()?.text
+                        if (!copied.isNullOrEmpty()) {
+                            val matrix = copied.trimEnd('\n', '\r').split(Regex("\\r?\\n"))
+                                .map { it.split('\t') }
+                            val rowCountToPaste = minOf(matrix.size, SHEET_MAX_ROWS - selectedRow)
+                            val columnCountToPaste = minOf(
+                                matrix.maxOfOrNull { it.size } ?: 0,
+                                SHEET_MAX_COLUMNS - selectedColumn
+                            )
+                            if (rowCountToPaste <= 0 || columnCountToPaste <= 0) {
+                                workbookNotice = "Tidak ada ruang untuk menempel pada posisi sel ini."
+                            } else {
+                                // Salin hanya baris yang berubah; jangan membuat ulang seluruh grid
+                                // dengan lebar maksimum hanya untuk menempelkan beberapa sel.
+                                val expanded = gridRows.toMutableList()
+                                val requiredRows = selectedRow + rowCountToPaste
+                                while (expanded.size < requiredRows) expanded.add(emptyList())
+                                for (r in 0 until rowCountToPaste) {
+                                    val targetRow = expanded[selectedRow + r].toMutableList()
+                                    val values = matrix[r]
+                                    for (c in 0 until minOf(values.size, columnCountToPaste)) {
+                                        val targetColumn = selectedColumn + c
+                                        while (targetRow.size <= targetColumn) targetRow.add("")
+                                        targetRow[targetColumn] = values[c]
+                                    }
+                                    expanded[selectedRow + r] = targetRow
+                                }
+                                replaceActive(newRows = expanded)
+                                workbookNotice = "Rentang ${rowCountToPaste} × ${columnCountToPaste} ditempel."
                             }
-                            matrix.forEachIndexed { r, values ->
-                                values.forEachIndexed { c, value -> expanded[selectedRow + r][selectedColumn + c] = value }
-                            }
-                            replaceActive(newRows = expanded.map { it.toList() })
-                            workbookNotice = "Rentang ${matrix.size} × ${matrix.maxOfOrNull { it.size } ?: 1} ditempel."
                         }
                     }, enabled = clipboardCell != null || sheetClipboardManager.getText()?.text?.isNotEmpty() == true) { Text("Tempel") }
                 }
