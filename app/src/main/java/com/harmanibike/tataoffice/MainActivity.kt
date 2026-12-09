@@ -3564,6 +3564,14 @@ private fun SheetChartCard(title: String, type: String, values: List<Pair<String
                     if (type == "Garis") {
                         points.zipWithNext().forEach { (a, b) -> drawLine(Color(0xFF217346), a, b, 3.dp.toPx()) }
                         points.forEach { drawCircle(Color(0xFF217346), 4.dp.toPx(), it) }
+                    } else if (type == "Batang") {
+                        val band = (bottom - top) / values.size.coerceAtLeast(1)
+                        values.forEachIndexed { index, item ->
+                            val barLength = ((item.second - minValue) / span) * (right - left)
+                            drawRect(colors[index % colors.size],
+                                androidx.compose.ui.geometry.Offset(left, top + index * band + band * 0.18f),
+                                androidx.compose.ui.geometry.Size(barLength, band * 0.64f))
+                        }
                     } else {
                         points.forEachIndexed { index, point ->
                             val barWidth = step * 0.58f
