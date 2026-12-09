@@ -1155,12 +1155,6 @@ private fun SheetsScreen(
     val selectedAddress = "${sheetColumnName(selectedColumn + 1)}${selectedRow + 1}"
     val selectedValue = gridRows.getOrNull(selectedRow)?.getOrNull(selectedColumn).orEmpty()
     var cellEditDraft by remember(selectedAddress, selectedValue) { mutableStateOf(selectedValue) }
-    LaunchedEffect(cellEditDraft, selectedAddress, selectedRow, selectedColumn) {
-        delay(350)
-        if (cellEditDraft != selectedValue) {
-            updateCell(selectedRow, selectedColumn, cellEditDraft)
-        }
-    }
     val selectedFormat = gridFormats[selectedAddress] ?: "Umum"
 
     val selectedResult = remember(gridRows, selectedRow, selectedColumn) {
@@ -1356,6 +1350,12 @@ private fun SheetsScreen(
         editedRow[column] = value
         changed[row] = editedRow
         replaceActive(newRows = changed)
+    }
+    LaunchedEffect(cellEditDraft, selectedAddress, selectedRow, selectedColumn) {
+        delay(350)
+        if (cellEditDraft != selectedValue) {
+            updateCell(selectedRow, selectedColumn, cellEditDraft)
+        }
     }
     fun undoChange() {
         val previous = undoHistory.lastOrNull() ?: return
