@@ -209,4 +209,17 @@ class FormulaEngineTest {
     }
 
 
+    @Test
+    fun advancedStatisticalFunctionsReturnExpectedResults() {
+        assertEquals("40", evaluate("=LARGE(C2:C5,1)"))
+        assertEquals("20", evaluate("=SMALL(C2:C5,2)"))
+        assertEquals("2", evaluate("=RANK.EQ(30,C2:C5)"))
+        assertEquals("25", evaluate("=PERCENTILE.INC(C2:C5,0.5)"))
+        assertEquals("17.5", evaluate("=QUARTILE.INC(C2:C5,1)"))
+        assertEquals("10", evaluate("=AVEDEV(C2:C5)"))
+        assertEquals("5", evaluate("=COUNTBLANK(D1:D5)"))
+        assertEquals("20", evaluate("=HARMEAN(C2:C3)"))
+    }
+
+
 }
