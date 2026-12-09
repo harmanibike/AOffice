@@ -328,6 +328,22 @@ object FormulaEngine {
                 else -> null
             }
         }
+        if (function == "LOOKUP") {
+            if (args.size !in 2..3) return null
+            val lookup = resolveArgument(args[0], rows, visiting) ?: return "#N/A"
+            val lookupCells = parseRange(args[1]) ?: return "#VALUE!"
+            val resultCells = if (args.size == 3) parseRange(args[2]) ?: return "#VALUE!" else lookupCells
+            if (lookupCells.size != resultCells.size) return "#VALUE!"
+            var bestIndex = -1
+            for (i in lookupCells.indices) {
+                val (row, column) = lookupCells[i]
+                val value = evaluateCell(rows, row, column, visiting).orEmpty()
+                if (compareLookup(value, lookup) <= 0) bestIndex = i
+            }
+            if (bestIndex < 0) return "#N/A"
+            val (resultRow, resultColumn) = resultCells[bestIndex]
+            return evaluateCell(rows, resultRow, resultColumn, visiting) ?: ""
+        }
         if (function in setOf("VLOOKUP", "HLOOKUP")) {
             if (args.size !in 3..4) return null
             val lookup = resolveArgument(args[0], rows, visiting) ?: return null
