@@ -7,7 +7,7 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 data class XlsxDocument(val rows: List<List<String>>, val formats: Map<String, String>, val columnWidths: Map<Int, Int> = emptyMap(), val rowHeights: Map<Int, Int> = emptyMap(), val mergedCells: List<String> = emptyList())
-data class XlsxSheet(val name: String, val rows: List<List<String>>, val formats: Map<String, String> = emptyMap(), val hidden: Boolean = false, val protected: Boolean = false, val tabColor: Long = 0xFF217346, val columnWidths: Map<Int, Int> = emptyMap(), val rowHeights: Map<Int, Int> = emptyMap(), val mergedCells: List<String> = emptyList())
+data class XlsxSheet(val name: String, val rows: List<List<String>>, val formats: Map<String, String> = emptyMap(), val hidden: Boolean = false, val protected: Boolean = false, val tabColor: Long = 0xFF217346, val columnWidths: Map<Int, Int> = emptyMap(), val rowHeights: Map<Int, Int> = emptyMap(), val mergedCells: List<String> = emptyList(), val chartMetadata: String = "")
 
 object XlsxCodec {
     fun read(bytes: ByteArray): List<List<String>> = readDocument(bytes).rows
