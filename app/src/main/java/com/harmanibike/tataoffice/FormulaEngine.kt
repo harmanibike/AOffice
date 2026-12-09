@@ -291,6 +291,63 @@ object FormulaEngine {
                 }
             }
         }
+        if (function in setOf("TEXTJOIN", "CONCAT", "CONCATENATE", "EXACT", "PROPER", "REPT", "CLEAN", "CHAR", "CODE")) {
+            fun valuesOf(argument: String): List<String> {
+                val range = parseRange(argument)
+                return if (range != null) range.map { (r, c) -> evaluateCell(rows, r, c, visiting).orEmpty() }
+                    else listOf(resolveArgument(argument, rows, visiting).orEmpty())
+            }
+            return when (function) {
+                "TEXTJOIN" -> {
+                    if (args.size < 3) return "#VALUE!"
+                    val delimiter = resolveArgument(args[0], rows, visiting) ?: return "#VALUE!"
+                    val ignoreEmpty = truthValue(resolveArgument(args[1], rows, visiting).orEmpty()) ?: return "#VALUE!"
+                    val values = args.drop(2).flatMap(::valuesOf).filter { !ignoreEmpty || it.isNotEmpty() }
+                    values.joinToString(delimiter)
+                }
+                "CONCAT", "CONCATENATE" -> {
+                    if (args.isEmpty()) return "#VALUE!"
+                    args.flatMap(::valuesOf).joinToString("")
+                }
+                "EXACT" -> {
+                    if (args.size != 2) return "#VALUE!"
+                    resolveArgument(args[0], rows, visiting).orEmpty() == resolveArgument(args[1], rows, visiting).orEmpty()
+                }.toString().uppercase()
+                "PROPER" -> {
+                    if (args.size != 1) return "#VALUE!"
+                    val value = resolveArgument(args[0], rows, visiting).orEmpty()
+                    var startWord = true
+                    buildString {
+                        value.forEach { ch ->
+                            append(if (startWord) ch.uppercaseChar() else ch.lowercaseChar())
+                            startWord = !ch.isLetterOrDigit()
+                        }
+                    }
+                }
+                "REPT" -> {
+                    if (args.size != 2) return "#VALUE!"
+                    val value = resolveArgument(args[0], rows, visiting).orEmpty()
+                    val count = resolveArgument(args[1], rows, visiting)?.toIntOrNull() ?: return "#VALUE!"
+                    if (count < 0 || value.length.toLong() * count > 32767) return "#VALUE!"
+                    value.repeat(count)
+                }
+                "CLEAN" -> {
+                    if (args.size != 1) return "#VALUE!"
+                    resolveArgument(args[0], rows, visiting).orEmpty().filter { it.code >= 32 }
+                }
+                "CHAR" -> {
+                    if (args.size != 1) return "#VALUE!"
+                    val value = resolveArgument(args[0], rows, visiting)?.toIntOrNull() ?: return "#VALUE!"
+                    if (value !in 1..255) return "#VALUE!"
+                    value.toChar().toString()
+                }
+                "CODE" -> {
+                    if (args.size != 1) return "#VALUE!"
+                    resolveArgument(args[0], rows, visiting)?.firstOrNull()?.code?.toString() ?: "#VALUE!"
+                }
+                else -> "#VALUE!"
+            }
+        }
         if (function in setOf("MID", "FIND", "SEARCH", "SUBSTITUTE", "REPLACE", "VALUE")) {
             val values = args.map { resolveArgument(it, rows, visiting) ?: return null }
             return when (function) {
