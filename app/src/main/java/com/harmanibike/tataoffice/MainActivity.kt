@@ -1830,13 +1830,15 @@ private fun SheetsScreen(
                     val row = indexed.value
                     Row {
                         val baseRowHeight = if (isTabletLayout) 38 else 32
-                        val calculatedRowHeight = row.indices.maxOfOrNull { col ->
-                            val width = customColumnWidths[col] ?: baseCellWidth.value.toInt()
-                            val charsPerLine = (width / 7).coerceAtLeast(8)
-                            val lines = ((row.getOrNull(col).orEmpty().length + charsPerLine - 1) / charsPerLine)
-                                .coerceAtLeast(1).coerceAtMost(10)
-                            (lines * 18 + 8).coerceAtLeast(baseRowHeight)
-                        } ?: baseRowHeight
+                        val calculatedRowHeight = remember(row, customColumnWidths, baseCellWidth.value, baseRowHeight) {
+                            row.indices.maxOfOrNull { col ->
+                                val width = customColumnWidths[col] ?: baseCellWidth.value.toInt()
+                                val charsPerLine = (width / 7).coerceAtLeast(8)
+                                val lines = ((row.getOrNull(col).orEmpty().length + charsPerLine - 1) / charsPerLine)
+                                    .coerceAtLeast(1).coerceAtMost(10)
+                                (lines * 18 + 8).coerceAtLeast(baseRowHeight)
+                            } ?: baseRowHeight
+                        }
                         val sharedRowHeight = (customRowHeights[rowIndex] ?: calculatedRowHeight).coerceIn(28, 180).dp * sheetZoom
                         Box(modifier = Modifier.width(rowHeaderWidth).height(sharedRowHeight)
                             .background(if (selectedAxis == "row" && selectedRow == rowIndex) activeColor.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceVariant)
@@ -1875,7 +1877,9 @@ private fun SheetsScreen(
                             val value = row.getOrNull(cellColumnIndex).orEmpty()
                             val isSelected = selectedRow == rowIndex && selectedColumn == columnIndex
                             val rowHeight = sharedRowHeight
-                            val mergedWidth = (span.first..span.last).sumOf { customColumnWidths[it] ?: baseCellWidth.value.toInt() }
+                            val mergedWidth = remember(span.first, span.last, customColumnWidths, baseCellWidth.value) {
+                                (span.first..span.last).sumOf { customColumnWidths[it] ?: baseCellWidth.value.toInt() }
+                            }
                             val columnWidth = mergedWidth.dp * sheetZoom
                             var showCellContextMenu by remember(activeTab, rowIndex, cellColumnIndex) { mutableStateOf(false) }
                             Box(modifier = Modifier.width(columnWidth).height(rowHeight)
