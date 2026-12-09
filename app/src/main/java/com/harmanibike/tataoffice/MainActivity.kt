@@ -1086,7 +1086,7 @@ private fun SheetsScreen(
     var selectedRow by remember { mutableIntStateOf(0) }
     var selectedColumn by remember { mutableIntStateOf(0) }
     var selectedAxis by remember { mutableStateOf("cell") }
-    var sheetZoom by remember { mutableStateOf(1f) }
+    var sheetZoom by remember { mutableStateOf(0.7f) }
     var pinchScale by remember { mutableStateOf(1f) }
     LaunchedEffect(pinchScale) {
         if (pinchScale != 1f) {
