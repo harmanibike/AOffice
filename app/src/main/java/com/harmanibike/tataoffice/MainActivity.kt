@@ -1095,6 +1095,8 @@ private fun SheetsScreen(
     val sheetClipboardManager = LocalClipboardManager.current
     var searchText by remember { mutableStateOf("") }
     var replaceText by remember { mutableStateOf("") }
+    var filterText by remember { mutableStateOf("") }
+    var filterEnabled by remember { mutableStateOf(false) }
     var mergeRangeText by remember { mutableStateOf("A1:B2") }
     var undoHistory by remember { mutableStateOf<List<List<SheetTab>>>(emptyList()) }
     var redoHistory by remember { mutableStateOf<List<List<SheetTab>>>(emptyList()) }
@@ -1117,6 +1119,12 @@ private fun SheetsScreen(
         }
     }
     val gridFormats = active.formats
+    val displayRows = remember(gridRows, selectedColumn, filterText, filterEnabled) {
+        gridRows.withIndex().filter { indexed ->
+            !filterEnabled || indexed.index == 0 ||
+                indexed.value.getOrNull(selectedColumn).orEmpty().contains(filterText, ignoreCase = true)
+        }
+    }
     val selectedAddress = "${sheetColumnName(selectedColumn + 1)}${selectedRow + 1}"
     val selectedValue = gridRows.getOrNull(selectedRow)?.getOrNull(selectedColumn).orEmpty()
     val selectedFormat = gridFormats[selectedAddress] ?: "Umum"
@@ -1688,6 +1696,40 @@ private fun SheetsScreen(
                 }, enabled = gridRows.size > 2) { Text("Z–A") }
             }
         }
+        if (ribbonTab == "Data") {
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            ) {
+                OutlinedTextField(
+                    value = filterText,
+                    onValueChange = { filterText = it },
+                    modifier = Modifier.width(if (isTabletLayout) 220.dp else 150.dp).physicalKeyboardAware(),
+                    singleLine = true,
+                    label = { Text("Filter kolom ${sheetColumnName(selectedColumn + 1)}") },
+                    placeholder = { Text("Ketik nilai yang dicari") }
+                )
+                Button(
+                    onClick = {
+                        filterEnabled = filterText.isNotBlank()
+                        workbookNotice = if (filterText.isBlank()) "Isi nilai filter terlebih dahulu." else
+                            "Filter kolom ${sheetColumnName(selectedColumn + 1)} diterapkan."
+                    },
+                    enabled = filterText.isNotBlank()
+                ) { Text("Terapkan") }
+                OutlinedButton(onClick = {
+                    filterText = ""
+                    filterEnabled = false
+                    workbookNotice = "Filter dihapus; semua baris ditampilkan."
+                }) { Text("Hapus filter") }
+                Text(
+                    if (filterEnabled) "${(displayRows.size - 1).coerceAtLeast(0)} baris cocok" else "Semua baris",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
         if (ribbonTab == "View") {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("${gridRows.size} baris • $columnCount kolom • Sel aktif $selectedAddress",
@@ -1756,7 +1798,9 @@ private fun SheetsScreen(
                 }
             }
             LazyColumn(modifier = Modifier.weight(1f).horizontalScroll(horizontalGrid)) {
-                itemsIndexed(gridRows, key = { rowIndex, _ -> rowIndex }) { rowIndex, row ->
+                itemsIndexed(displayRows, key = { _, indexed -> indexed.index }) { _, indexed ->
+                    val rowIndex = indexed.index
+                    val row = indexed.value
                     Row {
                         val baseRowHeight = if (isTabletLayout) 38 else 32
                         val calculatedRowHeight = row.indices.maxOfOrNull { col ->
