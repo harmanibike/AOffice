@@ -586,7 +586,7 @@ private fun AOfficeApp() {
                                     Text(keyName, modifier = Modifier.width(104.dp), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                     Text(description, modifier = Modifier.weight(1f), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                                androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
                             }
                         }
                         Text("TENTANG", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
