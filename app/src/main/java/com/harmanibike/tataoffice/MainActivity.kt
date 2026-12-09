@@ -1111,12 +1111,13 @@ private fun SheetsScreen(
         newRows: List<List<String>> = gridRows,
         newFormats: Map<String, String> = gridFormats,
         newColumnWidths: Map<Int, Int> = active.columnWidths,
-        newRowHeights: Map<Int, Int> = active.rowHeights
+        newRowHeights: Map<Int, Int> = active.rowHeights,
+        newMergedCells: List<String> = active.mergedCells
     ) {
         // Semua jalur perubahan data dibatasi ke ukuran maksimum format Excel.
         val boundedRows = newRows.take(SHEET_MAX_ROWS).map { it.take(SHEET_MAX_COLUMNS) }
         val updated = tabs.mapIndexed { index, tab ->
-            if (index == activeTab) tab.copy(rows = boundedRows, formats = newFormats, columnWidths = newColumnWidths, rowHeights = newRowHeights) else tab
+            if (index == activeTab) tab.copy(rows = boundedRows, formats = newFormats, columnWidths = newColumnWidths, rowHeights = newRowHeights, mergedCells = newMergedCells) else tab
         }
         if (updated != tabs) {
             undoHistory = (undoHistory + listOf(tabs)).takeLast(50)
@@ -1133,7 +1134,7 @@ private fun SheetsScreen(
         val movedHeights = active.rowHeights.mapNotNull { (row, height) ->
             when { row >= at -> (row + 1).takeIf { it < SHEET_MAX_ROWS }?.let { it to height }; else -> row to height }
         }.toMap()
-        replaceActive(newRows = result.first, newFormats = result.second, newRowHeights = movedHeights)
+        replaceActive(newRows = result.first, newFormats = result.second, newRowHeights = movedHeights, newMergedCells = transformMergedRanges(active.mergedCells, at, true, true))
         selectedRow = at.coerceIn(0, SHEET_MAX_ROWS - 1)
         workbookNotice = "Baris baru disisipkan."
     }
@@ -1143,7 +1144,7 @@ private fun SheetsScreen(
         val movedWidths = active.columnWidths.mapNotNull { (column, width) ->
             when { column >= at -> (column + 1).takeIf { it < SHEET_MAX_COLUMNS }?.let { it to width }; else -> column to width }
         }.toMap()
-        replaceActive(newRows = result.first, newFormats = result.second, newColumnWidths = movedWidths)
+        replaceActive(newRows = result.first, newFormats = result.second, newColumnWidths = movedWidths, newMergedCells = transformMergedRanges(active.mergedCells, at, false, true))
         selectedColumn = at.coerceIn(0, SHEET_MAX_COLUMNS - 1)
         workbookNotice = "Kolom baru disisipkan."
     }
@@ -1153,7 +1154,7 @@ private fun SheetsScreen(
         val movedHeights = active.rowHeights.mapNotNull { (row, height) ->
             when { row == selectedRow -> null; row > selectedRow -> (row - 1) to height; else -> row to height }
         }.toMap()
-        replaceActive(newRows = result.first, newFormats = result.second, newRowHeights = movedHeights)
+        replaceActive(newRows = result.first, newFormats = result.second, newRowHeights = movedHeights, newMergedCells = transformMergedRanges(active.mergedCells, selectedRow, true, false))
         selectedRow = selectedRow.coerceAtMost((result.first.size - 1).coerceAtLeast(0))
         workbookNotice = "Baris terpilih telah dihapus."
     }
@@ -1163,7 +1164,7 @@ private fun SheetsScreen(
         val movedWidths = active.columnWidths.mapNotNull { (column, width) ->
             when { column == selectedColumn -> null; column > selectedColumn -> (column - 1) to width; else -> column to width }
         }.toMap()
-        replaceActive(newRows = result.first, newFormats = result.second, newColumnWidths = movedWidths)
+        replaceActive(newRows = result.first, newFormats = result.second, newColumnWidths = movedWidths, newMergedCells = transformMergedRanges(active.mergedCells, selectedColumn, false, false))
         selectedColumn = selectedColumn.coerceAtMost((columnCount - 2).coerceAtLeast(0))
         workbookNotice = "Kolom terpilih telah dihapus."
     }
@@ -2017,6 +2018,48 @@ private fun transformSheetStructure(
         }
     }
     return adjustedRows to movedFormats
+}
+
+/** Keep merged-cell ranges aligned when rows or columns are inserted/deleted. */
+private fun transformMergedRanges(ranges: List<String>, index: Int, isRow: Boolean, insert: Boolean): List<String> {
+    fun columnNumber(label: String): Int = label.fold(0) { acc, ch -> acc * 26 + (ch - 'A' + 1) } - 1
+    fun columnLabel(value: Int): String {
+        var n = value + 1
+        val out = StringBuilder()
+        while (n > 0) { val r = (n - 1) % 26; out.append(('A'.code + r).toChar()); n = (n - 1) / 26 }
+        return out.reverse().toString()
+    }
+    val pattern = Regex("^([A-Z]+)([1-9][0-9]*):([A-Z]+)([1-9][0-9]*)$")
+    return ranges.mapNotNull { raw ->
+        val m = pattern.matchEntire(raw.uppercase()) ?: return@mapNotNull raw
+        var c1 = columnNumber(m.groupValues[1]); var r1 = m.groupValues[2].toInt() - 1
+        var c2 = columnNumber(m.groupValues[3]); var r2 = m.groupValues[4].toInt() - 1
+        if (isRow) {
+            val low = minOf(r1, r2); val high = maxOf(r1, r2)
+            if (insert) {
+                if (index <= low) { r1++; r2++ } else if (index <= high) { r2++ }
+            } else {
+                if (index < low) { r1--; r2-- }
+                else if (index <= high) {
+                    if (low == high) return@mapNotNull null
+                    if (r1 <= r2) r2-- else r1--
+                }
+            }
+        } else {
+            val low = minOf(c1, c2); val high = maxOf(c1, c2)
+            if (insert) {
+                if (index <= low) { c1++; c2++ } else if (index <= high) { c2++ }
+            } else {
+                if (index < low) { c1--; c2-- }
+                else if (index <= high) {
+                    if (low == high) return@mapNotNull null
+                    if (c1 <= c2) c2-- else c1--
+                }
+            }
+        }
+        if (c1 == c2 && r1 == r2) null
+        else "${columnLabel(c1)}${r1 + 1}:${columnLabel(c2)}${r2 + 1}"
+    }.distinct()
 }
 
 /** Rewrite A1 references outside quoted string literals after a structural edit. */
