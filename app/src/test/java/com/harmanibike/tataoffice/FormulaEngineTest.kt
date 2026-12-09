@@ -160,4 +160,12 @@ class FormulaEngineTest {
         assertEquals("100", FormulaEngine.evaluateCell(data, 3, 1))
     }
 
+    @Test
+    fun lookupFindsNearestLowerValueAndReturnsMatchingVectorItem() {
+        assertEquals("B", evaluate("=LOOKUP(25,C2:C5,A2:A5)"))
+        assertEquals("20", evaluate("=LOOKUP(20,C2:C5)"))
+        assertEquals("#N/A", evaluate("=LOOKUP(5,C2:C5,A2:A5)"))
+        assertEquals("#VALUE!", evaluate("=LOOKUP(25,C2:C5,A2:A4)"))
+    }
+
 }
