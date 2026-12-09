@@ -489,11 +489,11 @@ private fun AOfficeApp() {
                                     val sheets = withContext(Dispatchers.IO) {
                                         val autosave = java.io.File(context.filesDir, "excel_autosave.xlsx")
                                         val backup = java.io.File(context.filesDir, "excel_autosave.bak")
-                                        val draftBytes = when {
-                                            autosave.isFile && runCatching { XlsxCodec.readWorkbook(autosave.readBytes()) }.isSuccess -> autosave.readBytes()
-                                            backup.isFile -> backup.readBytes()
-                                            else -> Base64.decode(encoded, Base64.DEFAULT)
-                                        }
+                                        val primaryBytes = autosave.takeIf { it.isFile }?.runCatching { readBytes() }?.getOrNull()
+                                        val backupBytes = backup.takeIf { it.isFile }?.runCatching { readBytes() }?.getOrNull()
+                                        val draftBytes = primaryBytes?.takeIf { runCatching { XlsxCodec.readWorkbook(it) }.isSuccess }
+                                            ?: backupBytes?.takeIf { runCatching { XlsxCodec.readWorkbook(it) }.isSuccess }
+                                            ?: Base64.decode(encoded, Base64.DEFAULT)
                                         XlsxCodec.readWorkbook(draftBytes)
                                     }
                                     workbookSheets = sheets
