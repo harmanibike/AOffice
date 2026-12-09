@@ -1140,6 +1140,7 @@ private fun SheetsScreen(
     var renameValue by remember { mutableStateOf("Sheet1") }
     var workbookNotice by remember { mutableStateOf("") }
     var clipboardCell by remember { mutableStateOf<String?>(null) }
+    var contextMenuCellKey by remember { mutableIntStateOf(-1) }
     val sheetClipboardManager = LocalClipboardManager.current
     var searchText by remember { mutableStateOf("") }
     var replaceText by remember { mutableStateOf("") }
@@ -1985,7 +1986,7 @@ private fun SheetsScreen(
                                 (span.first..span.last).sumOf { customColumnWidths[it] ?: baseCellWidth.value.toInt() }
                             }
                             val columnWidth = mergedWidth.dp * sheetZoom
-                            var showCellContextMenu by remember(activeTab, rowIndex, cellColumnIndex) { mutableStateOf(false) }
+                            val cellContextKey = rowIndex * SHEET_MAX_COLUMNS + cellColumnIndex
                             Box(modifier = Modifier.width(columnWidth).height(rowHeight)
                                 .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f) else MaterialTheme.colorScheme.surface)
                                 .border(if (isSelected) 1.5.dp else 0.5.dp, if (isSelected) activeColor else borderColor)
@@ -1995,29 +1996,29 @@ private fun SheetsScreen(
                                         event.buttonState and MotionEvent.BUTTON_SECONDARY != 0) {
                                         selectedRow = rowIndex
                                         selectedColumn = cellColumnIndex
-                                        showCellContextMenu = true
+                                        contextMenuCellKey = cellContextKey
                                         true
                                     } else false
                                 }
                                 .padding(horizontal = 6.dp, vertical = 2.dp),
                                 contentAlignment = androidx.compose.ui.Alignment.CenterStart) {
-                                DropdownMenu(expanded = showCellContextMenu, onDismissRequest = { showCellContextMenu = false }) {
-                                    DropdownMenuItem(text = { Text("Salin") }, onClick = { clipboardCell = value; sheetClipboardManager.setText(androidx.compose.ui.text.AnnotatedString(value)); showCellContextMenu = false })
+                                DropdownMenu(expanded = contextMenuCellKey == cellContextKey, onDismissRequest = { contextMenuCellKey = -1 }) {
+                                    DropdownMenuItem(text = { Text("Salin") }, onClick = { clipboardCell = value; sheetClipboardManager.setText(androidx.compose.ui.text.AnnotatedString(value)); contextMenuCellKey = -1 })
                                     DropdownMenuItem(text = { Text("Potong") }, onClick = {
-                                        clipboardCell = value; sheetClipboardManager.setText(androidx.compose.ui.text.AnnotatedString(value)); updateCell(rowIndex, cellColumnIndex, ""); showCellContextMenu = false
+                                        clipboardCell = value; sheetClipboardManager.setText(androidx.compose.ui.text.AnnotatedString(value)); updateCell(rowIndex, cellColumnIndex, ""); contextMenuCellKey = -1
                                     }, enabled = value.isNotEmpty())
                                     DropdownMenuItem(text = { Text("Tempel") }, onClick = {
-                                        (sheetClipboardManager.getText()?.text ?: clipboardCell)?.let { updateCell(rowIndex, cellColumnIndex, it) }; showCellContextMenu = false
+                                        (sheetClipboardManager.getText()?.text ?: clipboardCell)?.let { updateCell(rowIndex, cellColumnIndex, it) }; contextMenuCellKey = -1
                                     }, enabled = clipboardCell != null || sheetClipboardManager.getText()?.text?.isNotEmpty() == true)
                                     DropdownMenuItem(text = { Text("Hapus isi") }, onClick = {
-                                        updateCell(rowIndex, cellColumnIndex, ""); showCellContextMenu = false
+                                        updateCell(rowIndex, cellColumnIndex, ""); contextMenuCellKey = -1
                                     }, enabled = value.isNotEmpty())
                                     listOf("Umum", "Angka", "Rupiah", "Persen").forEach { format ->
                                         DropdownMenuItem(text = { Text("Format: $format") }, onClick = {
                                             val address = "${sheetColumnName(cellColumnIndex + 1)}${rowIndex + 1}"
                                             replaceActive(newFormats = gridFormats + (address to format))
                                             onFormatChange(address, format)
-                                            showCellContextMenu = false
+                                            contextMenuCellKey = -1
                                         })
                                     }
                                 }
