@@ -148,7 +148,10 @@ class MainActivity : ComponentActivity() {
 private fun AOfficeApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    val screenWidthDp = LocalConfiguration.current.screenWidthDp
+    val screenConfiguration = LocalConfiguration.current
+    val screenWidthDp = screenConfiguration.screenWidthDp
+    // Orientasi landscape pada ponsel tidak boleh mengaktifkan tata letak tablet.
+    val isTabletLayout = screenConfiguration.smallestScreenWidthDp >= 600
     val draftPrefs = remember { context.getSharedPreferences("aoffice_writer_draft", Context.MODE_PRIVATE) }
     val officeDraftPrefs = remember { context.getSharedPreferences("aoffice_editor_drafts", Context.MODE_PRIVATE) }
     var showOfficeRecovery by remember { mutableStateOf(officeDraftPrefs.getString("kind", "").orEmpty().isNotBlank()) }
@@ -830,7 +833,7 @@ private fun AOfficeApp() {
             )
             else -> Column(
                 modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).verticalScroll(rememberScrollState())
-                    .padding(horizontal = if (screenWidthDp >= 840) 36.dp else if (screenWidthDp <= 360) 12.dp else 18.dp, vertical = 16.dp),
+                    .padding(horizontal = if (isTabletLayout) 36.dp else if (screenWidthDp <= 360) 12.dp else 18.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
                 Surface(
@@ -906,7 +909,7 @@ private fun AOfficeApp() {
                     Text("5 alat utama", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 5.dp))
                 }
-                if (screenWidthDp >= 840) {
+                if (isTabletLayout) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         OfficeToolCard("W", "Word", "Dokumen • DOCX / TXT", Modifier.weight(1f), onClick = {
                             writerText = ""; writerTable = null; writerBold = false; writerItalic = false; writerFontSize = 12; writerFontFamily = "Arial"; writerMarginMm = 25
