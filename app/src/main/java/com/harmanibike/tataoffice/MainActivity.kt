@@ -1020,6 +1020,7 @@ private fun SheetsScreen(
 ) {
     var selectedRow by remember { mutableIntStateOf(0) }
     var selectedColumn by remember { mutableIntStateOf(0) }
+    var selectedAxis by remember { mutableStateOf("cell") }
     var sheetZoom by remember { mutableStateOf(1f) }
     var ribbonTab by remember { mutableStateOf("Home") }
     var tabs by remember(initialSheets) { mutableStateOf(initialSheets.map { SheetTab(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells) }.ifEmpty { listOf(SheetTab("Sheet1", rows, formats)) }) }
@@ -1616,11 +1617,20 @@ private fun SheetsScreen(
             } }) {
             Row(modifier = Modifier.horizontalScroll(horizontalGrid)) {
                 Box(modifier = Modifier.width(rowHeaderWidth).height((if (isTabletLayout) 34.dp else 28.dp) * sheetZoom)
-                    .background(MaterialTheme.colorScheme.surfaceVariant).border(0.5.dp, borderColor),
+                    .background(if (selectedAxis == "all") activeColor.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceVariant)
+                    .border(0.5.dp, borderColor).clickable {
+                        selectedAxis = "all"
+                        workbookNotice = "Seluruh lembar dipilih. Pilih baris/kolom untuk operasi struktural tertentu."
+                    },
                     contentAlignment = androidx.compose.ui.Alignment.Center) { Text("⌗", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
                 repeat(columnCount) { column ->
                     Box(modifier = Modifier.width((customColumnWidths[column] ?: baseCellWidth.value.toInt()).dp * sheetZoom).height((if (isTabletLayout) 34.dp else 28.dp) * sheetZoom)
-                        .background(MaterialTheme.colorScheme.surfaceVariant).border(0.5.dp, borderColor),
+                        .background(if (selectedAxis == "column" && selectedColumn == column) activeColor.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceVariant)
+                        .border(0.5.dp, borderColor).clickable {
+                            selectedColumn = column
+                            selectedAxis = "column"
+                            workbookNotice = "Kolom ${sheetColumnName(column + 1)} dipilih."
+                        },
                         contentAlignment = androidx.compose.ui.Alignment.Center) {
                         Text(sheetColumnName(column + 1), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         Box(modifier = Modifier.align(androidx.compose.ui.Alignment.CenterEnd)
@@ -1652,7 +1662,12 @@ private fun SheetsScreen(
                         } ?: baseRowHeight
                         val sharedRowHeight = (customRowHeights[rowIndex] ?: calculatedRowHeight).coerceIn(28, 180).dp * sheetZoom
                         Box(modifier = Modifier.width(rowHeaderWidth).height(sharedRowHeight)
-                            .background(MaterialTheme.colorScheme.surfaceVariant).border(0.5.dp, borderColor),
+                            .background(if (selectedAxis == "row" && selectedRow == rowIndex) activeColor.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceVariant)
+                            .border(0.5.dp, borderColor).clickable {
+                                selectedRow = rowIndex
+                                selectedAxis = "row"
+                                workbookNotice = "Baris ${rowIndex + 1} dipilih."
+                            },
                             contentAlignment = androidx.compose.ui.Alignment.Center) {
                             Text((rowIndex + 1).toString(), fontSize = 12.sp, fontWeight = FontWeight.Medium)
                             Box(modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter)
