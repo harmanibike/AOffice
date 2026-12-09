@@ -647,8 +647,10 @@ private fun AOfficeApp() {
                 title = { Text("Buat file baru") },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(
+                        OutlinedButton(
                             modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 11.dp),
                             onClick = {
                                 draftPrefs.edit().remove("writer_text").remove("writer_name").apply()
                                 recoveredDraft = ""
@@ -665,13 +667,15 @@ private fun AOfficeApp() {
                                 showWriter = true
                             }
                         ) {
-                            Column(Modifier.fillMaxWidth()) {
+                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text("Word — Dokumen DOCX", fontWeight = FontWeight.SemiBold)
                                 Text("Buat dan edit dokumen teks", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                             }
                         }
-                        TextButton(
+                        OutlinedButton(
                             modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 11.dp),
                             onClick = {
                                 officeDraftPrefs.edit().remove("kind").remove("excel").apply()
                                 sheetRows = List(100) { List(12) { "" } }
@@ -682,13 +686,15 @@ private fun AOfficeApp() {
                                 showSheets = true
                             }
                         ) {
-                            Column(Modifier.fillMaxWidth()) {
+                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text("Excel — Buku kerja XLSX", fontWeight = FontWeight.SemiBold)
                                 Text("Buat tabel, data, dan rumus", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                             }
                         }
-                        TextButton(
+                        OutlinedButton(
                             modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 11.dp),
                             onClick = {
                                 vectorItems = CdrStudioCodec.newDocument().toList()
                                 statusMessage = "Kanvas desain baru dibuat."
@@ -696,13 +702,15 @@ private fun AOfficeApp() {
                                 showVectorStudio = true
                             }
                         ) {
-                            Column(Modifier.fillMaxWidth()) {
+                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text("Design — Desain vektor SVG", fontWeight = FontWeight.SemiBold)
                                 Text("Buat sampul, banner, poster, dan background", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                             }
                         }
-                        TextButton(
+                        OutlinedButton(
                             modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 11.dp),
                             onClick = {
                                 officeDraftPrefs.edit().remove("kind").remove("slides").apply()
                                 presentationSlides = listOf(OfficeSlide("Presentasi Baru", ""))
@@ -712,7 +720,7 @@ private fun AOfficeApp() {
                                 showSlides = true
                             }
                         ) {
-                            Column(Modifier.fillMaxWidth()) {
+                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text("PowerPoint — Presentasi PPTX", fontWeight = FontWeight.SemiBold)
                                 Text("Buat presentasi dengan slide baru", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                             }
@@ -827,57 +835,52 @@ private fun AOfficeApp() {
             ) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    color = Color(0xFF2563EB),
-                    shadowElevation = 3.dp
+                    shape = RoundedCornerShape(22.dp),
+                    color = Color(0xFF185ABD),
+                    shadowElevation = 2.dp
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 17.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(
+                            horizontal = if (screenWidthDp <= 360) 13.dp else 16.dp,
+                            vertical = 14.dp
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Row(
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Surface(
-                                shape = RoundedCornerShape(15.dp),
-                                color = Color.White.copy(alpha = 0.18f),
-                                modifier = Modifier.size(48.dp)
-                            ) {
+                            Surface(shape = RoundedCornerShape(13.dp), color = Color.White.copy(alpha = 0.18f),
+                                modifier = Modifier.size(44.dp)) {
                                 Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
-                                    Text("A", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+                                    Text("A", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
                                 }
                             }
-                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text("Aksara", fontSize = 25.sp, fontWeight = FontWeight.Bold,
-                                    color = Color.White, maxLines = 1)
-                                Text("Dokumen, spreadsheet, presentasi, dan PDF",
-                                    color = Color.White.copy(alpha = 0.88f), fontSize = 11.sp, maxLines = 2)
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("Aksara", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
+                                Text("Ruang kerja dokumen Anda", color = Color.White.copy(alpha = 0.88f), fontSize = 11.sp, maxLines = 1)
                             }
-                        }
-                        Column(
-                            horizontalAlignment = androidx.compose.ui.Alignment.End,
-                            verticalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
                             Surface(shape = RoundedCornerShape(50), color = Color.White.copy(alpha = 0.18f)) {
                                 Text("OFFLINE", modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
                                     fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.White)
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                TextButton(onClick = { showSettings = true },
-                                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = Color.White),
-                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
-                                    Text("⚙ Pengaturan", fontSize = 11.sp)
-                                }
-                                TextButton(onClick = { showAbout = true },
-                                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = Color.White),
-                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
-                                    Text("Tentang", fontSize = 11.sp)
-                                }
-                            }
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = { showSettings = true }, modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(10.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.45f)),
+                                colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 7.dp)
+                            ) { Text("⚙ Pengaturan", fontSize = 12.sp) }
+                            OutlinedButton(
+                                onClick = { showAbout = true }, modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(10.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.45f)),
+                                colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 7.dp)
+                            ) { Text("Tentang", fontSize = 12.sp) }
                         }
                     }
                 }
@@ -3218,14 +3221,14 @@ private fun OfficeToolCard(icon: String, title: String, subtitle: String, modifi
         else -> Color(0xFFB3261E)
     }
     Card(
-        modifier = modifier.clickable(onClick = onClick),
-        shape = RoundedCornerShape(18.dp),
+        modifier = modifier.heightIn(min = 126.dp).clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(if (LocalConfiguration.current.screenWidthDp <= 360) 11.dp else 14.dp),
+            modifier = Modifier.fillMaxSize().padding(if (LocalConfiguration.current.screenWidthDp <= 360) 11.dp else 14.dp),
             verticalArrangement = Arrangement.spacedBy(9.dp)
         ) {
             Row(
