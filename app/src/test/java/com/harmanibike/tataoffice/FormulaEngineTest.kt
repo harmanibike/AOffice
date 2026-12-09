@@ -300,8 +300,8 @@ class FormulaEngineTest {
         assertEquals("-3", evaluate("=ODD(-2)"))
         assertEquals("180", evaluate("=DEGREES(PI())"))
         assertEquals("1", evaluate("=SIN(PI()/2)"))
-        assertEquals("-3", evaluate("=CEILING.MATH(-2.3)"))
-        assertEquals("-2", evaluate("=FLOOR.MATH(-2.3)"))
+        assertEquals("-2", evaluate("=CEILING.MATH(-2.3)"))
+        assertEquals("-3", evaluate("=FLOOR.MATH(-2.3)"))
     }
 
 }
