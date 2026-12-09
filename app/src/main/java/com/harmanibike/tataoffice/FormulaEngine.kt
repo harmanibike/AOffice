@@ -839,12 +839,14 @@ object FormulaEngine {
                 val cells = parseRange(argument) ?: return listOfNotNull(dateValue(argument))
                 return cells.mapNotNull { (r, col) -> evaluateCell(rows, r, col, visiting)?.let { dateValue(it) } }
             }
-            val cash = values(args[0])
-            val dateList = dates(args[1])
+            val cashArg = if (function == "XNPV") args.getOrNull(1) ?: return "#VALUE!" else args[0]
+            val dateArg = if (function == "XNPV") args.getOrNull(2) ?: return "#VALUE!" else args[1]
+            val cash = values(cashArg)
+            val dateList = dates(dateArg)
             if (cash.size < 2 || cash.size != dateList.size || dateList.zipWithNext().any { it.first.isAfter(it.second) }) return "#NUM!"
             val base = dateList.first()
             if (function == "XNPV") {
-                val rate = resolveArgument(args.getOrNull(2) ?: return "#VALUE!", rows, visiting)?.toDoubleOrNull() ?: return "#VALUE!"
+                val rate = resolveArgument(args[0], rows, visiting)?.toDoubleOrNull() ?: return "#VALUE!"
                 if (rate <= -1.0) return "#NUM!"
                 return format(cash.zip(dateList).sumOf { (amount, date) ->
                     amount / Math.pow(1.0 + rate, java.time.temporal.ChronoUnit.DAYS.between(base, date) / 365.0)
