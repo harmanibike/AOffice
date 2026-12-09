@@ -1086,6 +1086,39 @@ private fun SheetsScreen(
     var selectedRow by remember { mutableIntStateOf(0) }
     var selectedColumn by remember { mutableIntStateOf(0) }
     var selectedAxis by remember { mutableStateOf("cell") }
+    val sheetContext = LocalContext.current
+    val sheetKeyboard = LocalSoftwareKeyboardController.current
+    var sheetHasPhysicalKeyboard by remember {
+        mutableStateOf(InputDevice.getDeviceIds().any { id ->
+            val device = InputDevice.getDevice(id)
+            device != null && !device.isVirtual &&
+                (device.sources and InputDevice.SOURCE_KEYBOARD) == InputDevice.SOURCE_KEYBOARD
+        })
+    }
+    var focusedCellAddress by remember { mutableStateOf<String?>(null) }
+    DisposableEffect(sheetContext) {
+        val manager = sheetContext.getSystemService(Context.INPUT_SERVICE) as? InputManager
+        fun refreshKeyboard() {
+            sheetHasPhysicalKeyboard = InputDevice.getDeviceIds().any { id ->
+                val device = InputDevice.getDevice(id)
+                device != null && !device.isVirtual &&
+                    (device.sources and InputDevice.SOURCE_KEYBOARD) == InputDevice.SOURCE_KEYBOARD
+            }
+        }
+        val listener = object : InputManager.InputDeviceListener {
+            override fun onInputDeviceAdded(deviceId: Int) = refreshKeyboard()
+            override fun onInputDeviceRemoved(deviceId: Int) = refreshKeyboard()
+            override fun onInputDeviceChanged(deviceId: Int) = refreshKeyboard()
+        }
+        refreshKeyboard()
+        manager?.registerInputDeviceListener(listener, null)
+        onDispose { manager?.unregisterInputDeviceListener(listener) }
+    }
+    LaunchedEffect(focusedCellAddress, sheetHasPhysicalKeyboard) {
+        if (focusedCellAddress != null) {
+            if (sheetHasPhysicalKeyboard) sheetKeyboard?.hide() else sheetKeyboard?.show()
+        }
+    }
     var sheetZoom by remember { mutableStateOf(0.7f) }
     var pinchScale by remember { mutableStateOf(1f) }
     LaunchedEffect(pinchScale) {
@@ -1971,11 +2004,16 @@ private fun SheetsScreen(
                                         cellEditorValue = TextFieldValue(value, TextRange(value.length))
                                     }
                                 }
+                                LaunchedEffect(cellEditorValue.text, rowIndex, cellColumnIndex) {
+                                    delay(350)
+                                    if (cellEditorValue.text != value) {
+                                        updateCell(rowIndex, cellColumnIndex, cellEditorValue.text)
+                                    }
+                                }
                                 BasicTextField(
                                     value = cellEditorValue,
                                     onValueChange = {
                                         cellEditorValue = it
-                                        updateCell(rowIndex, cellColumnIndex, it.text)
                                     },
                                     singleLine = false,
                                     maxLines = 10,
@@ -1983,7 +2021,12 @@ private fun SheetsScreen(
                                         color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp
                                     ),
                                     modifier = Modifier.fillMaxWidth().heightIn(min = (rowHeight - 4.dp), max = 176.dp)
-                                        .physicalKeyboardAware()
+                                        .onFocusChanged { focus ->
+                                            val address = "$rowIndex:$cellColumnIndex"
+                                            if (focus.isFocused) focusedCellAddress = address
+                                            else if (focusedCellAddress == address) focusedCellAddress = null
+                                        }
+                                        .pointerHoverIcon(PointerIcon.Text)
                                         .onPreviewKeyEvent { event ->
                                             if (event.type != KeyEventType.KeyDown) {
                                                 false
