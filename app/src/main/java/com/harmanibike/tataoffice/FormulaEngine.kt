@@ -784,6 +784,81 @@ object FormulaEngine {
                 else -> "#VALUE!"
             }
         }
+        if (function in setOf("FORECAST", "FORECAST.LINEAR", "TREND", "NORM.DIST", "NORM.S.DIST", "BINOM.DIST", "POISSON.DIST")) {
+            fun numbers(argument: String): List<Double> {
+                val cells = parseRange(argument)
+                return if (cells != null) cells.mapNotNull { (r, col) -> evaluateCell(rows, r, col, visiting)?.toDoubleOrNull() }
+                else listOfNotNull(resolveArgument(argument, rows, visiting)?.toDoubleOrNull())
+            }
+            fun boolArg(index: Int): Boolean? = args.getOrNull(index)?.let {
+                when (resolveArgument(it, rows, visiting)?.uppercase()) {
+                    "TRUE" -> true
+                    "FALSE" -> false
+                    else -> null
+                }
+            }
+            fun erf(x: Double): Double {
+                val sign = if (x < 0.0) -1.0 else 1.0
+                val z = kotlin.math.abs(x) / kotlin.math.sqrt(2.0)
+                val t = 1.0 / (1.0 + 0.3275911 * z)
+                val y = 1.0 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * kotlin.math.exp(-z * z)
+                return sign * y
+            }
+            fun combination(n: Int, k: Int): Double {
+                if (k !in 0..n) return 0.0
+                val count = minOf(k, n - k)
+                return (1..count).fold(1.0) { acc, i -> acc * (n - count + i).toDouble() / i }
+            }
+            when (function) {
+                "FORECAST", "FORECAST.LINEAR", "TREND" -> {
+                    if (args.size !in 3..5) return "#VALUE!"
+                    val target = resolveArgument(args[0], rows, visiting)?.toDoubleOrNull() ?: return "#VALUE!"
+                    val knownY = numbers(args[1])
+                    val knownX = numbers(args[2])
+                    if (knownY.isEmpty() || knownY.size != knownX.size) return "#N/A"
+                    val meanX = knownX.average()
+                    val meanY = knownY.average()
+                    val variance = knownX.sumOf { (it - meanX) * (it - meanX) }
+                    if (variance == 0.0) return "#DIV/0!"
+                    val slope = knownX.zip(knownY).sumOf { (x, y) -> (x - meanX) * (y - meanY) } / variance
+                    return format(meanY + slope * (target - meanX))
+                }
+                "NORM.S.DIST", "NORM.DIST" -> {
+                    val standard = function == "NORM.S.DIST"
+                    if ((!standard && args.size != 4) || (standard && args.size != 2)) return "#VALUE!"
+                    val x = resolveArgument(args[0], rows, visiting)?.toDoubleOrNull() ?: return "#VALUE!"
+                    val mean = if (standard) 0.0 else resolveArgument(args[1], rows, visiting)?.toDoubleOrNull() ?: return "#VALUE!"
+                    val sd = if (standard) 1.0 else resolveArgument(args[2], rows, visiting)?.toDoubleOrNull() ?: return "#VALUE!"
+                    val cumulative = boolArg(if (standard) 1 else 3) ?: return "#VALUE!"
+                    if (sd <= 0.0) return "#NUM!"
+                    val z = (x - mean) / sd
+                    return format(if (cumulative) 0.5 * (1.0 + erf(z)) else kotlin.math.exp(-0.5 * z * z) / (sd * kotlin.math.sqrt(2.0 * Math.PI)))
+                }
+                "BINOM.DIST" -> {
+                    if (args.size != 4) return "#VALUE!"
+                    val successes = resolveArgument(args[0], rows, visiting)?.toIntOrNull() ?: return "#VALUE!"
+                    val trials = resolveArgument(args[1], rows, visiting)?.toIntOrNull() ?: return "#VALUE!"
+                    val probability = resolveArgument(args[2], rows, visiting)?.toDoubleOrNull() ?: return "#VALUE!"
+                    val cumulative = boolArg(3) ?: return "#VALUE!"
+                    if (trials < 0 || successes < 0 || successes > trials || probability !in 0.0..1.0) return "#NUM!"
+                    fun mass(k: Int): Double = combination(trials, k) * Math.pow(probability, k.toDouble()) * Math.pow(1.0 - probability, (trials - k).toDouble())
+                    return format(if (cumulative) (0..successes).sumOf(::mass) else mass(successes))
+                }
+                "POISSON.DIST" -> {
+                    if (args.size != 3) return "#VALUE!"
+                    val x = resolveArgument(args[0], rows, visiting)?.toIntOrNull() ?: return "#VALUE!"
+                    val mean = resolveArgument(args[1], rows, visiting)?.toDoubleOrNull() ?: return "#VALUE!"
+                    val cumulative = boolArg(2) ?: return "#VALUE!"
+                    if (x < 0 || mean < 0.0) return "#NUM!"
+                    fun mass(k: Int): Double {
+                        var factorial = 1.0
+                        for (n in 2..k) factorial *= n
+                        return Math.exp(-mean) * Math.pow(mean, k.toDouble()) / factorial
+                    }
+                    return format(if (cumulative) (0..x).sumOf(::mass) else mass(x))
+                }
+            }
+        }
         if (function in setOf("SLN", "SYD", "DB", "DDB")) {
             fun value(index: Int, default: Double? = null): Double? =
                 args.getOrNull(index)?.let { resolveArgument(it, rows, visiting)?.toDoubleOrNull() } ?: default
