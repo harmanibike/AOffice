@@ -67,4 +67,29 @@ class FormulaEngineTest {
     fun sumifsReturnsZeroWhenNothingMatches() {
         assertEquals("0", evaluate("=SUMIFS(C2:C5,A2:A5,\"Tidak ada\")"))
     }
+
+    @Test
+    fun medianAndModeCalculateCentralAndMostFrequentValues() {
+        assertEquals("25", evaluate("=MEDIAN(C2:C5)"))
+        val data = listOf(listOf("2"), listOf("3"), listOf("3"), listOf("8"), listOf("=MODE(A1:A4)"))
+        assertEquals("3", FormulaEngine.evaluateCell(data, 4, 0))
+    }
+
+    @Test
+    fun sampleAndPopulationStatisticsUseCorrectDenominators() {
+        assertEquals("125", evaluate("=VAR.P(C2:C5)"))
+        assertEquals("166.66666666666666", evaluate("=VAR.S(C2:C5)"))
+        assertEquals("12.909944487358056", evaluate("=STDEV.S(C2:C5)"))
+    }
+
+    @Test
+    fun commonMathFunctionsEvaluateAndRejectInvalidDomains() {
+        assertEquals("15", evaluate("=CEILING(12.1,5)"))
+        assertEquals("10", evaluate("=FLOOR(12.1,5)"))
+        assertEquals("3", evaluate("=LOG(1000)"))
+        assertEquals("2", evaluate("=LOG(8,2)"))
+        assertEquals("0", evaluate("=SIGN(0)"))
+        assertEquals("#NUM!", evaluate("=LN(-1)"))
+    }
+
 }
