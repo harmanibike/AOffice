@@ -252,4 +252,19 @@ class FormulaEngineTest {
         assertEquals("173.55371900826447", evaluate("=NPV(0.1,100,100)"))
     }
 
+    @Test
+    fun rateIrrAndMirrFinancialFunctionsCalculateReturns() {
+        assertEquals(0.1, evaluate("=RATE(2,-576.1904761904761,1000)")!!.toDouble(), 1e-8)
+        assertEquals(0.1306623862918075, evaluate("=IRR(A2:A4)")!!.toDouble(), 1e-8)
+        val cashFlows = listOf(
+            listOf("Kas"),
+            listOf("-100"),
+            listOf("60"),
+            listOf("60"),
+            listOf("=MIRR(A2:A4,0.1,0.12)")
+        )
+        val expectedMirr = kotlin.math.sqrt(1.272) - 1.0
+        assertEquals(expectedMirr, FormulaEngine.evaluateCell(cashFlows, 4, 0)!!.toDouble(), 1e-8)
+    }
+
 }
