@@ -846,7 +846,15 @@ object FormulaEngine {
                 return value
             }
             val start = position
-            if (position < source.length && (source[position].isLetter() || source[position] == '
+            if (position < source.length && (source[position].isLetter() || source[position] == '$')) {
+                if (position < source.length && source[position] == '$') position++
+                while (position < source.length && source[position].isLetter()) position++
+                if (position < source.length && source[position] == '$') position++
+                while (position < source.length && source[position].isDigit()) position++
+                val reference = source.substring(start, position)
+                require(reference.any(Char::isDigit)) { "Referensi sel tidak valid" }
+                return resolveCell(reference)
+            }
             while (position < source.length &&
                 (source[position].isDigit() || source[position] == '.' || source[position] == ',')) position++
             require(position > start) { "Nilai angka diharapkan" }
