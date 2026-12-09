@@ -1932,13 +1932,19 @@ private fun SheetsScreen(
                     val row = indexed.value
                     Row {
                         val baseRowHeight = if (isTabletLayout) 38 else 32
-                        val calculatedRowHeight = remember(row, customColumnWidths, baseCellWidth.value, baseRowHeight) {
-                            row.indices.maxOfOrNull { col ->
-                                val width = customColumnWidths[col] ?: baseCellWidth.value.toInt()
-                                val charsPerLine = (width / 7).coerceAtLeast(8)
-                                val lines = ((row.getOrNull(col).orEmpty().length + charsPerLine - 1) / charsPerLine)
-                                    .coerceAtLeast(1).coerceAtMost(10)
-                                (lines * 18 + 8).coerceAtLeast(baseRowHeight)
+                        // Hitung dari data yang benar-benar tersimpan, bukan baris tampilan
+                        // yang dipenuhi ribuan sel kosong untuk mempertahankan grid.
+                        val sourceRow = sourceRows.getOrNull(rowIndex).orEmpty()
+                        val calculatedRowHeight = remember(sourceRow, customColumnWidths, baseCellWidth.value, baseRowHeight) {
+                            sourceRow.indices.maxOfOrNull { col ->
+                                val cellText = sourceRow.getOrNull(col).orEmpty()
+                                if (cellText.isEmpty()) baseRowHeight else {
+                                    val width = customColumnWidths[col] ?: baseCellWidth.value.toInt()
+                                    val charsPerLine = (width / 7).coerceAtLeast(8)
+                                    val lines = ((cellText.length + charsPerLine - 1) / charsPerLine)
+                                        .coerceAtLeast(1).coerceAtMost(10)
+                                    (lines * 18 + 8).coerceAtLeast(baseRowHeight)
+                                }
                             } ?: baseRowHeight
                         }
                         val sharedRowHeight = (customRowHeights[rowIndex] ?: calculatedRowHeight).coerceIn(28, 180).dp * sheetZoom
