@@ -311,8 +311,8 @@ object FormulaEngine {
                 }
                 "EXACT" -> {
                     if (args.size != 2) return "#VALUE!"
-                    resolveArgument(args[0], rows, visiting).orEmpty() == resolveArgument(args[1], rows, visiting).orEmpty()
-                }.toString().uppercase()
+                    if (resolveArgument(args[0], rows, visiting).orEmpty() == resolveArgument(args[1], rows, visiting).orEmpty()) "TRUE" else "FALSE"
+                }
                 "PROPER" -> {
                     if (args.size != 1) return "#VALUE!"
                     val value = resolveArgument(args[0], rows, visiting).orEmpty()
