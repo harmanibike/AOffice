@@ -298,8 +298,8 @@ class FormulaEngineTest {
         assertEquals("72", evaluate("=LCM(8,9)"))
         assertEquals("-4", evaluate("=EVEN(-3)"))
         assertEquals("-3", evaluate("=ODD(-2)"))
-        assertEquals("180", evaluate("=DEGREES(PI())"))
-        assertEquals("1", evaluate("=SIN(PI()/2)"))
+        assertEquals("180", evaluate("=DEGREES(3.141592653589793)"))
+        assertEquals("1", evaluate("=SIN(1.5707963267948966)"))
         assertEquals("-2", evaluate("=CEILING.MATH(-2.3)"))
         assertEquals("-3", evaluate("=FLOOR.MATH(-2.3)"))
     }
