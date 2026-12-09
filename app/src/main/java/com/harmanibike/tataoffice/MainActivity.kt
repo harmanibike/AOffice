@@ -1206,8 +1206,30 @@ private fun SheetsScreen(
     var cellEditDraft by remember(selectedAddress, selectedValue) { mutableStateOf(selectedValue) }
     val selectedFormat = gridFormats[selectedAddress] ?: "Umum"
 
-    val selectedResult = remember(gridRows, selectedRow, selectedColumn) {
-        FormulaEngine.evaluateCell(gridRows, selectedRow, selectedColumn)
+    // Dynamic-array formulas spill into adjacent empty cells, while preserving existing cell content.
+    val dynamicArrayCells = remember(gridRows) {
+        buildMap<Pair<Int, Int>, String> {
+            gridRows.forEachIndexed { formulaRow, cells ->
+                cells.forEachIndexed { formulaColumn, raw ->
+                    if (raw.trimStart().startsWith("=")) {
+                        val array = FormulaEngine.evaluateArrayFormula(raw, gridRows) ?: return@forEachIndexed
+                        array.forEachIndexed { offsetRow, resultRow ->
+                            resultRow.forEachIndexed { offsetColumn, result ->
+                                val targetRow = formulaRow + offsetRow
+                                val targetColumn = formulaColumn + offsetColumn
+                                val isAnchor = offsetRow == 0 && offsetColumn == 0
+                                val targetIsEmpty = gridRows.getOrNull(targetRow)?.getOrNull(targetColumn).isNullOrBlank()
+                                if (isAnchor || targetIsEmpty) put(targetRow to targetColumn, result)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    val selectedResult = remember(gridRows, selectedRow, selectedColumn, dynamicArrayCells) {
+        dynamicArrayCells[selectedRow to selectedColumn]
+            ?: FormulaEngine.evaluateCell(gridRows, selectedRow, selectedColumn)
     }
     val displayedResult = formatSheetDisplay(selectedResult, gridFormats[selectedAddress] ?: "Umum")
     val horizontalGrid = rememberScrollState()
@@ -1995,6 +2017,7 @@ private fun SheetsScreen(
                             val span = merge ?: (columnIndex..columnIndex)
                             val cellColumnIndex = columnIndex
                             val value = row.getOrNull(cellColumnIndex).orEmpty()
+                            val displayCellValue = dynamicArrayCells[rowIndex to cellColumnIndex] ?: value
                             val isSelected = selectedRow == rowIndex && selectedColumn == columnIndex
                             val rowHeight = sharedRowHeight
                             val mergedWidth = columnWidthPrefix[span.last + 1] - columnWidthPrefix[span.first]
@@ -2037,8 +2060,8 @@ private fun SheetsScreen(
                                 }
                                 // Sel dasar hanya untuk tampilan/pemilihan teks; pengeditan dilakukan
                                 // melalui bilah rumus. Hindari coroutine debounce pada setiap sel.
-                                var cellEditorValue by remember(rowIndex, cellColumnIndex, value) {
-                                    mutableStateOf(TextFieldValue(value, TextRange(value.length)))
+                                var cellEditorValue by remember(rowIndex, cellColumnIndex, displayCellValue) {
+                                    mutableStateOf(TextFieldValue(displayCellValue, TextRange(displayCellValue.length)))
                                 }
                                 BasicTextField(
                                     value = cellEditorValue,
