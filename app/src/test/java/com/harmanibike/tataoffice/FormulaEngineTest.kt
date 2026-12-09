@@ -92,4 +92,18 @@ class FormulaEngineTest {
         assertEquals("#NUM!", evaluate("=LN(-1)"))
     }
 
+    @Test
+    fun dateValueConvertsIsoDateToExcelSerial() {
+        assertEquals("45292", evaluate("=DATEVALUE(\\"2024-01-01\\")"))
+    }
+
+    @Test
+    fun timeFunctionsExtractAndNormalizeClockValues() {
+        assertEquals("13", evaluate("=HOUR(TIME(13,30,15))"))
+        assertEquals("30", evaluate("=MINUTE(TIME(13,30,15))"))
+        assertEquals("15", evaluate("=SECOND(TIMEVALUE(\\"13:30:15\\"))"))
+        assertEquals("1", evaluate("=HOUR(TIME(25,0,0))"))
+        assertEquals("#NUM!", evaluate("=TIME(-1,0,0)"))
+    }
+
 }
