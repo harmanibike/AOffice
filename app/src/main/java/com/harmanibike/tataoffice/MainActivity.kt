@@ -109,6 +109,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.text.NumberFormat
 import java.util.Locale
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
@@ -2313,7 +2314,7 @@ private fun SheetsScreen(
                         var horizontalDrag = 0f
                         detectDragGestures(
                             onDragEnd = {
-                                val steps = (horizontalDrag / 90f).let { kotlin.math.roundToInt(it) }
+                                val steps = (horizontalDrag / 90f).roundToInt()
                                 if (steps != 0) {
                                     moveSheetToIndex(index, (index + steps).coerceIn(0, tabs.lastIndex))
                                 }
