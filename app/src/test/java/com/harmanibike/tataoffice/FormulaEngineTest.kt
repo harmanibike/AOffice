@@ -168,4 +168,18 @@ class FormulaEngineTest {
         assertEquals("#VALUE!", evaluate("=LOOKUP(25,C2:C5,A2:A4)"))
     }
 
+    @Test
+    fun textJoinConcatAndTextCleanupFunctionsWork() {
+        assertEquals("A-B-C", evaluate("=TEXTJOIN(\"-\",TRUE,A2:A5)"))
+        assertEquals("ATimurBTimurABaratATimur", evaluate("=CONCAT(A2:B5)"))
+        assertEquals("Hello World", evaluate("=PROPER(\"hELLO wORLD\")"))
+        assertEquals("hahaha", evaluate("=REPT(\"ha\",3)"))
+        assertEquals("ABC", evaluate("=CLEAN(\"A\\u0001B\\u0007C\")"))
+        assertEquals("TRUE", evaluate("=EXACT(\"Office\",\"Office\")"))
+        assertEquals("FALSE", evaluate("=EXACT(\"Office\",\"office\")"))
+        assertEquals("65", evaluate("=CODE(\"A\")"))
+        assertEquals("A", evaluate("=CHAR(65)"))
+    }
+
+
 }
