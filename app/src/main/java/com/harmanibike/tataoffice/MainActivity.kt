@@ -2021,19 +2021,10 @@ private fun SheetsScreen(
                                         })
                                     }
                                 }
-                                var cellEditorValue by remember(rowIndex, cellColumnIndex) {
+                                // Sel dasar hanya untuk tampilan/pemilihan teks; pengeditan dilakukan
+                                // melalui bilah rumus. Hindari coroutine debounce pada setiap sel.
+                                var cellEditorValue by remember(rowIndex, cellColumnIndex, value) {
                                     mutableStateOf(TextFieldValue(value, TextRange(value.length)))
-                                }
-                                LaunchedEffect(value) {
-                                    if (cellEditorValue.text != value) {
-                                        cellEditorValue = TextFieldValue(value, TextRange(value.length))
-                                    }
-                                }
-                                LaunchedEffect(cellEditorValue.text, rowIndex, cellColumnIndex) {
-                                    delay(350)
-                                    if (cellEditorValue.text != value) {
-                                        updateCell(rowIndex, cellColumnIndex, cellEditorValue.text)
-                                    }
                                 }
                                 BasicTextField(
                                     value = cellEditorValue,
