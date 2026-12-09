@@ -205,9 +205,9 @@ fun SlidesStudioScreen(slides: List<OfficeSlide>, onSlidesChange: (List<OfficeSl
                 Surface(color = Color.White, shape = RoundedCornerShape(7.dp), border = BorderStroke(1.dp, Color(0xFFE1E4E8))) {
                     Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         OutlinedTextField(value = current.title, onValueChange = { v -> onSlidesChange(slides.mapIndexed { i, s -> if (i == selected) s.copy(title = v) else s }) },
-                            modifier = Modifier.fillMaxWidth(), label = { Text("Judul slide") }, singleLine = true)
+                            modifier = Modifier.fillMaxWidth().physicalKeyboardAware(), label = { Text("Judul slide — ketuk untuk mengedit") }, singleLine = true)
                         OutlinedTextField(value = current.body, onValueChange = { v -> onSlidesChange(slides.mapIndexed { i, s -> if (i == selected) s.copy(body = v) else s }) },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp, max = if (wideWorkspace) 130.dp else 90.dp), label = { Text("Isi slide") })
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp, max = if (wideWorkspace) 130.dp else 90.dp).physicalKeyboardAware(), label = { Text("Isi slide — ketuk untuk mengedit") })
                     }
                 }
             }
