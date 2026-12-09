@@ -784,6 +784,71 @@ object FormulaEngine {
                 else -> "#VALUE!"
             }
         }
+        if (function in setOf("RATE", "IRR", "MIRR")) {
+            fun rangeNumbers(argument: String): List<Double> {
+                val cells = parseRange(argument) ?: return listOfNotNull(resolveArgument(argument, rows, visiting)?.toDoubleOrNull())
+                return cells.mapNotNull { (r, col) -> evaluateCell(rows, r, col, visiting)?.toDoubleOrNull() }
+            }
+            fun argNumber(index: Int, default: Double? = null): Double? =
+                args.getOrNull(index)?.let { resolveArgument(it, rows, visiting)?.toDoubleOrNull() } ?: default
+            fun solveRoot(functionValue: (Double) -> Double, initial: Double): Double? {
+                var x = initial.coerceIn(-0.9, 5.0)
+                repeat(100) {
+                    val y = functionValue(x)
+                    if (!y.isFinite()) return null
+                    if (kotlin.math.abs(y) < 1e-10) return x
+                    val h = 1e-6 * (kotlin.math.abs(x) + 1.0)
+                    val derivative = (functionValue(x + h) - functionValue(x - h)) / (2.0 * h)
+                    if (!derivative.isFinite() || kotlin.math.abs(derivative) < 1e-14) return null
+                    val next = x - y / derivative
+                    if (!next.isFinite() || next <= -1.0 || next > 1e6) return null
+                    if (kotlin.math.abs(next - x) < 1e-12) return next
+                    x = next
+                }
+                return null
+            }
+            if (function == "RATE") {
+                if (args.size !in 3..6) return "#VALUE!"
+                val n = argNumber(0) ?: return "#VALUE!"
+                val pmt = argNumber(1) ?: return "#VALUE!"
+                val pv = argNumber(2) ?: return "#VALUE!"
+                val fv = argNumber(3, 0.0) ?: return "#VALUE!"
+                val type = argNumber(4, 0.0) ?: return "#VALUE!"
+                val guess = argNumber(5, 0.1) ?: return "#VALUE!"
+                if (n <= 0.0 || type !in 0.0..1.0) return "#NUM!"
+                val root = solveRoot({ rate ->
+                    if (kotlin.math.abs(rate) < 1e-10) pv + pmt * n + fv
+                    else pv * Math.pow(1.0 + rate, n) +
+                        pmt * (1.0 + rate * type) * (Math.pow(1.0 + rate, n) - 1.0) / rate + fv
+                }, guess) ?: return "#NUM!"
+                return format(root)
+            }
+            if (function == "IRR") {
+                if (args.size !in 1..2) return "#VALUE!"
+                val flows = rangeNumbers(args[0])
+                if (flows.size < 2 || flows.none { it < 0.0 } || flows.none { it > 0.0 }) return "#NUM!"
+                val guess = argNumber(1, 0.1) ?: return "#VALUE!"
+                val root = solveRoot({ rate ->
+                    flows.mapIndexed { index, value -> value / Math.pow(1.0 + rate, index.toDouble()) }.sum()
+                }, guess) ?: return "#NUM!"
+                return format(root)
+            }
+            if (args.size != 3) return "#VALUE!"
+            val flows = rangeNumbers(args[0])
+            val financeRate = argNumber(1) ?: return "#VALUE!"
+            val reinvestRate = argNumber(2) ?: return "#VALUE!"
+            if (flows.size < 2 || financeRate <= -1.0 || reinvestRate <= -1.0 ||
+                flows.none { it < 0.0 } || flows.none { it > 0.0 }) return "#NUM!"
+            val last = flows.lastIndex
+            val negativePv = flows.mapIndexed { index, value ->
+                if (value < 0.0) value / Math.pow(1.0 + financeRate, index.toDouble()) else 0.0
+            }.sum()
+            val positiveFv = flows.mapIndexed { index, value ->
+                if (value > 0.0) value * Math.pow(1.0 + reinvestRate, (last - index).toDouble()) else 0.0
+            }.sum()
+            if (negativePv == 0.0) return "#DIV/0!"
+            return format(Math.pow(positiveFv / -negativePv, 1.0 / last) - 1.0)
+        }
         if (function in setOf("PMT", "PV", "FV", "NPER", "NPV")) {
             fun numberAt(index: Int, default: Double? = null): Double? =
                 args.getOrNull(index)?.let { resolveArgument(it, rows, visiting)?.toDoubleOrNull() } ?: default
