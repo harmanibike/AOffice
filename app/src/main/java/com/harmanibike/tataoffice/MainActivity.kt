@@ -1172,12 +1172,15 @@ private fun SheetsScreen(
     val sourceRows = active.rows
     val rowCount = maxOf(100, sourceRows.size).coerceAtMost(SHEET_MAX_ROWS)
     val columnCount = maxOf(12, sourceRows.maxOfOrNull { it.size } ?: 1).coerceAtMost(SHEET_MAX_COLUMNS)
-    val gridRows = object : AbstractList<List<String>>() {
-        override val size: Int = rowCount
-        override fun get(index: Int): List<String> {
-            if (index !in 0 until size) throw IndexOutOfBoundsException("Row $index outside 0 until $size")
-            val row = sourceRows.getOrNull(index).orEmpty().take(SHEET_MAX_COLUMNS)
-            return if (row.size >= columnCount) row else row + List(columnCount - row.size) { "" }
+    // Stabilkan instance grid agar perhitungan turunan tidak diulang pada setiap recomposition.
+    val gridRows = remember(sourceRows, rowCount, columnCount) {
+        object : AbstractList<List<String>>() {
+            override val size: Int = rowCount
+            override fun get(index: Int): List<String> {
+                if (index !in 0 until size) throw IndexOutOfBoundsException("Row $index outside 0 until $size")
+                val row = sourceRows.getOrNull(index).orEmpty().take(SHEET_MAX_COLUMNS)
+                return if (row.size >= columnCount) row else row + List(columnCount - row.size) { "" }
+            }
         }
     }
     val gridFormats = active.formats
@@ -1220,7 +1223,7 @@ private fun SheetsScreen(
     val selectedFormat = gridFormats[selectedAddress] ?: "Umum"
 
     // Dynamic-array formulas spill into adjacent empty cells, while preserving existing cell content.
-    val dynamicArrayCells = remember(gridRows) {
+    val dynamicArrayCells = remember(sourceRows, rowCount, columnCount) {
         buildMap<Pair<Int, Int>, String> {
             gridRows.forEachIndexed { formulaRow, cells ->
                 cells.forEachIndexed { formulaColumn, raw ->
