@@ -3,6 +3,7 @@ package com.harmanibike.tataoffice
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.graphics.Color
@@ -15,6 +16,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import android.view.MotionEvent
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -65,94 +76,153 @@ object PptxCodec {
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun SlidesStudioScreen(slides: List<OfficeSlide>, onSlidesChange: (List<OfficeSlide>) -> Unit, onExport: (SlideTheme) -> Unit, onBack: () -> Unit) {
+fun SlidesStudioScreen(slides: List<OfficeSlide>, onSlidesChange: (List<OfficeSlide>) -> Unit, onExport: (SlideTheme) -> Unit, onPrint: () -> Unit, onBack: () -> Unit) {
     var selected by remember { mutableIntStateOf(0) }
     var ribbonTab by remember { mutableStateOf("Home") }
     var selectedTheme by remember { mutableStateOf(slideThemes.first()) }
     val current = slides.getOrNull(selected) ?: OfficeSlide("Presentasi Baru", "")
     val screenWidthDp = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
-    val wideWorkspace = screenWidthDp >= 840
-    Column(Modifier.fillMaxSize().background(Color(0xFFF4F6F8))
-        .padding(horizontal = if (wideWorkspace) 28.dp else if (screenWidthDp <= 360) 8.dp else 14.dp,
-            vertical = if (wideWorkspace) 18.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            OutlinedButton(onClick = onBack) { Text("Kembali") }
-            Text("AOffice Slides", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Button(onClick = { onExport(selectedTheme) }) { Text("PPTX") }
-        }
-        OfficeRibbon(
-            tabs = listOf("File", "Home", "Insert", "Design", "Transitions", "Slide Show", "Review", "View"),
-            selected = ribbonTab,
-            onSelect = { ribbonTab = it },
-            commands = when (ribbonTab) {
-                "File" -> listOf("Presentasi baru", "Buka", "Simpan PPTX")
-                "Insert" -> listOf("Slide baru", "Kotak teks", "Gambar", "Bentuk", "Tabel")
-                "Design" -> listOf("Tema", "Warna", "Latar belakang", "Ukuran slide 16:9")
-                "Transitions" -> listOf("Transisi", "Durasi", "Terapkan ke semua")
-                "Slide Show" -> listOf("Mulai dari awal", "Slide aktif", "Presenter view")
-                "Review" -> listOf("Periksa teks", "Catatan")
-                "View" -> listOf("Normal", "Pengurut slide", "Zoom")
-                else -> listOf("Slide baru", "Judul", "Isi", "Duplikat", "Hapus")
+    val wideWorkspace = screenWidthDp >= 700
+    val accent = Color(0xFFD65A31)
+    Column(Modifier.fillMaxSize().focusable().onPreviewKeyEvent { event ->
+        if (event.type == KeyEventType.KeyDown && event.isCtrlPressed) {
+            when (event.key) {
+                Key.P -> { onPrint(); true }
+                Key.S -> { onExport(selectedTheme); true }
+                Key.M -> { onSlidesChange(slides + OfficeSlide("Slide ${slides.size + 1}", "")); selected = slides.size; true }
+                Key.D -> {
+                    val currentSlide = slides.getOrNull(selected)
+                    if (currentSlide != null) {
+                        onSlidesChange(slides.toMutableList().apply { add(selected + 1, currentSlide.copy(title = currentSlide.title + " (Salinan)")) })
+                        selected++
+                    }
+                    true
+                }
+                else -> false
             }
-        )
-        Card(
-            Modifier.fillMaxWidth(if (wideWorkspace) 0.92f else 1f),
-            shape = RoundedCornerShape(8.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFDADCE0)),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-        ) {
-            Column(Modifier.fillMaxWidth().background(Color.White).padding(if (wideWorkspace) 20.dp else 12.dp)) {
-                Text("Pratinjau slide ${selected + 1}", fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(8.dp))
-                Surface(Modifier.fillMaxWidth().aspectRatio(16f / 9f), color = Color(android.graphics.Color.parseColor("#${selectedTheme.background}")), shape = RoundedCornerShape(10.dp)) {
-                    Column(Modifier.fillMaxSize().background(Color(android.graphics.Color.parseColor("#${selectedTheme.panel}")), RoundedCornerShape(10.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(current.title.ifBlank { "Judul slide" }, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color(android.graphics.Color.parseColor("#${selectedTheme.title}")))
-                        Text(current.body.ifBlank { "Isi presentasi..." }, fontSize = 15.sp, color = if (selectedTheme.name == "Dark") Color.White else Color.DarkGray)
+        } else if (event.type == KeyEventType.KeyDown && event.key == Key.PageDown) {
+            selected = (selected + 1).coerceAtMost(slides.lastIndex); true
+        } else if (event.type == KeyEventType.KeyDown && event.key == Key.PageUp) {
+            selected = (selected - 1).coerceAtLeast(0); true
+        } else false
+    }.background(Color(0xFFF3F4F6))
+        .padding(horizontal = if (wideWorkspace) 20.dp else 8.dp, vertical = if (wideWorkspace) 12.dp else 6.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Surface(color = Color.White, shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, Color(0xFFE1E4E8))) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text("‹", Modifier.clickable { onBack() }.padding(horizontal = 5.dp), color = Color(0xFF444746), fontSize = 25.sp)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text("PowerPoint", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Color(0xFF333333))
+                    Text("Presentasi ${slides.size} slide", fontSize = 10.sp, color = Color(0xFF777777), maxLines = 1)
+                }
+                TextButton(onClick = { onExport(selectedTheme) }) { Text("Simpan PPTX", color = accent, fontSize = 12.sp) }
+            }
+        }
+        OfficeRibbon(tabs = listOf("Home", "Insert", "Design", "View"), selected = ribbonTab, onSelect = { ribbonTab = it },
+            commands = when (ribbonTab) {
+                "Insert" -> listOf("+ Slide", "Duplikat", "Hapus")
+                "Design" -> listOf("Tema", "Latar slide", "Format 16:9")
+                "View" -> listOf("Normal", "Daftar slide", "Zoom")
+                else -> listOf("Judul", "Isi", "Sebelumnya", "Berikutnya")
+            })
+        if (ribbonTab == "Design") {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                slideThemes.forEach { theme ->
+                    if (selectedTheme.name == theme.name) Button(onClick = { selectedTheme = theme }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)) { Text(theme.name, fontSize = 11.sp) }
+                    else OutlinedButton(onClick = { selectedTheme = theme }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)) { Text(theme.name, fontSize = 11.sp) }
+                }
+            }
+        }
+        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (wideWorkspace) {
+                Surface(Modifier.width(112.dp).fillMaxHeight(), color = Color.White, shape = RoundedCornerShape(7.dp),
+                    border = BorderStroke(1.dp, Color(0xFFE1E4E8))) {
+                    LazyColumn(Modifier.padding(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        itemsIndexed(slides) { i, slide ->
+                            var showSlideContextMenu by remember(i) { mutableStateOf(false) }
+                            Surface(Modifier.fillMaxWidth()
+                                .clickable { selected = i }
+                                .pointerInteropFilter { event ->
+                                    if (event.action == MotionEvent.ACTION_DOWN &&
+                                        event.buttonState and MotionEvent.BUTTON_SECONDARY != 0) {
+                                        selected = i
+                                        showSlideContextMenu = true
+                                        true
+                                    } else false
+                                },
+                                color = if (i == selected) Color(0xFFFFE9E1) else Color(0xFFF7F7F7),
+                                shape = RoundedCornerShape(5.dp), border = BorderStroke(0.5.dp, if (i == selected) accent else Color(0xFFE2E2E2))) {
+                                Column(Modifier.padding(5.dp)) {
+                                    Text("${i + 1}", fontSize = 9.sp, color = Color.Gray)
+                                    Text(slide.title.ifBlank { "Slide ${i + 1}" }, fontSize = 10.sp, maxLines = 2)
+                                    DropdownMenu(expanded = showSlideContextMenu, onDismissRequest = { showSlideContextMenu = false }) {
+                                        DropdownMenuItem(text = { Text("Duplikat slide") }, onClick = {
+                                            onSlidesChange(slides.toMutableList().apply { add(i + 1, slide.copy(title = slide.title + " (Salinan)")) })
+                                            selected = i + 1
+                                            showSlideContextMenu = false
+                                        })
+                                        DropdownMenuItem(text = { Text("Pindahkan ke atas") }, enabled = i > 0, onClick = {
+                                            onSlidesChange(slides.toMutableList().apply { add(i - 1, removeAt(i)) })
+                                            selected = i - 1
+                                            showSlideContextMenu = false
+                                        })
+                                        DropdownMenuItem(text = { Text("Pindahkan ke bawah") }, enabled = i < slides.lastIndex, onClick = {
+                                            onSlidesChange(slides.toMutableList().apply { add(i + 1, removeAt(i)) })
+                                            selected = i + 1
+                                            showSlideContextMenu = false
+                                        })
+                                        DropdownMenuItem(text = { Text("Hapus slide") }, enabled = slides.size > 1, onClick = {
+                                            onSlidesChange(slides.filterIndexed { index, _ -> index != i })
+                                            selected = (i - 1).coerceAtLeast(0)
+                                            showSlideContextMenu = false
+                                        })
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Surface(Modifier.fillMaxWidth().weight(1f), color = Color(0xFFE7E9EC), shape = RoundedCornerShape(7.dp)) {
+                    BoxWithConstraints {
+                        Surface(Modifier.fillMaxWidth().padding(if (wideWorkspace) 16.dp else 7.dp).aspectRatio(16f / 9f)
+                            .align(androidx.compose.ui.Alignment.Center),
+                            color = Color(android.graphics.Color.parseColor("#${selectedTheme.background}")), shape = RoundedCornerShape(2.dp), shadowElevation = 2.dp) {
+                            Column(Modifier.fillMaxSize().background(Color(android.graphics.Color.parseColor("#${selectedTheme.panel}")))
+                                .padding(if (wideWorkspace) 22.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(current.title.ifBlank { "Judul slide" }, fontSize = if (wideWorkspace) 25.sp else 17.sp,
+                                    fontWeight = FontWeight.Bold, color = Color(android.graphics.Color.parseColor("#${selectedTheme.title}")))
+                                Text(current.body.ifBlank { "Mulai tulis isi presentasi..." }, fontSize = if (wideWorkspace) 15.sp else 11.sp,
+                                    color = if (selectedTheme.name == "Dark") Color.White else Color(0xFF424242))
+                            }
+                        }
+                    }
+                }
+                Surface(color = Color.White, shape = RoundedCornerShape(7.dp), border = BorderStroke(1.dp, Color(0xFFE1E4E8))) {
+                    Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedTextField(value = current.title, onValueChange = { v -> onSlidesChange(slides.mapIndexed { i, s -> if (i == selected) s.copy(title = v) else s }) },
+                            modifier = Modifier.fillMaxWidth().physicalKeyboardAware(), label = { Text("Judul slide — ketuk untuk mengedit") }, singleLine = true)
+                        OutlinedTextField(value = current.body, onValueChange = { v -> onSlidesChange(slides.mapIndexed { i, s -> if (i == selected) s.copy(body = v) else s }) },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp, max = if (wideWorkspace) 130.dp else 90.dp).physicalKeyboardAware(), label = { Text("Isi slide — ketuk untuk mengedit") })
                     }
                 }
             }
         }
-        Text("Tema presentasi", fontWeight = FontWeight.SemiBold)
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            slideThemes.forEach { theme ->
-                OutlinedButton(onClick = { selectedTheme = theme }, enabled = selectedTheme.name != theme.name) { Text(theme.name) }
-            }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            OutlinedButton(onClick = { selected = (selected - 1).coerceAtLeast(0) }, enabled = selected > 0,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)) { Text("‹", fontSize = 15.sp) }
+            Text("Slide ${selected + 1} / ${slides.size}", Modifier.weight(1f), fontSize = 11.sp, color = Color(0xFF555555))
+            OutlinedButton(onClick = { onSlidesChange(slides.toMutableList().apply { add(selected + 1, current.copy(title = current.title + " (Salinan)")) }); selected++ },
+                contentPadding = PaddingValues(horizontal = 9.dp, vertical = 5.dp)) { Text("Duplikat", fontSize = 10.sp) }
+            OutlinedButton(onClick = { if (slides.size > 1) { onSlidesChange(slides.filterIndexed { i, _ -> i != selected }); selected = (selected - 1).coerceAtLeast(0) } },
+                enabled = slides.size > 1, contentPadding = PaddingValues(horizontal = 9.dp, vertical = 5.dp)) { Text("Hapus", fontSize = 10.sp) }
+            Button(onClick = { onSlidesChange(slides + OfficeSlide("Slide ${slides.size + 1}", "")); selected = slides.size },
+                contentPadding = PaddingValues(horizontal = 11.dp, vertical = 5.dp)) { Text("+ Slide", fontSize = 10.sp) }
         }
-        OutlinedTextField(value = current.title, onValueChange = { v -> onSlidesChange(slides.mapIndexed { i, s -> if (i == selected) s.copy(title = v) else s }) }, modifier = Modifier.fillMaxWidth(), label = { Text("Judul slide") }, singleLine = true)
-        OutlinedTextField(value = current.body, onValueChange = { v -> onSlidesChange(slides.mapIndexed { i, s -> if (i == selected) s.copy(body = v) else s }) }, modifier = Modifier.weight(1f).fillMaxWidth(), label = { Text("Isi slide (satu baris per poin)") })
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            OutlinedButton(onClick = { selected = (selected - 1).coerceAtLeast(0) }, enabled = selected > 0) { Text("‹") }
-            Text("Slide ${selected + 1} / ${slides.size}", modifier = Modifier.padding(top = 12.dp))
-            OutlinedButton(onClick = { selected = (selected + 1).coerceAtMost(slides.lastIndex) }, enabled = selected < slides.lastIndex) { Text("›") }
-            OutlinedButton(onClick = {
-                if (selected > 0) {
-                    val moved = slides.toMutableList()
-                    val item = moved.removeAt(selected)
-                    moved.add(selected - 1, item)
-                    onSlidesChange(moved)
-                    selected--
-                }
-            }, enabled = selected > 0) { Text("↑") }
-            OutlinedButton(onClick = {
-                if (selected < slides.lastIndex) {
-                    val moved = slides.toMutableList()
-                    val item = moved.removeAt(selected)
-                    moved.add(selected + 1, item)
-                    onSlidesChange(moved)
-                    selected++
-                }
-            }, enabled = selected < slides.lastIndex) { Text("↓") }
-            Spacer(Modifier.weight(1f))
-            OutlinedButton(onClick = { if (slides.size > 1) { onSlidesChange(slides.filterIndexed { i, _ -> i != selected }); selected = (selected - 1).coerceAtLeast(0) } }, enabled = slides.size > 1) { Text("Hapus") }
-            Button(onClick = { onSlidesChange(slides + OfficeSlide("Slide ${slides.size + 1}", "")); selected = slides.size }) { Text("+ Slide") }
-        }
-        LazyColumn(Modifier.height(74.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            itemsIndexed(slides) { i, s ->
-                Text("${i + 1}. ${s.title}", Modifier.fillMaxWidth().background(if (i == selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(5.dp)).clickable { selected = i }.padding(8.dp), fontSize = 12.sp)
-            }
-        }
-        Text("Ekspor menghasilkan PPTX dasar berisi judul dan poin teks. Gambar, animasi, dan tema lanjutan belum didukung.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Editor presentasi dasar • ekspor PPTX", fontSize = 10.sp, color = Color(0xFF777777))
     }
 }

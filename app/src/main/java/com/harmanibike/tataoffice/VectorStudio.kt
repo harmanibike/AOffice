@@ -1,6 +1,9 @@
 package com.harmanibike.tataoffice
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -46,9 +49,7 @@ data class VectorItem(
 )
 
 object CdrStudioCodec {
-    fun newDocument(): MutableList<VectorItem> = mutableListOf(
-        VectorItem(VectorKind.RECT, 70f, 70f, 210f, 120f, "#2563EB")
-    )
+    fun newDocument(): MutableList<VectorItem> = mutableListOf()
 
     fun toSvg(items: List<VectorItem>): String {
         val body = items.joinToString("\n") { item ->
@@ -112,9 +113,77 @@ fun VectorStudioScreen(
             OutlinedButton(onClick = onBack) { Text("Kembali") }
             Button(onClick = { onSaveSvg(CdrStudioCodec.toSvg(items)) }) { Text("Simpan SVG") }
         }
-        Text("Vector Studio", fontSize = 25.sp)
+        Text("Aksara Design", fontSize = 25.sp)
         Text("Editor vektor offline • SVG dapat dibuka di CorelDRAW", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Canvas(Modifier.fillMaxWidth().weight(1f).background(Color.White)) {
+        Canvas(
+            Modifier.fillMaxWidth().weight(1f).background(Color.White)
+                .pointerInput(items.size) {
+                    fun hitTest(px: Float, py: Float): Int {
+                        val sx = size.width / 800f
+                        val sy = size.height / 600f
+                        val x = px / sx
+                        val y = py / sy
+                        return items.indices.reversed().firstOrNull { index ->
+                            val item = items[index]
+                            when (item.kind) {
+                                VectorKind.RECT -> x >= item.x && x <= item.x + item.width &&
+                                    y >= item.y && y <= item.y + item.height
+                                VectorKind.CIRCLE -> {
+                                    val dx = x - item.x
+                                    val dy = y - item.y
+                                    dx * dx + dy * dy <= (item.width / 2f) * (item.width / 2f)
+                                }
+                                VectorKind.TEXT -> x >= item.x && x <= item.x + maxOf(70f, item.text.length * 16f) &&
+                                    y >= item.y - 32f && y <= item.y + 6f
+                            }
+                        } ?: -1
+                    }
+                    detectTapGestures { offset ->
+                        val hit = hitTest(offset.x, offset.y)
+                        if (hit >= 0) selected = hit
+                    }
+                }
+                .pointerInput(items.size) {
+                    fun hitTest(px: Float, py: Float): Int {
+                        val sx = size.width / 800f
+                        val sy = size.height / 600f
+                        val x = px / sx
+                        val y = py / sy
+                        return items.indices.reversed().firstOrNull { index ->
+                            val item = items[index]
+                            when (item.kind) {
+                                VectorKind.RECT -> x >= item.x && x <= item.x + item.width &&
+                                    y >= item.y && y <= item.y + item.height
+                                VectorKind.CIRCLE -> {
+                                    val dx = x - item.x
+                                    val dy = y - item.y
+                                    dx * dx + dy * dy <= (item.width / 2f) * (item.width / 2f)
+                                }
+                                VectorKind.TEXT -> x >= item.x && x <= item.x + maxOf(70f, item.text.length * 16f) &&
+                                    y >= item.y - 32f && y <= item.y + 6f
+                            }
+                        } ?: -1
+                    }
+                    detectDragGestures(
+                        onDragStart = { offset ->
+                            val hit = hitTest(offset.x, offset.y)
+                            if (hit >= 0) selected = hit
+                        },
+                        onDrag = { change, dragAmount ->
+                            change.consume()
+                            val item = items.getOrNull(selected)
+                            if (item != null) {
+                                val sx = size.width / 800f
+                                val sy = size.height / 600f
+                                items[selected] = item.copy(
+                                    x = (item.x + dragAmount.x / sx).coerceAtLeast(0f),
+                                    y = (item.y + dragAmount.y / sy).coerceAtLeast(0f)
+                                )
+                            }
+                        }
+                    )
+                }
+        ) {
             val sx = size.width / 800f
             val sy = size.height / 600f
             items.forEachIndexed { index, item ->
@@ -199,8 +268,8 @@ fun VectorStudioScreen(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onOpenSvg) { Text("Impor SVG") }
-            OutlinedButton(onClick = onOpenCdr) { Text("Buka CDR") }
+            OutlinedButton(onClick = onOpenCdr) { Text("Panduan CDR") }
         }
-        Text("Catatan: CDR asli belum dapat dibaca/ditulis langsung. Buka CDR di CorelDRAW lalu ekspor ke SVG untuk diedit di sini; hasil SVG dapat dibuka kembali di CorelDRAW.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Sentuh objek pada kanvas untuk memilih, lalu geser untuk memindahkan. CDR asli belum didukung; ekspor dari CorelDRAW sebagai SVG untuk mengeditnya di sini.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

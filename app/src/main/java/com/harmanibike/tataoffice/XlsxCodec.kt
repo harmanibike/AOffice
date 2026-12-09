@@ -7,19 +7,42 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 data class XlsxDocument(val rows: List<List<String>>, val formats: Map<String, String>, val columnWidths: Map<Int, Int> = emptyMap(), val rowHeights: Map<Int, Int> = emptyMap(), val mergedCells: List<String> = emptyList())
-data class XlsxSheet(val name: String, val rows: List<List<String>>, val formats: Map<String, String> = emptyMap(), val hidden: Boolean = false, val protected: Boolean = false, val tabColor: Long = 0xFF217346, val columnWidths: Map<Int, Int> = emptyMap(), val rowHeights: Map<Int, Int> = emptyMap(), val mergedCells: List<String> = emptyList())
+data class XlsxSheet(val name: String, val rows: List<List<String>>, val formats: Map<String, String> = emptyMap(), val hidden: Boolean = false, val protected: Boolean = false, val tabColor: Long = 0xFF217346, val columnWidths: Map<Int, Int> = emptyMap(), val rowHeights: Map<Int, Int> = emptyMap(), val mergedCells: List<String> = emptyList(), val chartMetadata: String = "")
 
 object XlsxCodec {
+    // Batas dekompresi melindungi RAM saat membuka arsip XLSX yang rusak atau sangat besar.
+    private const val MAX_ZIP_ENTRY_BYTES = 128L * 1024L * 1024L
+    private const val MAX_ZIP_TOTAL_BYTES = 256L * 1024L * 1024L
+
+    private fun readZipEntry(zip: ZipInputStream, remainingTotal: Long): ByteArray {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        var entryBytes = 0L
+        while (true) {
+            val count = zip.read(buffer)
+            if (count < 0) break
+            entryBytes += count
+            if (entryBytes > MAX_ZIP_ENTRY_BYTES || entryBytes > remainingTotal) {
+                error("Workbook terlalu besar untuk dibuka dengan aman. Coba gunakan file yang lebih kecil atau pecah data ke beberapa workbook.")
+            }
+            output.write(buffer, 0, count)
+        }
+        return output.toByteArray()
+    }
+
     fun read(bytes: ByteArray): List<List<String>> = readDocument(bytes).rows
 
     fun readDocument(bytes: ByteArray): XlsxDocument {
         val entries = mutableMapOf<String, String>()
         val required = setOf("xl/worksheets/sheet1.xml", "xl/sharedStrings.xml", "xl/styles.xml")
+        var totalInflated = 0L
         ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: break
                 if (!entry.isDirectory && entry.name in required) {
-                    entries[entry.name] = zip.readBytes().toString(Charsets.UTF_8)
+                    val content = readZipEntry(zip, MAX_ZIP_TOTAL_BYTES - totalInflated)
+                    totalInflated += content.size
+                    entries[entry.name] = content.toString(Charsets.UTF_8)
                 }
                 zip.closeEntry()
             }
@@ -33,8 +56,8 @@ object XlsxCodec {
         val styleMap = readStyles(stylesXml)
         val data = sortedMapOf<Int, MutableMap<Int, String>>()
         val formats = mutableMapOf<String, String>()
-        val rowRegex = Regex("<row\b[^>]*>(.*?)</row>", setOf(RegexOption.DOT_MATCHES_ALL))
-        val cellRegex = Regex("<c\b([^>]*)>(.*?)</c>", setOf(RegexOption.DOT_MATCHES_ALL))
+        val rowRegex = Regex("""<row\b[^>]*>(.*?)</row>""", setOf(RegexOption.DOT_MATCHES_ALL))
+        val cellRegex = Regex("""<c\b([^>]*)>(.*?)</c>""", setOf(RegexOption.DOT_MATCHES_ALL))
         val rowNumberRegex = Regex("""r="([0-9]+)"""")
         val cellReferenceRegex = Regex("""r="([A-Z]+)([0-9]+)"""")
         val typeRegex = Regex("""t="([^"]+)"""")
@@ -125,6 +148,7 @@ object XlsxCodec {
     fun readWorkbook(bytes: ByteArray): List<XlsxSheet> {
         // Ignore media, drawings, thumbnails and other ZIP parts not needed to populate the grid.
         val entries = mutableMapOf<String, ByteArray>()
+        var totalInflated = 0L
         ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: break
@@ -134,7 +158,11 @@ object XlsxCodec {
                     name == "xl/sharedStrings.xml" ||
                     name == "xl/styles.xml" ||
                     (name.startsWith("xl/worksheets/") && name.endsWith(".xml"))
-                if (!entry.isDirectory && needed) entries[name] = zip.readBytes()
+                if (!entry.isDirectory && needed) {
+                    val content = readZipEntry(zip, MAX_ZIP_TOTAL_BYTES - totalInflated)
+                    totalInflated += content.size
+                    entries[name] = content
+                }
                 zip.closeEntry()
             }
         }
@@ -159,6 +187,13 @@ object XlsxCodec {
             }
             id to normalized.joinToString("/")
         }
+        val chartMetadataBySheet = Regex("""<definedName\b[^>]*name="AksaraChart_([0-9]+)"[^>]*>(.*?)</definedName>""", setOf(RegexOption.DOT_MATCHES_ALL))
+            .findAll(workbook).mapNotNull { match ->
+                val index = match.groupValues[1].toIntOrNull()?.minus(1) ?: return@mapNotNull null
+                val encoded = match.groupValues[2].trim().removeSurrounding("\"")
+                val decoded = runCatching { java.util.Base64.getDecoder().decode(encoded).toString(Charsets.UTF_8) }.getOrNull()
+                if (decoded.isNullOrBlank()) null else index to decoded
+            }.toMap()
         val sheetMatches = Regex("""<sheet\b([^>]*)/?>""").findAll(workbook).toList()
         if (sheetMatches.isEmpty()) {
             val fallback = readDocument(bytes)
@@ -186,7 +221,8 @@ object XlsxCodec {
                 hidden = Regex("""state="(hidden|veryHidden)"""").containsMatchIn(attrs),
                 protected = Regex("""<sheetProtection\b""").containsMatchIn(sheetXml),
                 tabColor = Regex("""<tabColor\b[^>]*rgb="(?:FF)?([0-9A-Fa-f]{6})"""")
-                    .find(sheetXml)?.groupValues?.get(1)?.let { (0xFF000000L or it.toLong(16)) } ?: 0xFF217346
+                    .find(sheetXml)?.groupValues?.get(1)?.let { (0xFF000000L or it.toLong(16)) } ?: 0xFF217346,
+                chartMetadata = chartMetadataBySheet[index].orEmpty()
             )
         }
         if (result.isNotEmpty()) return result
@@ -244,7 +280,14 @@ object XlsxCodec {
             val sheetsXml = normalized.mapIndexed { index, sheet ->
                 """<sheet name="${escape(sheet.name)}" sheetId="${index + 1}" state="${if (sheet.hidden) "hidden" else "visible"}" r:id="rId${index + 1}"/>"""
             }.joinToString("")
-            add(zip, "xl/workbook.xml", """<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>$sheetsXml</sheets></workbook>""")
+            val chartDefinedNames = normalized.mapIndexedNotNull { index, sheet ->
+                if (sheet.chartMetadata.isBlank()) null else {
+                    val encoded = java.util.Base64.getEncoder().encodeToString(sheet.chartMetadata.toByteArray(Charsets.UTF_8))
+                    """<definedName name="AksaraChart_${index + 1}">"$encoded"</definedName>"""
+                }
+            }.joinToString("")
+            val definedNamesXml = if (chartDefinedNames.isEmpty()) "" else "<definedNames>$chartDefinedNames</definedNames>"
+            add(zip, "xl/workbook.xml", """<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>$sheetsXml</sheets>$definedNamesXml</workbook>""")
             val relationships = normalized.indices.joinToString("") { index ->
                 """<Relationship Id="rId${index + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${index + 1}.xml"/>"""
             } + """<Relationship Id="rId${normalized.size + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>"""
@@ -309,13 +352,23 @@ object XlsxCodec {
     }
 
     private fun readSharedStrings(xml: String): List<String> =
-        Regex("<si\b[^>]*>(.*?)</si>", setOf(RegexOption.DOT_MATCHES_ALL)).findAll(xml).map { m ->
+        Regex("""<si\b[^>]*>(.*?)</si>""", setOf(RegexOption.DOT_MATCHES_ALL)).findAll(xml).map { m ->
             Regex("<t[^>]*>(.*?)</t>", setOf(RegexOption.DOT_MATCHES_ALL)).findAll(m.groupValues[1]).joinToString("") { decode(it.groupValues[1]) }
         }.toList()
 
     private fun columnIndex(name: String): Int { var n = 0; name.forEach { n = n * 26 + (it - 'A' + 1) }; return n }
     private fun columnName(index: Int): String { var n = index; val out = StringBuilder(); while (n > 0) { val r = (n - 1) % 26; out.append(('A'.code + r).toChar()); n = (n - 1) / 26 }; return out.reverse().toString() }
-    private fun decode(s: String) = s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&")
+    private fun decode(s: String): String {
+        val numericDecoded = Regex("""&#(x[0-9A-Fa-f]+|[0-9]+);""").replace(s) { match ->
+            val token = match.groupValues[1]
+            val codePoint = if (token.startsWith("x", ignoreCase = true)) token.drop(1).toIntOrNull(16)
+                else token.toIntOrNull()
+            if (codePoint != null && Character.isValidCodePoint(codePoint)) String(Character.toChars(codePoint))
+            else match.value
+        }
+        return numericDecoded.replace("&lt;", "<").replace("&gt;", ">")
+            .replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&")
+    }
     private fun escape(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&apos;")
     private fun add(zip: ZipOutputStream, name: String, value: String) { zip.putNextEntry(ZipEntry(name)); zip.write(value.toByteArray(Charsets.UTF_8)); zip.closeEntry() }
 }
