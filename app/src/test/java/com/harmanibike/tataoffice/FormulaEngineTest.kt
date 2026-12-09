@@ -170,7 +170,7 @@ class FormulaEngineTest {
 
     @Test
     fun textJoinConcatAndTextCleanupFunctionsWork() {
-        assertEquals("A-B-C", evaluate("=TEXTJOIN(\"-\",TRUE,A2:A5)"))
+        assertEquals("A-B-A-A", evaluate("=TEXTJOIN(\"-\",TRUE,A2:A5)"))
         assertEquals("ATimurBTimurABaratATimur", evaluate("=CONCAT(A2:B5)"))
         assertEquals("Hello World", evaluate("=PROPER(\"hELLO wORLD\")"))
         assertEquals("hahaha", evaluate("=REPT(\"ha\",3)"))
