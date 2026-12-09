@@ -775,7 +775,7 @@ object FormulaEngine {
             val numbers = args.flatMap(::numericValues)
             if (numbers.isEmpty()) return "#NUM!"
             return when (function) {
-                "GEOMEAN" -> if (numbers.any { it <= 0.0 }) "#NUM!" else format(kotlin.math.exp(numbers.map(kotlin.math::ln).average()))
+                "GEOMEAN" -> if (numbers.any { it <= 0.0 }) "#NUM!" else format(kotlin.math.exp(numbers.map { kotlin.math.ln(it) }.average()))
                 "HARMEAN" -> if (numbers.any { it <= 0.0 }) "#NUM!" else format(numbers.size / numbers.sumOf { 1.0 / it })
                 "AVEDEV" -> {
                     val average = numbers.average()
