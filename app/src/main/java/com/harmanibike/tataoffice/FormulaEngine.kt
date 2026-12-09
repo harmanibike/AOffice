@@ -1126,7 +1126,13 @@ object FormulaEngine {
                 val significance = kotlin.math.abs(values.getOrElse(1) { 1.0 })
                 if (significance == 0.0) 0.0 else {
                     val quotient = kotlin.math.abs(number) / significance
-                    val rounded = if (function == "CEILING.MATH") kotlin.math.ceil(quotient) else kotlin.math.floor(quotient)
+                    val roundUp = function == "CEILING.MATH"
+                    val rounded = when {
+                        number < 0.0 && roundUp -> kotlin.math.floor(quotient)
+                        number < 0.0 && !roundUp -> kotlin.math.ceil(quotient)
+                        roundUp -> kotlin.math.ceil(quotient)
+                        else -> kotlin.math.floor(quotient)
+                    }
                     rounded * significance * if (number < 0.0) -1.0 else 1.0
                 }
             }
