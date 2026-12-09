@@ -244,4 +244,12 @@ class FormulaEngineTest {
     }
 
 
+    @Test
+    fun coreFinancialFunctionsUseExcelCashFlowConventions() {
+        assertEquals("-576.1904761904761", evaluate("=PMT(0.1,2,1000)"))
+        assertEquals("1000", evaluate("=PV(0.1,2,-576.1904761904761)"))
+        assertEquals("231", evaluate("=FV(0.1,2,-100)"))
+        assertEquals("173.55371900826447", evaluate("=NPV(0.1,100,100)"))
+    }
+
 }
