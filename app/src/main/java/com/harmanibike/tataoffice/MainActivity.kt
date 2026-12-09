@@ -2017,7 +2017,7 @@ private fun SheetsScreen(
                 }
             }
             LazyColumn(modifier = Modifier.weight(1f).horizontalScroll(horizontalGrid)) {
-                itemsIndexed(displayRows, key = { _, indexed -> indexed.index }) { _, indexed ->
+                itemsIndexed(displayRows, key = { _, indexed -> indexed.index }, contentType = { _, _ -> "worksheet-row" }) { _, indexed ->
                     val rowIndex = indexed.index
                     val row = indexed.value
                     Row {
