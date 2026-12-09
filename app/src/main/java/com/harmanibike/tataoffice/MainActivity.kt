@@ -1119,11 +1119,38 @@ private fun SheetsScreen(
         }
     }
     val gridFormats = active.formats
-    val displayRows = remember(gridRows, selectedColumn, filterText, filterEnabled) {
-        gridRows.withIndex().filter { indexed ->
-            !filterEnabled || indexed.index == 0 ||
-                indexed.value.getOrNull(selectedColumn).orEmpty().contains(filterText, ignoreCase = true)
+    val displayRows = remember(sourceRows, rowCount, columnCount, selectedColumn, filterText, filterEnabled) {
+        if (!filterEnabled || filterText.isBlank()) {
+            (0 until rowCount).map { index -> IndexedValue(index, gridRows[index]) }
+        } else {
+            buildList {
+                for (index in 0 until rowCount) {
+                    val row = gridRows[index]
+                    if (index == 0 || row.getOrNull(selectedColumn).orEmpty().contains(filterText, ignoreCase = true)) {
+                        add(IndexedValue(index, row))
+                    }
+                }
+            }
         }
+    }
+    // Parse merged ranges once per sheet change, not repeatedly for every visible cell.
+    val mergedRanges = remember(active.mergedCells) {
+        active.mergedCells.mapNotNull { ref ->
+            val match = Regex("^([A-Z]+)([0-9]+):([A-Z]+)([0-9]+)$").matchEntire(ref.uppercase())
+                ?: return@mapNotNull null
+            fun colNumber(value: String): Int = value.fold(0) { acc, ch -> acc * 26 + (ch.code - 64) }
+            val startCol = colNumber(match.groupValues[1]) - 1
+            val startRow = match.groupValues[2].toIntOrNull()?.minus(1) ?: return@mapNotNull null
+            val endCol = colNumber(match.groupValues[3]) - 1
+            val endRow = match.groupValues[4].toIntOrNull()?.minus(1) ?: return@mapNotNull null
+            if (startRow != endRow || endCol <= startCol) null
+            else (startRow to startCol) to endCol
+        }.toMap()
+    }
+    val mergedCoveredCells = remember(mergedRanges) {
+        mergedRanges.flatMap { (start, endCol) ->
+            (start.second + 1..endCol).map { start.first to it }
+        }.toSet()
     }
     val selectedAddress = "${sheetColumnName(selectedColumn + 1)}${selectedRow + 1}"
     val selectedValue = gridRows.getOrNull(selectedRow)?.getOrNull(selectedColumn).orEmpty()
@@ -1836,26 +1863,9 @@ private fun SheetsScreen(
                         }
                         var columnIndex = 0
                         while (columnIndex < columnCount) {
-                            val merge = active.mergedCells.firstNotNullOfOrNull { ref ->
-                                val match = Regex("^([A-Z]+)([0-9]+):([A-Z]+)([0-9]+)$").matchEntire(ref.uppercase())
-                                val groups = match?.groupValues ?: return@firstNotNullOfOrNull null
-                                fun colNumber(value: String): Int = value.fold(0) { acc, ch -> acc * 26 + (ch.code - 64) }
-                                val startCol = colNumber(groups[1]) - 1
-                                val startRow = groups[2].toIntOrNull()?.minus(1)
-                                val endCol = colNumber(groups[3]) - 1
-                                val endRow = groups[4].toIntOrNull()?.minus(1)
-                                if (startRow == rowIndex && endRow == rowIndex && startCol == columnIndex && endCol > startCol) startCol..endCol else null
-                            }
-                            val coveredByMerge = active.mergedCells.any { ref ->
-                                val match = Regex("^([A-Z]+)([0-9]+):([A-Z]+)([0-9]+)$").matchEntire(ref.uppercase())
-                                val groups = match?.groupValues ?: return@any false
-                                fun colNumber(value: String): Int = value.fold(0) { acc, ch -> acc * 26 + (ch.code - 64) }
-                                val startCol = colNumber(groups[1]) - 1
-                                val startRow = groups[2].toIntOrNull()?.minus(1)
-                                val endCol = colNumber(groups[3]) - 1
-                                val endRow = groups[4].toIntOrNull()?.minus(1)
-                                startRow == rowIndex && endRow == rowIndex && columnIndex in (startCol + 1)..endCol
-                            }
+                            val mergeEndColumn = mergedRanges[rowIndex to columnIndex]
+                            val merge = mergeEndColumn?.let { columnIndex..it }
+                            val coveredByMerge = rowIndex to columnIndex in mergedCoveredCells
                             if (coveredByMerge) {
                                 columnIndex++
                                 continue
