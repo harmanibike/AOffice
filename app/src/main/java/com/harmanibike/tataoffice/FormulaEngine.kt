@@ -35,6 +35,62 @@ object FormulaEngine {
         val args = splitArguments(match.groupValues[2])
 
 
+        if (function == "CHOOSE") {
+            if (args.size < 2) return null
+            val index = resolveArgument(args[0], rows, visiting)?.toIntOrNull() ?: return "#VALUE!"
+            if (index < 1 || index >= args.size) return "#VALUE!"
+            return resolveArgument(args[index], rows, visiting)
+        }
+        if (function in setOf("ROWS", "COLUMNS")) {
+            if (args.size != 1) return null
+            val cells = parseRange(args[0]) ?: return "#VALUE!"
+            val rowCount = cells.maxOf { it.first } - cells.minOf { it.first } + 1
+            val columnCount = cells.maxOf { it.second } - cells.minOf { it.second } + 1
+            return (if (function == "ROWS") rowCount else columnCount).toString()
+        }
+        if (function in setOf("ROW", "COLUMN")) {
+            if (args.size > 1) return null
+            val reference = if (args.isEmpty()) null else parseReference(args[0].trim())
+            val cells = if (args.isEmpty()) null else parseRange(args[0])
+            if (args.isNotEmpty() && reference == null && cells == null) return "#REF!"
+            val coordinate = reference ?: cells?.firstOrNull()
+            if (coordinate == null) return "#VALUE!"
+            return (if (function == "ROW") coordinate.first + 1 else coordinate.second + 1).toString()
+        }
+        if (function == "XMATCH") {
+            if (args.size !in 2..4) return null
+            val lookup = resolveArgument(args[0], rows, visiting) ?: return "#VALUE!"
+            val cells = parseRange(args[1]) ?: return "#VALUE!"
+            val matchMode = args.getOrNull(2)?.let { resolveArgument(it, rows, visiting)?.toIntOrNull() } ?: 0
+            val searchMode = args.getOrNull(3)?.let { resolveArgument(it, rows, visiting)?.toIntOrNull() } ?: 1
+            if (matchMode !in -1..2 || searchMode !in setOf(1, -1, 2, -2)) return "#VALUE!"
+            val values = cells.map { (r, c) -> evaluateCell(rows, r, c, visiting).orEmpty() }
+            val indices = if (searchMode == -1 || searchMode == -2) values.indices.reversed() else values.indices
+            fun wildcardMatch(pattern: String, value: String): Boolean {
+                val regex = pattern.map { ch ->
+                    when (ch) { '*' -> ".*"; '?' -> "."; '~' -> "\\\\~"; else -> Regex.escape(ch.toString()) }
+                }.joinToString("")
+                return Regex("^$regex$", RegexOption.IGNORE_CASE).matches(value)
+            }
+            val exact = if (matchMode == 2) {
+                indices.firstOrNull { wildcardMatch(lookup, values[it]) }
+            } else {
+                indices.firstOrNull { lookupEquals(values[it], lookup) }
+            }
+            if (exact != null) return (exact + 1).toString()
+            if (matchMode == 0 || matchMode == 2) return "#N/A"
+            val target = lookup
+            val candidates = values.indices.mapNotNull { i ->
+                val comparison = compareLookup(values[i], target)
+                val qualifies = if (matchMode == -1) comparison <= 0 else comparison >= 0
+                if (qualifies) i else null
+            }
+            val best = candidates.minByOrNull { i ->
+                kotlin.math.abs((values[i].toDoubleOrNull() ?: Double.NaN) - (target.toDoubleOrNull() ?: Double.NaN))
+                    .let { if (it.isNaN()) kotlin.math.abs(i.toDouble()) else it }
+            } ?: return "#N/A"
+            return (best + 1).toString()
+        }
         if (function == "INDEX") {
             if (args.size !in 2..3) return null
             val cells = parseRange(args[0]) ?: return "#REF!"
