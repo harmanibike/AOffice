@@ -844,13 +844,12 @@ private fun SheetsScreen(
                     enabled = clipboardCell != null) { Text("Tempel") }
                 OutlinedButton(onClick = { undoChange() }, enabled = undoHistory.isNotEmpty()) { Text("↶") }
                 OutlinedButton(onClick = { redoChange() }, enabled = redoHistory.isNotEmpty()) { Text("↷") }
-                listOf("Umum", "Angka", "Rupiah", "Persen").forEach { format ->
-                    if (selectedFormat == format) Button(onClick = {
-                        replaceActive(newFormats = gridFormats + (selectedAddress to format)); onFormatChange(selectedAddress, format)
-                    }) { Text(format) } else OutlinedButton(onClick = {
-                        replaceActive(newFormats = gridFormats + (selectedAddress to format)); onFormatChange(selectedAddress, format)
-                    }) { Text(format) }
-                }
+                OutlinedButton(onClick = {
+                    val formats = listOf("Umum", "Angka", "Rupiah", "Persen")
+                    val nextFormat = formats[(formats.indexOf(selectedFormat).coerceAtLeast(0) + 1) % formats.size]
+                    replaceActive(newFormats = gridFormats + (selectedAddress to nextFormat))
+                    onFormatChange(selectedAddress, nextFormat)
+                }) { Text("Format: $selectedFormat") }
             }
         }
         if (ribbonTab == "Insert" && isTabletLayout) {
