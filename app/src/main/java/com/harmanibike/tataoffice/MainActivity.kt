@@ -145,6 +145,7 @@ private fun AOfficeApp() {
     var writerTextColor by remember { mutableStateOf("202124") }
     var writerHighlight by remember { mutableStateOf(false) }
     var writerLineSpacing by remember { mutableStateOf(1.15f) }
+    var pendingDocxBytes by remember { mutableStateOf(ByteArray(0)) }
     var writerFontSize by remember { mutableIntStateOf(12) }
     var writerMarginMm by remember { mutableIntStateOf(25) }
     var writerFileName by remember { mutableStateOf("Dokumen Baru.txt") }
@@ -200,7 +201,7 @@ private fun AOfficeApp() {
     ) { uri ->
         if (uri != null) {
             try {
-                context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(DocxCodec.write(writerText, writerBold, writerItalic, writerFontSize, writerMarginMm, writerUnderline, writerAlignment, writerTextColor, writerHighlight, writerLineSpacing)) }
+                context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(pendingDocxBytes) }
                     ?: error("Tidak dapat membuka lokasi penyimpanan")
                 writerFileName = queryDisplayName(context, uri)
                 statusMessage = "Dokumen Word berhasil disimpan."
@@ -355,7 +356,8 @@ private fun AOfficeApp() {
                         else "$writerFileName.txt"
                     saveText.launch(suggested)
                 },
-                onSaveDocx = {
+                onSaveDocx = { bytes ->
+                    pendingDocxBytes = bytes
                     val suggested = writerFileName.substringBeforeLast(".").ifBlank { "Dokumen" } + ".docx"
                     saveDocx.launch(suggested)
                 },
@@ -1518,7 +1520,7 @@ private fun WriterScreen(
     onFontSizeChange: (Int) -> Unit,
     onTextChange: (String) -> Unit,
     onSave: () -> Unit,
-    onSaveDocx: () -> Unit,
+    onSaveDocx: (ByteArray) -> Unit,
     onBack: () -> Unit
 ) {
     var findText by remember { mutableStateOf("") }
@@ -1528,6 +1530,13 @@ private fun WriterScreen(
     var findStatus by remember { mutableStateOf("") }
     val clipboardManager = LocalClipboardManager.current
     var editorValue by remember(fileName) { mutableStateOf(TextFieldValue(text)) }
+    var selectedFormats by remember(fileName) { mutableStateOf(listOf<DocxFormatRange>()) }
+    fun applySelectionFormat(format: DocxFormatRange) {
+        val start = editorValue.selection.min
+        val end = editorValue.selection.max
+        if (start < end) selectedFormats = selectedFormats + format.copy(start = start, end = end)
+    }
+    fun exportDocx() = onSaveDocx(DocxCodec.write(text, bold, italic, fontSize, marginMm, underline, alignment, textColorHex, highlight, lineSpacing, selectedFormats))
     LaunchedEffect(text) {
         if (editorValue.text != text) editorValue = TextFieldValue(text)
     }
@@ -1585,7 +1594,7 @@ private fun WriterScreen(
                 maxLines = 1)
             Text("TXT", modifier = Modifier.clickable { onSave() }.padding(horizontal = 7.dp, vertical = 6.dp),
                 fontSize = 11.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-            Text("DOCX", modifier = Modifier.clickable { onSaveDocx() }.padding(horizontal = 7.dp, vertical = 6.dp),
+            Text("DOCX", modifier = Modifier.clickable { exportDocx() }.padding(horizontal = 7.dp, vertical = 6.dp),
                 fontSize = 11.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
         }
         OfficeRibbon(
@@ -1634,6 +1643,16 @@ private fun WriterScreen(
             OutlinedButton(onClick = { onFontSizeChange((fontSize - 1).coerceAtLeast(8)) }) { Text("A−") }
             Text("$fontSize pt", modifier = Modifier.padding(top = 12.dp))
             OutlinedButton(onClick = { onFontSizeChange((fontSize + 1).coerceAtMost(36)) }) { Text("A+") }
+        }
+        Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text("Pilihan:", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            OutlinedButton(onClick = { applySelectionFormat(DocxFormatRange(0, 0, bold = true)) }) { Text("B tebal") }
+            OutlinedButton(onClick = { applySelectionFormat(DocxFormatRange(0, 0, italic = true)) }) { Text("I miring") }
+            OutlinedButton(onClick = { applySelectionFormat(DocxFormatRange(0, 0, underline = true)) }) { Text("U garis") }
+            OutlinedButton(onClick = { applySelectionFormat(DocxFormatRange(0, 0, colorHex = "185ABD")) }) { Text("Biru") }
+            OutlinedButton(onClick = { applySelectionFormat(DocxFormatRange(0, 0, highlight = true)) }) { Text("Sorot") }
+            OutlinedButton(onClick = { selectedFormats = emptyList() }) { Text("Reset pilihan") }
         }
         if (wideWorkspace) {
             Text("Halaman A4 • Atur margin dokumen", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
@@ -1699,6 +1718,7 @@ private fun WriterScreen(
                     BasicTextField(
                         value = editorValue,
                         onValueChange = {
+                            if (it.text != editorValue.text) selectedFormats = emptyList()
                             editorValue = it
                             changeText(it.text)
                         },
@@ -1707,7 +1727,7 @@ private fun WriterScreen(
                                 false
                             } else {
                                 when (event.nativeKeyEvent.keyCode) {
-                                    AndroidKeyEvent.KEYCODE_S -> { onSaveDocx(); true }
+                                    AndroidKeyEvent.KEYCODE_S -> { exportDocx(); true }
                                     AndroidKeyEvent.KEYCODE_Z -> {
                                         if (canUndo) { historyIndex--; onTextChange(history[historyIndex]) }
                                         true
