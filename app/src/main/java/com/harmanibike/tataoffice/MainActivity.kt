@@ -137,6 +137,7 @@ private fun AOfficeApp() {
     var writerText by remember { mutableStateOf("") }
     var writerBold by remember { mutableStateOf(false) }
     var writerItalic by remember { mutableStateOf(false) }
+    var writerUnderline by remember { mutableStateOf(false) }
     var writerFontSize by remember { mutableIntStateOf(12) }
     var writerMarginMm by remember { mutableIntStateOf(25) }
     var writerFileName by remember { mutableStateOf("Dokumen Baru.txt") }
@@ -192,7 +193,7 @@ private fun AOfficeApp() {
     ) { uri ->
         if (uri != null) {
             try {
-                context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(DocxCodec.write(writerText, writerBold, writerItalic, writerFontSize, writerMarginMm)) }
+                context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(DocxCodec.write(writerText, writerBold, writerItalic, writerFontSize, writerMarginMm, writerUnderline)) }
                     ?: error("Tidak dapat membuka lokasi penyimpanan")
                 writerFileName = queryDisplayName(context, uri)
                 statusMessage = "Dokumen Word berhasil disimpan."
@@ -325,11 +326,13 @@ private fun AOfficeApp() {
                 status = statusMessage,
                 bold = writerBold,
                 italic = writerItalic,
+                underline = writerUnderline,
                 fontSize = writerFontSize,
                 marginMm = writerMarginMm,
                 onMarginChange = { writerMarginMm = it },
                 onBoldChange = { writerBold = it },
                 onItalicChange = { writerItalic = it },
+                onUnderlineChange = { writerUnderline = it },
                 onFontSizeChange = { writerFontSize = it },
                 onTextChange = { writerText = it },
                 onSave = {
@@ -1449,11 +1452,13 @@ private fun WriterScreen(
     status: String,
     bold: Boolean,
     italic: Boolean,
+    underline: Boolean,
     fontSize: Int,
     marginMm: Int,
     onMarginChange: (Int) -> Unit,
     onBoldChange: (Boolean) -> Unit,
     onItalicChange: (Boolean) -> Unit,
+    onUnderlineChange: (Boolean) -> Unit,
     onFontSizeChange: (Int) -> Unit,
     onTextChange: (String) -> Unit,
     onSave: () -> Unit,
@@ -1523,6 +1528,8 @@ private fun WriterScreen(
             else OutlinedButton(onClick = { onBoldChange(true) }) { Text("B") }
             if (italic) Button(onClick = { onItalicChange(false) }) { Text("I") }
             else OutlinedButton(onClick = { onItalicChange(true) }) { Text("I") }
+            if (underline) Button(onClick = { onUnderlineChange(false) }) { Text("U") }
+            else OutlinedButton(onClick = { onUnderlineChange(true) }) { Text("U") }
             OutlinedButton(onClick = { onFontSizeChange((fontSize - 1).coerceAtLeast(8)) }) { Text("A−") }
             Text("$fontSize pt", modifier = Modifier.padding(top = 12.dp))
             OutlinedButton(onClick = { onFontSizeChange((fontSize + 1).coerceAtMost(36)) }) { Text("A+") }
@@ -1618,6 +1625,7 @@ private fun WriterScreen(
                             fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
                             fontStyle = if (italic) androidx.compose.ui.text.font.FontStyle.Italic
                                 else androidx.compose.ui.text.font.FontStyle.Normal,
+                            textDecoration = if (underline) androidx.compose.ui.text.style.TextDecoration.Underline else androidx.compose.ui.text.style.TextDecoration.None,
                             lineHeight = (fontSize * 1.05f).sp
                         ),
                         decorationBox = { innerTextField ->
