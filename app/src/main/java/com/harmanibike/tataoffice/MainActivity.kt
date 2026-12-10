@@ -1661,17 +1661,19 @@ private fun PdfReaderScreen(uri: Uri, fileName: String, onBack: () -> Unit) {
     val pageBitmap by produceState<Bitmap?>(initialValue = null, key1 = uri, key2 = pageIndex) {
         value = withContext(Dispatchers.IO) { renderPdfPage(context, uri, pageIndex) }
     }
-    val screenWidthDp = LocalConfiguration.current.screenWidthDp
-    val wideWorkspace = LocalConfiguration.current.smallestScreenWidthDp >= 840
+    val screenConfig = LocalConfiguration.current
+    val screenWidthDp = screenConfig.screenWidthDp
+    val compactLandscape = screenWidthDp > screenConfig.screenHeightDp && screenConfig.smallestScreenWidthDp < 600
+    val wideWorkspace = screenConfig.smallestScreenWidthDp >= 840
     Column(modifier = Modifier.fillMaxSize().background(Color(0xFFF4F6F8))
-        .padding(horizontal = if (wideWorkspace) 28.dp else if (screenWidthDp <= 360) 8.dp else 14.dp,
-            vertical = if (wideWorkspace) 18.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        .padding(horizontal = if (wideWorkspace) 28.dp else if (screenWidthDp <= 360) 6.dp else 8.dp,
+            vertical = if (wideWorkspace) 18.dp else if (compactLandscape) 4.dp else 8.dp), verticalArrangement = Arrangement.spacedBy(if (compactLandscape) 4.dp else 8.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             OutlinedButton(onClick = onBack) { Text("Kembali") }
             Text(if (pageCount > 0) "${pageIndex + 1} / $pageCount" else "Memuat PDF",
                 modifier = Modifier.padding(top = 14.dp), fontWeight = FontWeight.SemiBold)
         }
-        Text(fileName, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        if (!compactLandscape) Text(fileName, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         OfficeRibbon(
             tabs = listOf("File", "View", "Navigate", "Review"),
             selected = pdfRibbonTab,
