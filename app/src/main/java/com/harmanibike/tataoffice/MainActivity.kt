@@ -141,6 +141,7 @@ private fun AOfficeApp() {
     var writerAlignment by remember { mutableStateOf("left") }
     var writerTextColor by remember { mutableStateOf("202124") }
     var writerHighlight by remember { mutableStateOf(false) }
+    var writerLineSpacing by remember { mutableStateOf(1.15f) }
     var writerFontSize by remember { mutableIntStateOf(12) }
     var writerMarginMm by remember { mutableIntStateOf(25) }
     var writerFileName by remember { mutableStateOf("Dokumen Baru.txt") }
@@ -196,7 +197,7 @@ private fun AOfficeApp() {
     ) { uri ->
         if (uri != null) {
             try {
-                context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(DocxCodec.write(writerText, writerBold, writerItalic, writerFontSize, writerMarginMm, writerUnderline, writerAlignment, writerTextColor, writerHighlight)) }
+                context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(DocxCodec.write(writerText, writerBold, writerItalic, writerFontSize, writerMarginMm, writerUnderline, writerAlignment, writerTextColor, writerHighlight, writerLineSpacing)) }
                     ?: error("Tidak dapat membuka lokasi penyimpanan")
                 writerFileName = queryDisplayName(context, uri)
                 statusMessage = "Dokumen Word berhasil disimpan."
@@ -333,6 +334,7 @@ private fun AOfficeApp() {
                 alignment = writerAlignment,
                 textColorHex = writerTextColor,
                 highlight = writerHighlight,
+                lineSpacing = writerLineSpacing,
                 fontSize = writerFontSize,
                 marginMm = writerMarginMm,
                 onMarginChange = { writerMarginMm = it },
@@ -342,6 +344,7 @@ private fun AOfficeApp() {
                 onAlignmentChange = { writerAlignment = it },
                 onTextColorChange = { writerTextColor = it },
                 onHighlightChange = { writerHighlight = it },
+                onLineSpacingChange = { writerLineSpacing = it },
                 onFontSizeChange = { writerFontSize = it },
                 onTextChange = { writerText = it },
                 onSave = {
@@ -1465,6 +1468,7 @@ private fun WriterScreen(
     alignment: String,
     textColorHex: String,
     highlight: Boolean,
+    lineSpacing: Float,
     fontSize: Int,
     marginMm: Int,
     onMarginChange: (Int) -> Unit,
@@ -1474,6 +1478,7 @@ private fun WriterScreen(
     onAlignmentChange: (String) -> Unit,
     onTextColorChange: (String) -> Unit,
     onHighlightChange: (Boolean) -> Unit,
+    onLineSpacingChange: (Float) -> Unit,
     onFontSizeChange: (Int) -> Unit,
     onTextChange: (String) -> Unit,
     onSave: () -> Unit,
@@ -1573,7 +1578,7 @@ private fun WriterScreen(
                 if (alignment == value) Button(onClick = { onAlignmentChange(value) }) { Text(label) }
                 else OutlinedButton(onClick = { onAlignmentChange(value) }) { Text(label) }
             }
-            OutlinedButton(onClick = { toggleParagraphList(false) }) { Text("• Danış") }
+            OutlinedButton(onClick = { toggleParagraphList(false) }) { Text("• Daftar") }
             OutlinedButton(onClick = { toggleParagraphList(true) }) { Text("1. Nomor") }
             listOf("202124" to "Hitam", "185ABD" to "Biru", "C62828" to "Merah").forEach { (hex, label) ->
                 if (textColorHex == hex) Button(onClick = { onTextColorChange(hex) }) { Text(label) }
@@ -1581,6 +1586,10 @@ private fun WriterScreen(
             }
             if (highlight) Button(onClick = { onHighlightChange(false) }) { Text("Sorot ✓") }
             else OutlinedButton(onClick = { onHighlightChange(true) }) { Text("Sorot") }
+            listOf(1.0f to "1.0", 1.15f to "1.15", 1.5f to "1.5", 2.0f to "2.0").forEach { (value, label) ->
+                if (lineSpacing == value) Button(onClick = { onLineSpacingChange(value) }) { Text("Spasi $label") }
+                else OutlinedButton(onClick = { onLineSpacingChange(value) }) { Text("Spasi $label") }
+            }
             OutlinedButton(onClick = { onFontSizeChange((fontSize - 1).coerceAtLeast(8)) }) { Text("A−") }
             Text("$fontSize pt", modifier = Modifier.padding(top = 12.dp))
             OutlinedButton(onClick = { onFontSizeChange((fontSize + 1).coerceAtMost(36)) }) { Text("A+") }
@@ -1679,7 +1688,7 @@ private fun WriterScreen(
                                 else androidx.compose.ui.text.font.FontStyle.Normal,
                             textDecoration = if (underline) androidx.compose.ui.text.style.TextDecoration.Underline else androidx.compose.ui.text.style.TextDecoration.None,
                             textAlign = when (alignment) { "center" -> androidx.compose.ui.text.style.TextAlign.Center; "right" -> androidx.compose.ui.text.style.TextAlign.End; "justify" -> androidx.compose.ui.text.style.TextAlign.Justify; else -> androidx.compose.ui.text.style.TextAlign.Start },
-                            lineHeight = (fontSize * 1.05f).sp
+                            lineHeight = (fontSize * 0.72f * lineSpacing).sp
                         ),
                         decorationBox = { innerTextField ->
                             Box {
