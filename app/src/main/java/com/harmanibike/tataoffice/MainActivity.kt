@@ -1182,39 +1182,6 @@ private fun SheetsScreen(
                                                 false
                                             } else if (event.isCtrlPressed) {
                                                 when (event.nativeKeyEvent.keyCode) {
-                                    AndroidKeyEvent.KEYCODE_A -> {
-                                        editorValue = editorValue.copy(selection = TextRange(0, editorValue.text.length))
-                                        true
-                                    }
-                                    AndroidKeyEvent.KEYCODE_C -> {
-                                        val start = editorValue.selection.min
-                                        val end = editorValue.selection.max
-                                        if (start < end) clipboardManager.setText(AnnotatedString(editorValue.text.substring(start, end)))
-                                        true
-                                    }
-                                    AndroidKeyEvent.KEYCODE_X -> {
-                                        val start = editorValue.selection.min
-                                        val end = editorValue.selection.max
-                                        if (start < end) {
-                                            clipboardManager.setText(AnnotatedString(editorValue.text.substring(start, end)))
-                                            val updated = editorValue.text.removeRange(start, end)
-                                            editorValue = TextFieldValue(updated, TextRange(start))
-                                            changeText(updated)
-                                        }
-                                        true
-                                    }
-                                    AndroidKeyEvent.KEYCODE_V -> {
-                                        val pasted = clipboardManager.getText()?.text.orEmpty()
-                                        if (pasted.isNotEmpty()) {
-                                            val start = editorValue.selection.min
-                                            val end = editorValue.selection.max
-                                            val updated = editorValue.text.replaceRange(start, end, pasted)
-                                            val cursor = start + pasted.length
-                                            editorValue = TextFieldValue(updated, TextRange(cursor))
-                                            changeText(updated)
-                                        }
-                                        true
-                                    }
                                                     AndroidKeyEvent.KEYCODE_C -> {
                                                         clipboardCell = value
                                                         clipboardManager.setText(AnnotatedString(value))
@@ -1749,6 +1716,41 @@ private fun WriterScreen(
                                 false
                             } else {
                                 when (event.nativeKeyEvent.keyCode) {
+                                    AndroidKeyEvent.KEYCODE_A -> {
+                                        editorValue = editorValue.copy(selection = TextRange(0, editorValue.text.length))
+                                        true
+                                    }
+                                    AndroidKeyEvent.KEYCODE_C -> {
+                                        val start = editorValue.selection.min
+                                        val end = editorValue.selection.max
+                                        if (start < end) clipboardManager.setText(AnnotatedString(editorValue.text.substring(start, end)))
+                                        true
+                                    }
+                                    AndroidKeyEvent.KEYCODE_X -> {
+                                        val start = editorValue.selection.min
+                                        val end = editorValue.selection.max
+                                        if (start < end) {
+                                            clipboardManager.setText(AnnotatedString(editorValue.text.substring(start, end)))
+                                            val updated = editorValue.text.removeRange(start, end)
+                                            editorValue = TextFieldValue(updated, TextRange(start))
+                                            changeText(updated)
+                                            selectedFormats = emptyList()
+                                        }
+                                        true
+                                    }
+                                    AndroidKeyEvent.KEYCODE_V -> {
+                                        val pasted = clipboardManager.getText()?.text.orEmpty()
+                                        if (pasted.isNotEmpty()) {
+                                            val start = editorValue.selection.min
+                                            val end = editorValue.selection.max
+                                            val updated = editorValue.text.replaceRange(start, end, pasted)
+                                            val cursor = start + pasted.length
+                                            editorValue = TextFieldValue(updated, TextRange(cursor))
+                                            changeText(updated)
+                                            selectedFormats = emptyList()
+                                        }
+                                        true
+                                    }
                                     AndroidKeyEvent.KEYCODE_S -> { exportDocx(); true }
                                     AndroidKeyEvent.KEYCODE_Z -> {
                                         if (canUndo) { historyIndex--; onTextChange(history[historyIndex]) }
