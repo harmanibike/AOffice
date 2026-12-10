@@ -1500,6 +1500,9 @@ private fun WriterScreen(
     val clipboardManager = LocalClipboardManager.current
     var editorValue by remember(fileName) { mutableStateOf(TextFieldValue(text)) }
     var selectedFormats by remember(fileName) { mutableStateOf(listOf<DocxFormatRange>()) }
+    val history = remember(fileName) { mutableStateListOf(text) }
+    val formatHistory = remember(fileName) { mutableStateListOf(listOf<DocxFormatRange>()) }
+    var historyIndex by remember(fileName) { mutableIntStateOf(0) }
     fun updateFormatsForEdit(oldText: String, newText: String) {
         if (oldText == newText || selectedFormats.isEmpty()) return
         var prefix = 0
@@ -1554,9 +1557,6 @@ private fun WriterScreen(
         if (editorValue.text != text) editorValue = TextFieldValue(text)
     }
     // Keep undo history isolated per document; switching files must not reuse the previous document's edits.
-    val history = remember(fileName) { mutableStateListOf(text) }
-    val formatHistory = remember(fileName) { mutableStateListOf(listOf<DocxFormatRange>()) }
-    var historyIndex by remember(fileName) { mutableIntStateOf(0) }
     fun changeText(next: String) {
         if (next == text) return
         while (history.lastIndex > historyIndex) history.removeAt(history.lastIndex)
