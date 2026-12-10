@@ -1,5 +1,15 @@
 package com.harmanibike.tataoffice
 
+data class DocxFormatRange(
+    val start: Int,
+    val end: Int,
+    val bold: Boolean? = null,
+    val italic: Boolean? = null,
+    val underline: Boolean? = null,
+    val colorHex: String? = null,
+    val highlight: Boolean? = null
+)
+
 import android.util.Xml
 import org.xmlpull.v1.XmlPullParser
 import java.io.ByteArrayInputStream
@@ -42,7 +52,7 @@ object DocxCodec {
         return result.toString().trimEnd()
     }
 
-    fun write(text: String, bold: Boolean = false, italic: Boolean = false, fontSizePt: Int = 12, marginMm: Int = 25, underline: Boolean = false, alignment: String = "left", textColorHex: String = "202124", highlight: Boolean = false, lineSpacing: Float = 1.15f): ByteArray {
+    fun write(text: String, bold: Boolean = false, italic: Boolean = false, fontSizePt: Int = 12, marginMm: Int = 25, underline: Boolean = false, alignment: String = "left", textColorHex: String = "202124", highlight: Boolean = false, lineSpacing: Float = 1.15f, formatRanges: List<DocxFormatRange> = emptyList()): ByteArray {
         val output = ByteArrayOutputStream()
         val marginTwips = marginMm.coerceIn(10, 40) * 57
         ZipOutputStream(output).use { zip ->
@@ -56,14 +66,28 @@ object DocxCodec {
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
 <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
 </Relationships>""")
-            val properties = buildString {
-                if (bold) append("<w:b/>")
-                if (italic) append("<w:i/>")
-                if (underline) append("<w:u w:val=\"single\"/>")
-                val safeColor = textColorHex.replace(Regex("[^0-9A-Fa-f]"), "").take(6).padEnd(6, '0')
-                append("<w:color w:val=\"$safeColor\"/>")
-                if (highlight) append("<w:highlight w:val=\"yellow\"/>")
-                append("<w:sz w:val=\"" + (fontSizePt.coerceIn(8, 36) * 2) + "\"/>")
+            data class RunStyle(val bold: Boolean, val italic: Boolean, val underline: Boolean, val color: String, val highlight: Boolean)
+            val baseColor = textColorHex.replace(Regex("[^0-9A-Fa-f]"), "").take(6).padEnd(6, '0')
+            fun styleAt(position: Int): RunStyle {
+                var current = RunStyle(bold, italic, underline, baseColor, highlight)
+                formatRanges.filter { position >= it.start && position < it.end }.forEach { range ->
+                    current = current.copy(
+                        bold = range.bold ?: current.bold,
+                        italic = range.italic ?: current.italic,
+                        underline = range.underline ?: current.underline,
+                        color = range.colorHex?.replace(Regex("[^0-9A-Fa-f]"), "")?.take(6)?.padEnd(6, '0') ?: current.color,
+                        highlight = range.highlight ?: current.highlight
+                    )
+                }
+                return current
+            }
+            fun runProperties(current: RunStyle): String = buildString {
+                if (current.bold) append("<w:b/>")
+                if (current.italic) append("<w:i/>")
+                if (current.underline) append("<w:u w:val=\\"single\\"/>")
+                append("<w:color w:val=\\""+current.color+"\\"/>")
+                if (current.highlight) append("<w:highlight w:val=\\"yellow\\"/>")
+                append("<w:sz w:val=\\""+(fontSizePt.coerceIn(8, 36) * 2)+"\\"/>")
             }
             val alignmentValue = when (alignment.lowercase()) {
                 "center" -> "center"
@@ -72,8 +96,23 @@ object DocxCodec {
                 else -> "left"
             }
             val lineTwips = (lineSpacing.coerceIn(1.0f, 2.0f) * 240).toInt()
-            val paragraphs = text.split("\n").joinToString("") { line ->
-                "<w:p><w:pPr><w:jc w:val=\"$alignmentValue\"/><w:spacing w:line=\"$lineTwips\" w:lineRule=\"auto\"/></w:pPr><w:r><w:rPr>$properties</w:rPr><w:t xml:space=\"preserve\">" + escapeXml(line) + "</w:t></w:r></w:p>"
+            var globalOffset = 0
+            val paragraphs = buildString {
+                text.split("\\n").forEach { line ->
+                    append("<w:p><w:pPr><w:jc w:val=\\"$alignmentValue\\"/><w:spacing w:line=\\"$lineTwips\\" w:lineRule=\\"auto\\"/></w:pPr>")
+                    var cursor = 0
+                    while (cursor < line.length) {
+                        val current = styleAt(globalOffset + cursor)
+                        var end = cursor + 1
+                        while (end < line.length && styleAt(globalOffset + end) == current) end++
+                        append("<w:r><w:rPr>"+runProperties(current)+"</w:rPr><w:t xml:space=\\"preserve\\">")
+                        append(escapeXml(line.substring(cursor, end)))
+                        append("</w:t></w:r>")
+                        cursor = end
+                    }
+                    append("</w:p>")
+                    globalOffset += line.length + 1
+                }
             }
             val document = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
