@@ -139,6 +139,8 @@ private fun AOfficeApp() {
     var writerItalic by remember { mutableStateOf(false) }
     var writerUnderline by remember { mutableStateOf(false) }
     var writerAlignment by remember { mutableStateOf("left") }
+    var writerTextColor by remember { mutableStateOf("202124") }
+    var writerHighlight by remember { mutableStateOf(false) }
     var writerFontSize by remember { mutableIntStateOf(12) }
     var writerMarginMm by remember { mutableIntStateOf(25) }
     var writerFileName by remember { mutableStateOf("Dokumen Baru.txt") }
@@ -194,7 +196,7 @@ private fun AOfficeApp() {
     ) { uri ->
         if (uri != null) {
             try {
-                context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(DocxCodec.write(writerText, writerBold, writerItalic, writerFontSize, writerMarginMm, writerUnderline, writerAlignment)) }
+                context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(DocxCodec.write(writerText, writerBold, writerItalic, writerFontSize, writerMarginMm, writerUnderline, writerAlignment, writerTextColor, writerHighlight)) }
                     ?: error("Tidak dapat membuka lokasi penyimpanan")
                 writerFileName = queryDisplayName(context, uri)
                 statusMessage = "Dokumen Word berhasil disimpan."
@@ -329,6 +331,8 @@ private fun AOfficeApp() {
                 italic = writerItalic,
                 underline = writerUnderline,
                 alignment = writerAlignment,
+                textColorHex = writerTextColor,
+                highlight = writerHighlight,
                 fontSize = writerFontSize,
                 marginMm = writerMarginMm,
                 onMarginChange = { writerMarginMm = it },
@@ -336,6 +340,8 @@ private fun AOfficeApp() {
                 onItalicChange = { writerItalic = it },
                 onUnderlineChange = { writerUnderline = it },
                 onAlignmentChange = { writerAlignment = it },
+                onTextColorChange = { writerTextColor = it },
+                onHighlightChange = { writerHighlight = it },
                 onFontSizeChange = { writerFontSize = it },
                 onTextChange = { writerText = it },
                 onSave = {
@@ -1457,6 +1463,8 @@ private fun WriterScreen(
     italic: Boolean,
     underline: Boolean,
     alignment: String,
+    textColorHex: String,
+    highlight: Boolean,
     fontSize: Int,
     marginMm: Int,
     onMarginChange: (Int) -> Unit,
@@ -1464,6 +1472,8 @@ private fun WriterScreen(
     onItalicChange: (Boolean) -> Unit,
     onUnderlineChange: (Boolean) -> Unit,
     onAlignmentChange: (String) -> Unit,
+    onTextColorChange: (String) -> Unit,
+    onHighlightChange: (Boolean) -> Unit,
     onFontSizeChange: (Int) -> Unit,
     onTextChange: (String) -> Unit,
     onSave: () -> Unit,
@@ -1565,6 +1575,12 @@ private fun WriterScreen(
             }
             OutlinedButton(onClick = { toggleParagraphList(false) }) { Text("• Danış") }
             OutlinedButton(onClick = { toggleParagraphList(true) }) { Text("1. Nomor") }
+            listOf("202124" to "Hitam", "185ABD" to "Biru", "C62828" to "Merah").forEach { (hex, label) ->
+                if (textColorHex == hex) Button(onClick = { onTextColorChange(hex) }) { Text(label) }
+                else OutlinedButton(onClick = { onTextColorChange(hex) }) { Text(label) }
+            }
+            if (highlight) Button(onClick = { onHighlightChange(false) }) { Text("Sorot ✓") }
+            else OutlinedButton(onClick = { onHighlightChange(true) }) { Text("Sorot") }
             OutlinedButton(onClick = { onFontSizeChange((fontSize - 1).coerceAtLeast(8)) }) { Text("A−") }
             Text("$fontSize pt", modifier = Modifier.padding(top = 12.dp))
             OutlinedButton(onClick = { onFontSizeChange((fontSize + 1).coerceAtMost(36)) }) { Text("A+") }
@@ -1655,7 +1671,8 @@ private fun WriterScreen(
                             }
                         },
                         textStyle = MaterialTheme.typography.bodySmall.copy(
-                            color = Color(0xFF202124),
+                            color = Color(android.graphics.Color.parseColor("#$textColorHex")),
+                            background = if (highlight) Color(0xFFFFF2A8) else Color.Transparent,
                             fontSize = (fontSize * 0.72f).sp,
                             fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
                             fontStyle = if (italic) androidx.compose.ui.text.font.FontStyle.Italic
