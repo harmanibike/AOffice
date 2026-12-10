@@ -1528,6 +1528,7 @@ private fun WriterScreen(
         val end = editorValue.selection.max
         if (start < end) {
             selectedFormats = selectedFormats + format.copy(start = start, end = end)
+            if (historyIndex < formatHistory.size) formatHistory[historyIndex] = selectedFormats.toList()
             val styled = buildAnnotatedString {
                 append(editorValue.text)
                 selectedFormats.forEach { range ->
@@ -1554,12 +1555,18 @@ private fun WriterScreen(
     }
     // Keep undo history isolated per document; switching files must not reuse the previous document's edits.
     val history = remember(fileName) { mutableStateListOf(text) }
+    val formatHistory = remember(fileName) { mutableStateListOf(listOf<DocxFormatRange>()) }
     var historyIndex by remember(fileName) { mutableIntStateOf(0) }
     fun changeText(next: String) {
         if (next == text) return
         while (history.lastIndex > historyIndex) history.removeAt(history.lastIndex)
+        while (formatHistory.lastIndex > historyIndex) formatHistory.removeAt(formatHistory.lastIndex)
         history.add(next)
-        if (history.size > 100) history.removeAt(0)
+        formatHistory.add(selectedFormats.toList())
+        if (history.size > 100) {
+            history.removeAt(0)
+            if (formatHistory.isNotEmpty()) formatHistory.removeAt(0)
+        }
         historyIndex = history.lastIndex
         onTextChange(next)
     }
@@ -1625,10 +1632,18 @@ private fun WriterScreen(
         )
         Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             OutlinedButton(onClick = {
-                if (canUndo) { historyIndex--; onTextChange(history[historyIndex]) }
+                if (canUndo) {
+                    historyIndex--
+                    selectedFormats = formatHistory.getOrNull(historyIndex).orEmpty()
+                    onTextChange(history[historyIndex])
+                }
             }, enabled = canUndo) { Text("↶ Undo") }
             OutlinedButton(onClick = {
-                if (canRedo) { historyIndex++; onTextChange(history[historyIndex]) }
+                if (canRedo) {
+                    historyIndex++
+                    selectedFormats = formatHistory.getOrNull(historyIndex).orEmpty()
+                    onTextChange(history[historyIndex])
+                }
             }, enabled = canRedo) { Text("↷ Redo") }
             if (bold) Button(onClick = { onBoldChange(false) }) { Text("B") }
             else OutlinedButton(onClick = { onBoldChange(true) }) { Text("B") }
