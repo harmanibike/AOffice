@@ -1488,6 +1488,23 @@ private fun WriterScreen(
     }
     val canUndo = historyIndex > 0
     val canRedo = historyIndex < history.lastIndex
+    fun toggleParagraphList(numbered: Boolean) {
+        val lines = text.split("\\n")
+        val nonEmpty = lines.filter { it.isNotBlank() }
+        val alreadyActive = nonEmpty.isNotEmpty() && nonEmpty.all { line ->
+            if (numbered) Regex("^\\\\d+\\\\. ").containsMatchIn(line)
+            else line.startsWith("• ")
+        }
+        var itemNumber = 0
+        val updated = lines.map { line ->
+            val clean = line.replaceFirst(Regex("^(?:• |\\\\d+\\\\. )"), "")
+            if (clean.isBlank()) clean else if (alreadyActive) clean else {
+                itemNumber++
+                if (numbered) "$itemNumber. $clean" else "• $clean"
+            }
+        }
+        changeText(updated.joinToString("\\n"))
+    }
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
     val wideWorkspace = LocalConfiguration.current.smallestScreenWidthDp >= 840
     val wordCount = text.trim().split(Regex("\\s+")).count { it.isNotBlank() }
@@ -1539,6 +1556,8 @@ private fun WriterScreen(
                 if (alignment == value) Button(onClick = { onAlignmentChange(value) }) { Text(label) }
                 else OutlinedButton(onClick = { onAlignmentChange(value) }) { Text(label) }
             }
+            OutlinedButton(onClick = { toggleParagraphList(false) }) { Text("• Danış") }
+            OutlinedButton(onClick = { toggleParagraphList(true) }) { Text("1. Nomor") }
             OutlinedButton(onClick = { onFontSizeChange((fontSize - 1).coerceAtLeast(8)) }) { Text("A−") }
             Text("$fontSize pt", modifier = Modifier.padding(top = 12.dp))
             OutlinedButton(onClick = { onFontSizeChange((fontSize + 1).coerceAtMost(36)) }) { Text("A+") }
