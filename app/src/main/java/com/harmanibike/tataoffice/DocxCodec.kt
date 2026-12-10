@@ -42,7 +42,7 @@ object DocxCodec {
         return result.toString().trimEnd()
     }
 
-    fun write(text: String, bold: Boolean = false, italic: Boolean = false, fontSizePt: Int = 12, marginMm: Int = 25, underline: Boolean = false, alignment: String = "left", textColorHex: String = "202124", highlight: Boolean = false): ByteArray {
+    fun write(text: String, bold: Boolean = false, italic: Boolean = false, fontSizePt: Int = 12, marginMm: Int = 25, underline: Boolean = false, alignment: String = "left", textColorHex: String = "202124", highlight: Boolean = false, lineSpacing: Float = 1.15f): ByteArray {
         val output = ByteArrayOutputStream()
         val marginTwips = marginMm.coerceIn(10, 40) * 57
         ZipOutputStream(output).use { zip ->
@@ -65,8 +65,15 @@ object DocxCodec {
                 if (highlight) append("<w:highlight w:val=\"yellow\"/>")
                 append("<w:sz w:val=\"" + (fontSizePt.coerceIn(8, 36) * 2) + "\"/>")
             }
+            val alignmentValue = when (alignment.lowercase()) {
+                "center" -> "center"
+                "right" -> "right"
+                "justify" -> "both"
+                else -> "left"
+            }
+            val lineTwips = (lineSpacing.coerceIn(1.0f, 2.0f) * 240).toInt()
             val paragraphs = text.split("\n").joinToString("") { line ->
-                "<w:p><w:r><w:rPr>$properties</w:rPr><w:t xml:space=\"preserve\">" + escapeXml(line) + "</w:t></w:r></w:p>"
+                "<w:p><w:pPr><w:jc w:val=\"$alignmentValue\"/><w:spacing w:line=\"$lineTwips\" w:lineRule=\"auto\"/></w:pPr><w:r><w:rPr>$properties</w:rPr><w:t xml:space=\"preserve\">" + escapeXml(line) + "</w:t></w:r></w:p>"
             }
             val document = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
