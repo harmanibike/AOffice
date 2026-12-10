@@ -72,7 +72,7 @@ fun SlidesStudioScreen(slides: List<OfficeSlide>, onSlidesChange: (List<OfficeSl
     var selectedTheme by remember { mutableStateOf(slideThemes.first()) }
     val current = slides.getOrNull(selected) ?: OfficeSlide("Presentasi Baru", "")
     val screenWidthDp = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
-    val wideWorkspace = screenWidthDp >= 840
+    val wideWorkspace = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp >= 840
     Column(Modifier.fillMaxSize().background(Color(0xFFF4F6F8))
         .padding(horizontal = if (wideWorkspace) 28.dp else if (screenWidthDp <= 360) 8.dp else 14.dp,
             vertical = if (wideWorkspace) 18.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
