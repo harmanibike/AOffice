@@ -1489,21 +1489,28 @@ private fun WriterScreen(
     val canUndo = historyIndex > 0
     val canRedo = historyIndex < history.lastIndex
     fun toggleParagraphList(numbered: Boolean) {
-        val lines = text.split("\\n")
+        val lines = text.split("\n")
         val nonEmpty = lines.filter { it.isNotBlank() }
         val alreadyActive = nonEmpty.isNotEmpty() && nonEmpty.all { line ->
-            if (numbered) Regex("^\\\\d+\\\\. ").containsMatchIn(line)
-            else line.startsWith("• ")
+            if (numbered) {
+                val markerEnd = line.indexOf(". ")
+                markerEnd > 0 && line.substring(0, markerEnd).all { it.isDigit() }
+            } else line.startsWith("• ")
         }
         var itemNumber = 0
         val updated = lines.map { line ->
-            val clean = line.replaceFirst(Regex("^(?:• |\\\\d+\\\\. )"), "")
+            val markerEnd = line.indexOf(". ")
+            val clean = when {
+                line.startsWith("• ") -> line.drop(2)
+                markerEnd > 0 && line.substring(0, markerEnd).all { it.isDigit() } -> line.substring(markerEnd + 2)
+                else -> line
+            }
             if (clean.isBlank()) clean else if (alreadyActive) clean else {
                 itemNumber++
                 if (numbered) "$itemNumber. $clean" else "• $clean"
             }
         }
-        changeText(updated.joinToString("\\n"))
+        changeText(updated.joinToString("\n"))
     }
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
     val wideWorkspace = LocalConfiguration.current.smallestScreenWidthDp >= 840
