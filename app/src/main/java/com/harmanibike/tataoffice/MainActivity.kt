@@ -1674,6 +1674,11 @@ private fun WriterScreen(
                                     }
                                     AndroidKeyEvent.KEYCODE_B -> { onBoldChange(!bold); true }
                                     AndroidKeyEvent.KEYCODE_I -> { onItalicChange(!italic); true }
+                                    AndroidKeyEvent.KEYCODE_U -> { onUnderlineChange(!underline); true }
+                                    AndroidKeyEvent.KEYCODE_L -> { onAlignmentChange("left"); true }
+                                    AndroidKeyEvent.KEYCODE_E -> { onAlignmentChange("center"); true }
+                                    AndroidKeyEvent.KEYCODE_R -> { onAlignmentChange("right"); true }
+                                    AndroidKeyEvent.KEYCODE_J -> { onAlignmentChange("justify"); true }
                                     AndroidKeyEvent.KEYCODE_F -> { showFindReplace = true; true }
                                     else -> false
                                 }
