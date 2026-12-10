@@ -27,28 +27,28 @@ object EpubCodec {
         }
         val container = entries["META-INF/container.xml"]?.toString(Charsets.UTF_8)
             ?: error("Struktur EPUB tidak valid: container.xml tidak ditemukan.")
-        val opfPath = Regex("""<rootfile\\b[^>]*full-path=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+        val opfPath = Regex("""<rootfile\b[^>]*full-path=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
             .find(container)?.groupValues?.get(1)
             ?: error("Lokasi metadata buku EPUB tidak ditemukan.")
         val opf = entries[normalizePath(opfPath)]?.toString(Charsets.UTF_8)
             ?: error("Metadata buku EPUB tidak dapat dibaca.")
-        val title = Regex("""<(?:dc:)?title\\b[^>]*>(.*?)</(?:dc:)?title>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+        val title = Regex("""<(?:dc:)?title\b[^>]*>(.*?)</(?:dc:)?title>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
             .find(opf)?.groupValues?.get(1)?.let { plainText(it) }?.takeIf { it.isNotBlank() }
             ?: "Buku EPUB"
         val base = normalizePath(opfPath).substringBeforeLast('/', "")
-        val manifest = Regex("""<item\\b[^>]*>""", RegexOption.IGNORE_CASE).findAll(opf).mapNotNull { match ->
+        val manifest = Regex("""<item\b[^>]*>""", RegexOption.IGNORE_CASE).findAll(opf).mapNotNull { match ->
             val tag = match.value
             val id = attribute(tag, "id") ?: return@mapNotNull null
             val href = attribute(tag, "href") ?: return@mapNotNull null
             id to normalizePath(listOf(base, decodeHref(href.substringBefore('#'))).filter { it.isNotBlank() }.joinToString("/"))
         }.toMap()
-        val spineIds = Regex("""<itemref\\b[^>]*>""", RegexOption.IGNORE_CASE).findAll(opf).mapNotNull {
+        val spineIds = Regex("""<itemref\b[^>]*>""", RegexOption.IGNORE_CASE).findAll(opf).mapNotNull {
             attribute(it.value, "idref")
         }.toList()
         val chapters = spineIds.mapNotNull { id ->
             val path = manifest[id] ?: return@mapNotNull null
             val html = entries[path]?.toString(Charsets.UTF_8) ?: return@mapNotNull null
-            val heading = Regex("""<h[1-6]\\b[^>]*>(.*?)</h[1-6]>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+            val heading = Regex("""<h[1-6]\b[^>]*>(.*?)</h[1-6]>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
                 .find(html)?.groupValues?.get(1)?.let { plainText(it) }?.takeIf { it.isNotBlank() }
             val body = extractText(html).trim()
             if (body.isBlank()) null else EpubChapter(heading ?: path.substringAfterLast('/').substringBeforeLast('.'), body)
@@ -58,7 +58,7 @@ object EpubCodec {
     }
 
     private fun attribute(tag: String, name: String): String? =
-        Regex("""\\b$name\\s*=\\s*["']([^"']*)["']""", RegexOption.IGNORE_CASE)
+        Regex("""\b$name\s*=\s*["']([^"']*)["']""", RegexOption.IGNORE_CASE)
             .find(tag)?.groupValues?.get(1)
 
     private fun decodeHref(value: String): String = try {
@@ -78,7 +78,7 @@ object EpubCodec {
     }
 
     private fun plainText(value: String): String = Html.fromHtml(value, Html.FROM_HTML_MODE_LEGACY)
-        .toString().replace(Regex("""\\s+"""), " ").trim()
+        .toString().replace(Regex("""\s+"""), " ").trim()
 
     private fun extractText(xhtml: String): String {
         return try {
