@@ -98,7 +98,7 @@ object DocxCodec {
             val lineTwips = (lineSpacing.coerceIn(1.0f, 2.0f) * 240).toInt()
             var globalOffset = 0
             val paragraphs = buildString {
-                text.split("\\n").forEach { line ->
+                text.split("\n").forEach { line ->
                     append("<w:p><w:pPr><w:jc w:val=\\"$alignmentValue\\"/><w:spacing w:line=\\"$lineTwips\\" w:lineRule=\\"auto\\"/></w:pPr>")
                     var cursor = 0
                     while (cursor < line.length) {
