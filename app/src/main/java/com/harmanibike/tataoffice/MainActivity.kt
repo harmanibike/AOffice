@@ -121,6 +121,8 @@ private fun AOfficeApp() {
     var selectedName by remember { mutableStateOf<String?>(null) }
     var selectedMime by remember { mutableStateOf<String?>(null) }
     var showPdfReader by remember { mutableStateOf(false) }
+    var showEpubReader by remember { mutableStateOf(false) }
+    var epubBook by remember { mutableStateOf<EpubBook?>(null) }
     var showWriter by remember { mutableStateOf(false) }
     var showSheets by remember { mutableStateOf(false) }
     var showSlides by remember { mutableStateOf(false) }
@@ -223,10 +225,30 @@ private fun AOfficeApp() {
             selectedMime = context.contentResolver.getType(uri)
             showPdfReader = selectedMime == "application/pdf" ||
                 selectedName?.endsWith(".pdf", ignoreCase = true) == true
+            val isEpub = selectedName?.endsWith(".epub", ignoreCase = true) == true || selectedMime == "application/epub+zip"
             val isDocx = selectedName?.endsWith(".docx", ignoreCase = true) == true
             val isXlsx = selectedName?.endsWith(".xlsx", ignoreCase = true) == true || selectedMime == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             val isCsv = selectedName?.endsWith(".csv", ignoreCase = true) == true || selectedMime == "text/csv"
-            if (isXlsx || isCsv) {
+            if (isEpub) {
+                statusMessage = "Membuka buku EPUB…"
+                coroutineScope.launch {
+                    try {
+                        val book = withContext(Dispatchers.IO) {
+                            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                                ?: error("File EPUB tidak dapat dibaca.")
+                            EpubCodec.read(bytes)
+                        }
+                        epubBook = book
+                        showEpubReader = true
+                        showPdfReader = false
+                        showWriter = false
+                        showSheets = false
+                        statusMessage = "Buku EPUB dibuka: ${book.chapters.size} bab."
+                    } catch (error: Exception) {
+                        statusMessage = "Tidak dapat membuka EPUB: ${error.localizedMessage ?: "format tidak didukung"}"
+                    }
+                }
+            } else if (isXlsx || isCsv) {
                 // File reading and XLSX decompression/parsing must not block Compose's main thread.
                 statusMessage = if (isXlsx) "Membuka workbook XLSX…" else "Membuka file CSV…"
                 coroutineScope.launch {
@@ -269,6 +291,10 @@ private fun AOfficeApp() {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Box(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         when {
+            showEpubReader && epubBook != null -> EpubReaderScreen(
+                book = epubBook!!,
+                onBack = { showEpubReader = false }
+            )
             showSlides -> SlidesStudioScreen(
                 slides = presentationSlides,
                 onSlidesChange = { presentationSlides = it },
@@ -403,7 +429,7 @@ private fun AOfficeApp() {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Column(Modifier.weight(1f)) {
                                 Text(selectedName ?: "Belum ada file dibuka", fontWeight = FontWeight.SemiBold)
-                                Text(if (selectedUri == null) "Pilih file DOCX, XLSX, PPTX, TXT, CSV atau PDF dari penyimpanan."
+                                Text(if (selectedUri == null) "Pilih file DOCX, XLSX, PPTX, TXT, CSV, PDF atau EPUB dari penyimpanan."
                                     else selectedMime ?: "File lokal", fontSize = 12.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
