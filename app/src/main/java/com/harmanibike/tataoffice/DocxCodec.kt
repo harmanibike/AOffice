@@ -42,7 +42,7 @@ object DocxCodec {
         return result.toString().trimEnd()
     }
 
-    fun write(text: String, bold: Boolean = false, italic: Boolean = false, fontSizePt: Int = 12, marginMm: Int = 25, underline: Boolean = false, alignment: String = "left"): ByteArray {
+    fun write(text: String, bold: Boolean = false, italic: Boolean = false, fontSizePt: Int = 12, marginMm: Int = 25, underline: Boolean = false, alignment: String = "left", textColorHex: String = "202124", highlight: Boolean = false): ByteArray {
         val output = ByteArrayOutputStream()
         val marginTwips = marginMm.coerceIn(10, 40) * 57
         ZipOutputStream(output).use { zip ->
@@ -60,6 +60,9 @@ object DocxCodec {
                 if (bold) append("<w:b/>")
                 if (italic) append("<w:i/>")
                 if (underline) append("<w:u w:val=\"single\"/>")
+                val safeColor = textColorHex.replace(Regex("[^0-9A-Fa-f]"), "").take(6).padEnd(6, '0')
+                append("<w:color w:val=\\"$safeColor\\"/>")
+                if (highlight) append("<w:highlight w:val=\\"yellow\\"/>")
                 append("<w:sz w:val=\"" + (fontSizePt.coerceIn(8, 36) * 2) + "\"/>")
             }
             val paragraphs = text.split("\n").joinToString("") { line ->
