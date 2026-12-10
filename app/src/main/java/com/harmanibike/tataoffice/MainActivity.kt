@@ -138,6 +138,7 @@ private fun AOfficeApp() {
     var writerBold by remember { mutableStateOf(false) }
     var writerItalic by remember { mutableStateOf(false) }
     var writerUnderline by remember { mutableStateOf(false) }
+    var writerAlignment by remember { mutableStateOf("left") }
     var writerFontSize by remember { mutableIntStateOf(12) }
     var writerMarginMm by remember { mutableIntStateOf(25) }
     var writerFileName by remember { mutableStateOf("Dokumen Baru.txt") }
@@ -193,7 +194,7 @@ private fun AOfficeApp() {
     ) { uri ->
         if (uri != null) {
             try {
-                context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(DocxCodec.write(writerText, writerBold, writerItalic, writerFontSize, writerMarginMm, writerUnderline)) }
+                context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(DocxCodec.write(writerText, writerBold, writerItalic, writerFontSize, writerMarginMm, writerUnderline, writerAlignment)) }
                     ?: error("Tidak dapat membuka lokasi penyimpanan")
                 writerFileName = queryDisplayName(context, uri)
                 statusMessage = "Dokumen Word berhasil disimpan."
@@ -327,12 +328,14 @@ private fun AOfficeApp() {
                 bold = writerBold,
                 italic = writerItalic,
                 underline = writerUnderline,
+                alignment = writerAlignment,
                 fontSize = writerFontSize,
                 marginMm = writerMarginMm,
                 onMarginChange = { writerMarginMm = it },
                 onBoldChange = { writerBold = it },
                 onItalicChange = { writerItalic = it },
                 onUnderlineChange = { writerUnderline = it },
+                onAlignmentChange = { writerAlignment = it },
                 onFontSizeChange = { writerFontSize = it },
                 onTextChange = { writerText = it },
                 onSave = {
@@ -1453,12 +1456,14 @@ private fun WriterScreen(
     bold: Boolean,
     italic: Boolean,
     underline: Boolean,
+    alignment: String,
     fontSize: Int,
     marginMm: Int,
     onMarginChange: (Int) -> Unit,
     onBoldChange: (Boolean) -> Unit,
     onItalicChange: (Boolean) -> Unit,
     onUnderlineChange: (Boolean) -> Unit,
+    onAlignmentChange: (String) -> Unit,
     onFontSizeChange: (Int) -> Unit,
     onTextChange: (String) -> Unit,
     onSave: () -> Unit,
@@ -1530,6 +1535,10 @@ private fun WriterScreen(
             else OutlinedButton(onClick = { onItalicChange(true) }) { Text("I") }
             if (underline) Button(onClick = { onUnderlineChange(false) }) { Text("U") }
             else OutlinedButton(onClick = { onUnderlineChange(true) }) { Text("U") }
+            listOf("left" to "Kiri", "center" to "Tengah", "right" to "Kanan", "justify" to "Rata") .forEach { (value, label) ->
+                if (alignment == value) Button(onClick = { onAlignmentChange(value) }) { Text(label) }
+                else OutlinedButton(onClick = { onAlignmentChange(value) }) { Text(label) }
+            }
             OutlinedButton(onClick = { onFontSizeChange((fontSize - 1).coerceAtLeast(8)) }) { Text("A−") }
             Text("$fontSize pt", modifier = Modifier.padding(top = 12.dp))
             OutlinedButton(onClick = { onFontSizeChange((fontSize + 1).coerceAtMost(36)) }) { Text("A+") }
@@ -1626,6 +1635,7 @@ private fun WriterScreen(
                             fontStyle = if (italic) androidx.compose.ui.text.font.FontStyle.Italic
                                 else androidx.compose.ui.text.font.FontStyle.Normal,
                             textDecoration = if (underline) androidx.compose.ui.text.style.TextDecoration.Underline else androidx.compose.ui.text.style.TextDecoration.None,
+                            textAlign = when (alignment) { "center" -> androidx.compose.ui.text.style.TextAlign.Center; "right" -> androidx.compose.ui.text.style.TextAlign.End; "justify" -> androidx.compose.ui.text.style.TextAlign.Justify; else -> androidx.compose.ui.text.style.TextAlign.Start },
                             lineHeight = (fontSize * 1.05f).sp
                         ),
                         decorationBox = { innerTextField ->
