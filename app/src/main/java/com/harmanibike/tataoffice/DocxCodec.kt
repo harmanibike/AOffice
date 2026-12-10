@@ -61,8 +61,8 @@ object DocxCodec {
                 if (italic) append("<w:i/>")
                 if (underline) append("<w:u w:val=\"single\"/>")
                 val safeColor = textColorHex.replace(Regex("[^0-9A-Fa-f]"), "").take(6).padEnd(6, '0')
-                append("<w:color w:val=\\"$safeColor\\"/>")
-                if (highlight) append("<w:highlight w:val=\\"yellow\\"/>")
+                append("<w:color w:val=\"$safeColor\"/>")
+                if (highlight) append("<w:highlight w:val=\"yellow\"/>")
                 append("<w:sz w:val=\"" + (fontSizePt.coerceIn(8, 36) * 2) + "\"/>")
             }
             val paragraphs = text.split("\n").joinToString("") { line ->
