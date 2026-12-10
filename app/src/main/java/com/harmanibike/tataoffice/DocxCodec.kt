@@ -42,7 +42,7 @@ object DocxCodec {
         return result.toString().trimEnd()
     }
 
-    fun write(text: String, bold: Boolean = false, italic: Boolean = false, fontSizePt: Int = 12, marginMm: Int = 25): ByteArray {
+    fun write(text: String, bold: Boolean = false, italic: Boolean = false, fontSizePt: Int = 12, marginMm: Int = 25, underline: Boolean = false): ByteArray {
         val output = ByteArrayOutputStream()
         val marginTwips = marginMm.coerceIn(10, 40) * 57
         ZipOutputStream(output).use { zip ->
@@ -59,6 +59,7 @@ object DocxCodec {
             val properties = buildString {
                 if (bold) append("<w:b/>")
                 if (italic) append("<w:i/>")
+                if (underline) append("<w:u w:val=\"single\"/>")
                 append("<w:sz w:val=\"" + (fontSizePt.coerceIn(8, 36) * 2) + "\"/>")
             }
             val paragraphs = text.split("\n").joinToString("") { line ->
