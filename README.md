@@ -15,15 +15,16 @@ AOffice is an Android-first office suite starter project.
 - Compose-based home screen
 - Android system document picker
 - Display selected document name and MIME type
-- First-page PDF preview using Android PdfRenderer
+- Multi-page PDF reader using Android PdfRenderer
+- EPUB 2/3 text reader with chapter navigation (offline; complex layout and embedded media are not rendered)
 - Offline-first foundation
 
 ## Planned modules
 - Writer: DOCX and TXT
 - Sheets: XLSX and CSV
 - Slides: PPTX
-- PDF tools: multi-page reader, annotations, merge and split
-- Document scanner and OCR
+- PDF tools: annotations, merge and split (planned)
+- Document scanner and OCR (planned)
 
 ## Build APK with GitHub Actions
 1. Push changes to the `main` branch, or open Actions.
