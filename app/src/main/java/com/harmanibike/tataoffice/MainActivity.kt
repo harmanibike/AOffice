@@ -1,6 +1,7 @@
 package com.harmanibike.tataoffice
 
 import android.content.Context
+import android.view.KeyEvent as AndroidKeyEvent
 import android.graphics.Bitmap
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
@@ -67,7 +68,6 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -574,7 +574,7 @@ private fun SheetsScreen(
     }
     fun pasteClipboard(text: String, startRow: Int, startColumn: Int) {
         if (active.protected) { workbookNotice = "Sheet dilindungi. Nonaktifkan proteksi untuk menempel."; return }
-        val matrix = text.trimEnd('\\n', '\\r').split('\\n').map { it.removeSuffix("\\r").split('\\t') }
+        val matrix = text.trimEnd('\n', '\r').split('\n').map { it.removeSuffix("\r").split('\t') }
         if (matrix.isEmpty() || matrix.all { it.isEmpty() }) return
         if (startRow + matrix.size > SHEET_MAX_ROWS || startColumn + (matrix.maxOfOrNull { it.size } ?: 0) > SHEET_MAX_COLUMNS) {
             workbookNotice = "Rentang tempel melewati batas maksimum Excel."
@@ -1131,26 +1131,26 @@ private fun SheetsScreen(
                                             if (event.type != KeyEventType.KeyDown) {
                                                 false
                                             } else if (event.isCtrlPressed) {
-                                                when (event.key) {
-                                                    Key.C -> {
+                                                when (event.nativeKeyEvent.keyCode) {
+                                                    AndroidKeyEvent.KEYCODE_C -> {
                                                         clipboardCell = value
                                                         clipboardManager.setText(AnnotatedString(value))
                                                         true
                                                     }
-                                                    Key.X -> {
+                                                    AndroidKeyEvent.KEYCODE_X -> {
                                                         clipboardCell = value
                                                         clipboardManager.setText(AnnotatedString(value))
                                                         updateCell(rowIndex, cellColumnIndex, "")
                                                         true
                                                     }
-                                                    Key.V -> {
+                                                    AndroidKeyEvent.KEYCODE_V -> {
                                                         val pasted = clipboardManager.getText()?.text ?: clipboardCell
                                                         pasted?.let { pasteClipboard(it, rowIndex, cellColumnIndex) }
                                                         true
                                                     }
-                                                    Key.Z -> { undoChange(); true }
-                                                    Key.Y -> { redoChange(); true }
-                                                    Key.S -> {
+                                                    AndroidKeyEvent.KEYCODE_Z -> { undoChange(); true }
+                                                    AndroidKeyEvent.KEYCODE_Y -> { redoChange(); true }
+                                                    AndroidKeyEvent.KEYCODE_S -> {
                                                         onSaveXlsx(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells) })
                                                         true
                                                     }
@@ -1158,12 +1158,12 @@ private fun SheetsScreen(
                                                 }
                                             } else {
                                                 when (event.key) {
-                                                    Key.DirectionUp -> { selectedRow = (rowIndex - 1).coerceAtLeast(0); true }
-                                                    Key.DirectionDown -> { selectedRow = (rowIndex + 1).coerceAtMost(SHEET_MAX_ROWS - 1); true }
-                                                    Key.DirectionLeft -> { selectedColumn = (cellColumnIndex - 1).coerceAtLeast(0); true }
-                                                    Key.DirectionRight -> { selectedColumn = (cellColumnIndex + 1).coerceAtMost(SHEET_MAX_COLUMNS - 1); true }
-                                                    Key.Enter -> { selectedRow = (rowIndex + 1).coerceAtMost(SHEET_MAX_ROWS - 1); true }
-                                                    Key.Tab -> { selectedColumn = (cellColumnIndex + 1).coerceAtMost(SHEET_MAX_COLUMNS - 1); true }
+                                                    AndroidKeyEvent.KEYCODE_DPAD_UP -> { selectedRow = (rowIndex - 1).coerceAtLeast(0); true }
+                                                    AndroidKeyEvent.KEYCODE_DPAD_DOWN -> { selectedRow = (rowIndex + 1).coerceAtMost(SHEET_MAX_ROWS - 1); true }
+                                                    AndroidKeyEvent.KEYCODE_DPAD_LEFT -> { selectedColumn = (cellColumnIndex - 1).coerceAtLeast(0); true }
+                                                    AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> { selectedColumn = (cellColumnIndex + 1).coerceAtMost(SHEET_MAX_COLUMNS - 1); true }
+                                                    AndroidKeyEvent.KEYCODE_ENTER -> { selectedRow = (rowIndex + 1).coerceAtMost(SHEET_MAX_ROWS - 1); true }
+                                                    AndroidKeyEvent.KEYCODE_TAB -> { selectedColumn = (cellColumnIndex + 1).coerceAtMost(SHEET_MAX_COLUMNS - 1); true }
                                                     else -> false
                                                 }
                                             }
@@ -1560,18 +1560,18 @@ private fun WriterScreen(
                                 false
                             } else {
                                 when (event.key) {
-                                    Key.S -> { onSaveDocx(); true }
-                                    Key.Z -> {
+                                    AndroidKeyEvent.KEYCODE_S -> { onSaveDocx(); true }
+                                    AndroidKeyEvent.KEYCODE_Z -> {
                                         if (canUndo) { historyIndex--; onTextChange(history[historyIndex]) }
                                         true
                                     }
-                                    Key.Y -> {
+                                    AndroidKeyEvent.KEYCODE_Y -> {
                                         if (canRedo) { historyIndex++; onTextChange(history[historyIndex]) }
                                         true
                                     }
-                                    Key.B -> { onBoldChange(!bold); true }
-                                    Key.I -> { onItalicChange(!italic); true }
-                                    Key.F -> { showFindReplace = true; true }
+                                    AndroidKeyEvent.KEYCODE_B -> { onBoldChange(!bold); true }
+                                    AndroidKeyEvent.KEYCODE_I -> { onItalicChange(!italic); true }
+                                    AndroidKeyEvent.KEYCODE_F -> { showFindReplace = true; true }
                                     else -> false
                                 }
                             }
