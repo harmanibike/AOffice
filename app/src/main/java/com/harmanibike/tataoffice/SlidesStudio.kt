@@ -74,12 +74,17 @@ fun SlidesStudioScreen(slides: List<OfficeSlide>, onSlidesChange: (List<OfficeSl
     val screenWidthDp = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
     val wideWorkspace = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp >= 840
     Column(Modifier.fillMaxSize().background(Color(0xFFF4F6F8))
-        .padding(horizontal = if (wideWorkspace) 28.dp else if (screenWidthDp <= 360) 8.dp else 14.dp,
-            vertical = if (wideWorkspace) 18.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            OutlinedButton(onClick = onBack) { Text("Kembali") }
-            Text("AOffice Slides", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Button(onClick = { onExport(selectedTheme) }) { Text("PPTX") }
+        .padding(horizontal = if (wideWorkspace) 28.dp else if (screenWidthDp <= 360) 6.dp else 8.dp,
+            vertical = if (wideWorkspace) 18.dp else 5.dp), verticalArrangement = Arrangement.spacedBy(if (wideWorkspace) 10.dp else 4.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text("‹", modifier = Modifier.clickable { onBack() }.padding(horizontal = 5.dp),
+                fontSize = 24.sp, color = MaterialTheme.colorScheme.primary)
+            Text("Slides", modifier = Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text("PPTX", modifier = Modifier.clickable { onExport(selectedTheme) }
+                .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(5.dp))
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+                color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
         }
         OfficeRibbon(
             tabs = listOf("File", "Home", "Insert", "Design", "Transitions", "Slide Show", "Review", "View"),
