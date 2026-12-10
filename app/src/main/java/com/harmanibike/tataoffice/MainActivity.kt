@@ -1493,7 +1493,7 @@ private fun WriterScreen(
             Button(onClick = onSave) { Text("TXT") }
         }
         OutlinedButton(onClick = onSaveDocx, modifier = Modifier.fillMaxWidth()) { Text("Simpan sebagai DOCX (Word)") }
-        Text("Writer", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text("Writer", fontSize = if (wideWorkspace) 26.sp else 20.sp, fontWeight = FontWeight.Bold)
         Text(fileName, color = MaterialTheme.colorScheme.onSurfaceVariant)
         OfficeRibbon(
             tabs = listOf("File", "Home", "Insert", "Layout", "References", "Review", "View"),
@@ -1509,7 +1509,7 @@ private fun WriterScreen(
                 else -> listOf("Undo", "Redo", "Bold", "Italic", "Ukuran font", "Paragraf")
             }
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             OutlinedButton(onClick = {
                 if (canUndo) { historyIndex--; onTextChange(history[historyIndex]) }
             }, enabled = canUndo) { Text("↶ Undo") }
@@ -1524,15 +1524,19 @@ private fun WriterScreen(
             Text("$fontSize pt", modifier = Modifier.padding(top = 12.dp))
             OutlinedButton(onClick = { onFontSizeChange((fontSize + 1).coerceAtMost(36)) }) { Text("A+") }
         }
-        Text("Halaman A4 • Atur margin dokumen", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf(15, 20, 25, 30).forEach { margin ->
-                if (marginMm == margin) Button(onClick = { onMarginChange(margin) }, modifier = Modifier.weight(1f)) {
-                    Text("${margin} mm")
-                } else OutlinedButton(onClick = { onMarginChange(margin) }, modifier = Modifier.weight(1f)) {
-                    Text("${margin} mm")
+        if (wideWorkspace) {
+            Text("Halaman A4 • Atur margin dokumen", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(15, 20, 25, 30).forEach { margin ->
+                    if (marginMm == margin) Button(onClick = { onMarginChange(margin) }, modifier = Modifier.weight(1f)) {
+                        Text("${margin} mm")
+                    } else OutlinedButton(onClick = { onMarginChange(margin) }, modifier = Modifier.weight(1f)) {
+                        Text("${margin} mm")
+                    }
                 }
             }
+        } else {
+            Text("A4 • Margin ${marginMm} mm", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("$wordCount kata • ${text.length} karakter • ${text.lineSequence().count()} baris",
