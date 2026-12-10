@@ -54,6 +54,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -66,6 +67,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.KeyEventType
@@ -1175,6 +1178,39 @@ private fun SheetsScreen(
                                                 false
                                             } else if (event.isCtrlPressed) {
                                                 when (event.nativeKeyEvent.keyCode) {
+                                    AndroidKeyEvent.KEYCODE_A -> {
+                                        editorValue = editorValue.copy(selection = TextRange(0, editorValue.text.length))
+                                        true
+                                    }
+                                    AndroidKeyEvent.KEYCODE_C -> {
+                                        val start = editorValue.selection.min
+                                        val end = editorValue.selection.max
+                                        if (start < end) clipboardManager.setText(AnnotatedString(editorValue.text.substring(start, end)))
+                                        true
+                                    }
+                                    AndroidKeyEvent.KEYCODE_X -> {
+                                        val start = editorValue.selection.min
+                                        val end = editorValue.selection.max
+                                        if (start < end) {
+                                            clipboardManager.setText(AnnotatedString(editorValue.text.substring(start, end)))
+                                            val updated = editorValue.text.removeRange(start, end)
+                                            editorValue = TextFieldValue(updated, TextRange(start))
+                                            changeText(updated)
+                                        }
+                                        true
+                                    }
+                                    AndroidKeyEvent.KEYCODE_V -> {
+                                        val pasted = clipboardManager.getText()?.text.orEmpty()
+                                        if (pasted.isNotEmpty()) {
+                                            val start = editorValue.selection.min
+                                            val end = editorValue.selection.max
+                                            val updated = editorValue.text.replaceRange(start, end, pasted)
+                                            val cursor = start + pasted.length
+                                            editorValue = TextFieldValue(updated, TextRange(cursor))
+                                            changeText(updated)
+                                        }
+                                        true
+                                    }
                                                     AndroidKeyEvent.KEYCODE_C -> {
                                                         clipboardCell = value
                                                         clipboardManager.setText(AnnotatedString(value))
@@ -1490,6 +1526,11 @@ private fun WriterScreen(
     var showFindReplace by remember { mutableStateOf(false) }
     var writerRibbonTab by remember { mutableStateOf("Home") }
     var findStatus by remember { mutableStateOf("") }
+    val clipboardManager = LocalClipboardManager.current
+    var editorValue by remember(fileName) { mutableStateOf(TextFieldValue(text)) }
+    LaunchedEffect(text) {
+        if (editorValue.text != text) editorValue = TextFieldValue(text)
+    }
     // Keep undo history isolated per document; switching files must not reuse the previous document's edits.
     val history = remember(fileName) { mutableStateListOf(text) }
     var historyIndex by remember(fileName) { mutableIntStateOf(0) }
@@ -1656,8 +1697,11 @@ private fun WriterScreen(
                     Text(fileName.substringBeforeLast(".", fileName), fontSize = 8.sp,
                         color = Color(0xFF777777), maxLines = 1)
                     BasicTextField(
-                        value = text,
-                        onValueChange = { changeText(it) },
+                        value = editorValue,
+                        onValueChange = {
+                            editorValue = it
+                            changeText(it.text)
+                        },
                         modifier = Modifier.weight(1f).fillMaxWidth().onPreviewKeyEvent { event ->
                             if (event.type != KeyEventType.KeyDown || !event.isCtrlPressed) {
                                 false
