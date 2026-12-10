@@ -90,10 +90,10 @@ object EpubCodec {
                 when (event) {
                     XmlPullParser.TEXT, XmlPullParser.CDSECT -> result.append(parser.text)
                     XmlPullParser.START_TAG -> if (parser.name.lowercase() in setOf("br", "p", "div", "li", "h1", "h2", "h3", "h4", "h5", "h6")) {
-                        if (result.isNotEmpty() && result.last() != '\\n') result.append('\\n')
+                        if (result.isNotEmpty() && result.last() != '\n') result.append('\n')
                     }
                     XmlPullParser.END_TAG -> if (parser.name.lowercase() in setOf("p", "div", "li", "h1", "h2", "h3", "h4", "h5", "h6")) {
-                        if (result.isNotEmpty() && result.last() != '\\n') result.append('\\n')
+                        if (result.isNotEmpty() && result.last() != '\n') result.append('\n')
                     }
                 }
                 event = parser.next()
