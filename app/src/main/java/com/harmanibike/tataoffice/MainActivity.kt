@@ -521,7 +521,7 @@ private fun SheetsScreen(
     // Lebar kolom standar seperti spreadsheet desktop; 12 kolom awal digeser horizontal.
     val baseCellWidth = 108.dp
     val cellWidth = baseCellWidth * sheetZoom
-    val isTabletLayout = screenWidthDp >= 700
+    val isTabletLayout = LocalConfiguration.current.smallestScreenWidthDp >= 600
     val borderColor = MaterialTheme.colorScheme.outlineVariant
     val activeColor = MaterialTheme.colorScheme.primary
 
@@ -1479,7 +1479,7 @@ private fun WriterScreen(
     val canUndo = historyIndex > 0
     val canRedo = historyIndex < history.lastIndex
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
-    val wideWorkspace = screenWidthDp >= 840
+    val wideWorkspace = LocalConfiguration.current.smallestScreenWidthDp >= 840
     val wordCount = text.trim().split(Regex("\\s+")).count { it.isNotBlank() }
     Column(
         modifier = Modifier.fillMaxSize().background(Color(0xFFF4F6F8))
@@ -1662,7 +1662,7 @@ private fun PdfReaderScreen(uri: Uri, fileName: String, onBack: () -> Unit) {
         value = withContext(Dispatchers.IO) { renderPdfPage(context, uri, pageIndex) }
     }
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
-    val wideWorkspace = screenWidthDp >= 840
+    val wideWorkspace = LocalConfiguration.current.smallestScreenWidthDp >= 840
     Column(modifier = Modifier.fillMaxSize().background(Color(0xFFF4F6F8))
         .padding(horizontal = if (wideWorkspace) 28.dp else if (screenWidthDp <= 360) 8.dp else 14.dp,
             vertical = if (wideWorkspace) 18.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
