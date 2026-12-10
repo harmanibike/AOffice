@@ -1157,7 +1157,7 @@ private fun SheetsScreen(
                                                     else -> false
                                                 }
                                             } else {
-                                                when (event.key) {
+                                                when (event.nativeKeyEvent.keyCode) {
                                                     AndroidKeyEvent.KEYCODE_DPAD_UP -> { selectedRow = (rowIndex - 1).coerceAtLeast(0); true }
                                                     AndroidKeyEvent.KEYCODE_DPAD_DOWN -> { selectedRow = (rowIndex + 1).coerceAtMost(SHEET_MAX_ROWS - 1); true }
                                                     AndroidKeyEvent.KEYCODE_DPAD_LEFT -> { selectedColumn = (cellColumnIndex - 1).coerceAtLeast(0); true }
@@ -1559,7 +1559,7 @@ private fun WriterScreen(
                             if (event.type != KeyEventType.KeyDown || !event.isCtrlPressed) {
                                 false
                             } else {
-                                when (event.key) {
+                                when (event.nativeKeyEvent.keyCode) {
                                     AndroidKeyEvent.KEYCODE_S -> { onSaveDocx(); true }
                                     AndroidKeyEvent.KEYCODE_Z -> {
                                         if (canUndo) { historyIndex--; onTextChange(history[historyIndex]) }
