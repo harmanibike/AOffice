@@ -37,7 +37,7 @@ fun OfficeRibbon(
 ) {
     var showPhoneCommands by remember(selected) { mutableStateOf(false) }
     BoxWithConstraints {
-        val wide = maxWidth >= 720.dp
+        val wide = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp >= 600
         Column(verticalArrangement = Arrangement.spacedBy(if (wide) 8.dp else 6.dp)) {
         Row(
             modifier = if (wide) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
