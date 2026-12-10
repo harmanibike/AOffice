@@ -1,5 +1,3 @@
-package com.harmanibike.tataoffice
-
 data class DocxFormatRange(
     val start: Int,
     val end: Int,
@@ -9,6 +7,8 @@ data class DocxFormatRange(
     val colorHex: String? = null,
     val highlight: Boolean? = null
 )
+
+package com.harmanibike.tataoffice
 
 import android.util.Xml
 import org.xmlpull.v1.XmlPullParser
