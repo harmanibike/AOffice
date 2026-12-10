@@ -1755,8 +1755,8 @@ private fun WriterScreen(
                                         if (start < end) {
                                             clipboardManager.setText(AnnotatedString(editorValue.text.substring(start, end)))
                                             val updated = editorValue.text.removeRange(start, end)
-                                            editorValue = TextFieldValue(updated, TextRange(start))
                                             updateFormatsForEdit(editorValue.text, updated)
+                                            editorValue = TextFieldValue(updated, TextRange(start))
                                             changeText(updated)
                                         }
                                         true
@@ -1768,9 +1768,9 @@ private fun WriterScreen(
                                             val end = editorValue.selection.max
                                             val updated = editorValue.text.replaceRange(start, end, pasted)
                                             val cursor = start + pasted.length
+                                            updateFormatsForEdit(editorValue.text, updated)
                                             editorValue = TextFieldValue(updated, TextRange(cursor))
                                             changeText(updated)
-                                            selectedFormats = emptyList()
                                         }
                                         true
                                     }
