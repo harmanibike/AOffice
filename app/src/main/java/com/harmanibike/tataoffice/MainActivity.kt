@@ -67,6 +67,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.graphics.asImageBitmap
@@ -1534,7 +1536,27 @@ private fun WriterScreen(
     fun applySelectionFormat(format: DocxFormatRange) {
         val start = editorValue.selection.min
         val end = editorValue.selection.max
-        if (start < end) selectedFormats = selectedFormats + format.copy(start = start, end = end)
+        if (start < end) {
+            selectedFormats = selectedFormats + format.copy(start = start, end = end)
+            val styled = buildAnnotatedString {
+                append(editorValue.text)
+                selectedFormats.forEach { range ->
+                    val safeStart = range.start.coerceIn(0, length)
+                    val safeEnd = range.end.coerceIn(safeStart, length)
+                    if (safeStart < safeEnd) addStyle(
+                        SpanStyle(
+                            fontWeight = if (range.bold == true) FontWeight.Bold else null,
+                            fontStyle = if (range.italic == true) androidx.compose.ui.text.font.FontStyle.Italic else null,
+                            textDecoration = if (range.underline == true) androidx.compose.ui.text.style.TextDecoration.Underline else null,
+                            color = range.colorHex?.let { Color(android.graphics.Color.parseColor("#"+it)) } ?: Color.Unspecified,
+                            background = if (range.highlight == true) Color(0xFFFFF2A8) else Color.Unspecified
+                        ),
+                        safeStart, safeEnd
+                    )
+                }
+            }
+            editorValue = editorValue.copy(annotatedString = styled)
+        }
     }
     fun exportDocx() = onSaveDocx(DocxCodec.write(text, bold, italic, fontSize, marginMm, underline, alignment, textColorHex, highlight, lineSpacing, selectedFormats))
     LaunchedEffect(text) {
