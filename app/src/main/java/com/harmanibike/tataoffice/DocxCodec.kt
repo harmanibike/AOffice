@@ -84,10 +84,10 @@ object DocxCodec {
             fun runProperties(current: RunStyle): String = buildString {
                 if (current.bold) append("<w:b/>")
                 if (current.italic) append("<w:i/>")
-                if (current.underline) append("<w:u w:val=\\"single\\"/>")
-                append("<w:color w:val=\\""+current.color+"\\"/>")
-                if (current.highlight) append("<w:highlight w:val=\\"yellow\\"/>")
-                append("<w:sz w:val=\\""+(fontSizePt.coerceIn(8, 36) * 2)+"\\"/>")
+                if (current.underline) append("<w:u w:val=\"single\"/>")
+                append("<w:color w:val=\""+current.color+"\"/>")
+                if (current.highlight) append("<w:highlight w:val=\"yellow\"/>")
+                append("<w:sz w:val=\""+(fontSizePt.coerceIn(8, 36) * 2)+"\"/>")
             }
             val alignmentValue = when (alignment.lowercase()) {
                 "center" -> "center"
@@ -99,13 +99,13 @@ object DocxCodec {
             var globalOffset = 0
             val paragraphs = buildString {
                 text.split("\n").forEach { line ->
-                    append("<w:p><w:pPr><w:jc w:val=\\"$alignmentValue\\"/><w:spacing w:line=\\"$lineTwips\\" w:lineRule=\\"auto\\"/></w:pPr>")
+                    append("<w:p><w:pPr><w:jc w:val=\"$alignmentValue\"/><w:spacing w:line=\"$lineTwips\" w:lineRule=\"auto\"/></w:pPr>")
                     var cursor = 0
                     while (cursor < line.length) {
                         val current = styleAt(globalOffset + cursor)
                         var end = cursor + 1
                         while (end < line.length && styleAt(globalOffset + end) == current) end++
-                        append("<w:r><w:rPr>"+runProperties(current)+"</w:rPr><w:t xml:space=\\"preserve\\">")
+                        append("<w:r><w:rPr>"+runProperties(current)+"</w:rPr><w:t xml:space=\"preserve\">")
                         append(escapeXml(line.substring(cursor, end)))
                         append("</w:t></w:r>")
                         cursor = end
