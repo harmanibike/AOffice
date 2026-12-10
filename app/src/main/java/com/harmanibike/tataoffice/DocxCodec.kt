@@ -1,13 +1,3 @@
-data class DocxFormatRange(
-    val start: Int,
-    val end: Int,
-    val bold: Boolean? = null,
-    val italic: Boolean? = null,
-    val underline: Boolean? = null,
-    val colorHex: String? = null,
-    val highlight: Boolean? = null
-)
-
 package com.harmanibike.tataoffice
 
 import android.util.Xml
@@ -17,6 +7,16 @@ import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+
+data class DocxFormatRange(
+    val start: Int,
+    val end: Int,
+    val bold: Boolean? = null,
+    val italic: Boolean? = null,
+    val underline: Boolean? = null,
+    val colorHex: String? = null,
+    val highlight: Boolean? = null
+)
 
 /** Lightweight DOCX text import/export. Advanced Word formatting is not preserved. */
 object DocxCodec {
