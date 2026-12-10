@@ -747,26 +747,26 @@ private fun SheetsScreen(
             shape = RoundedCornerShape(7.dp)
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 9.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 4.dp),
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(9.dp)
             ) {
-                Text("‹", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Light,
-                    modifier = Modifier.clickable { onBack() }.padding(horizontal = 3.dp))
+                Text("‹", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Light,
+                    modifier = Modifier.clickable { onBack() }.padding(horizontal = 2.dp))
                 Surface(color = Color.White, shape = RoundedCornerShape(4.dp)) {
-                    Text("X", color = Color(0xFF217346), fontSize = 16.sp, fontWeight = FontWeight.Black,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                    Text("X", color = Color(0xFF217346), fontSize = 13.sp, fontWeight = FontWeight.Black,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp))
                 }
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    Text("AOffice Sheets", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Text("Buku kerja • ${tabs.size} sheet", color = Color(0xFFDCEFE3), fontSize = 10.sp)
+                    Text("Sheets", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text("${tabs.size} sheet", color = Color(0xFFDCEFE3), fontSize = 9.sp)
                 }
-                Text("CSV", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clickable { onSave() }.padding(horizontal = 5.dp, vertical = 8.dp))
-                Text("Simpan", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                Text("CSV", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clickable { onSave() }.padding(horizontal = 4.dp, vertical = 5.dp))
+                Text("XLSX", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.clickable { onSaveXlsx(tabs.map { XlsxSheet(it.name, it.rows, it.formats, it.hidden, it.protected, it.tabColor, it.columnWidths, it.rowHeights, it.mergedCells) }) }
                         .background(Color(0xFF185C37), RoundedCornerShape(5.dp))
-                        .padding(horizontal = 9.dp, vertical = 8.dp))
+                       .padding(horizontal = 7.dp, vertical = 5.dp))
             }
         }
         OfficeRibbon(
@@ -1484,16 +1484,20 @@ private fun WriterScreen(
     Column(
         modifier = Modifier.fillMaxSize().background(Color(0xFFF4F6F8))
             .padding(horizontal = if (wideWorkspace) 28.dp else if (screenWidthDp <= 360) 8.dp else 14.dp,
-                vertical = if (wideWorkspace) 18.dp else 12.dp),
-        verticalArrangement = Arrangement.spacedBy(if (wideWorkspace) 14.dp else 9.dp)
+                vertical = if (wideWorkspace) 18.dp else 5.dp),
+        verticalArrangement = Arrangement.spacedBy(if (wideWorkspace) 14.dp else 4.dp)
     ) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            OutlinedButton(onClick = onBack) { Text("Kembali") }
-            Button(onClick = onSave) { Text("TXT") }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text("‹", modifier = Modifier.clickable { onBack() }.padding(horizontal = 5.dp, vertical = 2.dp),
+                fontSize = 24.sp, color = MaterialTheme.colorScheme.primary)
+            Text("Word", modifier = Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                maxLines = 1)
+            Text("TXT", modifier = Modifier.clickable { onSave() }.padding(horizontal = 7.dp, vertical = 6.dp),
+                fontSize = 11.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            Text("DOCX", modifier = Modifier.clickable { onSaveDocx() }.padding(horizontal = 7.dp, vertical = 6.dp),
+                fontSize = 11.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
         }
-        OutlinedButton(onClick = onSaveDocx, modifier = Modifier.fillMaxWidth()) { Text("Simpan sebagai DOCX (Word)") }
-        Text("Writer", fontSize = if (wideWorkspace) 26.sp else 20.sp, fontWeight = FontWeight.Bold)
-        Text(fileName, color = MaterialTheme.colorScheme.onSurfaceVariant)
         OfficeRibbon(
             tabs = listOf("File", "Home", "Insert", "Layout", "References", "Review", "View"),
             selected = writerRibbonTab,
@@ -1668,12 +1672,15 @@ private fun PdfReaderScreen(uri: Uri, fileName: String, onBack: () -> Unit) {
     Column(modifier = Modifier.fillMaxSize().background(Color(0xFFF4F6F8))
         .padding(horizontal = if (wideWorkspace) 28.dp else if (screenWidthDp <= 360) 6.dp else 8.dp,
             vertical = if (wideWorkspace) 18.dp else if (compactLandscape) 4.dp else 8.dp), verticalArrangement = Arrangement.spacedBy(if (compactLandscape) 4.dp else 8.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            OutlinedButton(onClick = onBack) { Text("Kembali") }
-            Text(if (pageCount > 0) "${pageIndex + 1} / $pageCount" else "Memuat PDF",
-                modifier = Modifier.padding(top = 14.dp), fontWeight = FontWeight.SemiBold)
+        Row(modifier = Modifier.fillMaxWidth().padding(vertical = if (compactLandscape) 0.dp else 3.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("‹", modifier = Modifier.clickable { onBack() }.padding(horizontal = 5.dp),
+                fontSize = 24.sp, color = MaterialTheme.colorScheme.primary)
+            Text("PDF", modifier = Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(if (pageCount > 0) "${pageIndex + 1}/$pageCount" else "…",
+                fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         }
-        if (!compactLandscape) Text(fileName, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         OfficeRibbon(
             tabs = listOf("File", "View", "Navigate", "Review"),
             selected = pdfRibbonTab,
