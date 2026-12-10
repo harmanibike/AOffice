@@ -1500,6 +1500,29 @@ private fun WriterScreen(
     val clipboardManager = LocalClipboardManager.current
     var editorValue by remember(fileName) { mutableStateOf(TextFieldValue(text)) }
     var selectedFormats by remember(fileName) { mutableStateOf(listOf<DocxFormatRange>()) }
+    fun updateFormatsForEdit(oldText: String, newText: String) {
+        if (oldText == newText || selectedFormats.isEmpty()) return
+        var prefix = 0
+        val commonLimit = minOf(oldText.length, newText.length)
+        while (prefix < commonLimit && oldText[prefix] == newText[prefix]) prefix++
+        var suffix = 0
+        while (suffix < oldText.length - prefix && suffix < newText.length - prefix &&
+            oldText[oldText.length - 1 - suffix] == newText[newText.length - 1 - suffix]) suffix++
+        val oldEnd = oldText.length - suffix
+        val newEnd = newText.length - suffix
+        val delta = newEnd - oldEnd
+        selectedFormats = selectedFormats.mapNotNull { range ->
+            when {
+                range.end <= prefix -> range
+                range.start >= oldEnd -> range.copy(start = range.start + delta, end = range.end + delta)
+                else -> {
+                    val start = if (range.start < prefix) range.start else prefix
+                    val end = if (range.end > oldEnd) range.end + delta else newEnd
+                    if (start < end) range.copy(start = start, end = end) else null
+                }
+            }
+        }
+    }
     fun applySelectionFormat(format: DocxFormatRange) {
         val start = editorValue.selection.min
         val end = editorValue.selection.max
@@ -1707,7 +1730,7 @@ private fun WriterScreen(
                     BasicTextField(
                         value = editorValue,
                         onValueChange = {
-                            if (it.text != editorValue.text) selectedFormats = emptyList()
+                            if (it.text != editorValue.text) updateFormatsForEdit(editorValue.text, it.text)
                             editorValue = it
                             changeText(it.text)
                         },
@@ -1733,8 +1756,8 @@ private fun WriterScreen(
                                             clipboardManager.setText(AnnotatedString(editorValue.text.substring(start, end)))
                                             val updated = editorValue.text.removeRange(start, end)
                                             editorValue = TextFieldValue(updated, TextRange(start))
+                                            updateFormatsForEdit(editorValue.text, updated)
                                             changeText(updated)
-                                            selectedFormats = emptyList()
                                         }
                                         true
                                     }
