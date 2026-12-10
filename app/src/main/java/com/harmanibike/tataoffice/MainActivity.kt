@@ -438,6 +438,9 @@ private fun AOfficeApp() {
                         if (selectedUri != null && (selectedMime == "application/pdf" || selectedName?.endsWith(".pdf", true) == true)) {
                             OutlinedButton(onClick = { showPdfReader = true }, modifier = Modifier.fillMaxWidth()) { Text("Lanjutkan membaca PDF") }
                         }
+                        if (epubBook != null) {
+                            OutlinedButton(onClick = { showEpubReader = true }, modifier = Modifier.fillMaxWidth()) { Text("Lanjutkan membaca EPUB") }
+                        }
                     }
                 }
                 if (statusMessage.isNotBlank()) {
