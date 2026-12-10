@@ -18,6 +18,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -31,6 +35,7 @@ fun OfficeRibbon(
     onSelect: (String) -> Unit,
     commands: List<String>
 ) {
+    var showPhoneCommands by remember(selected) { mutableStateOf(false) }
     BoxWithConstraints {
         val wide = maxWidth >= 720.dp
         Column(verticalArrangement = Arrangement.spacedBy(if (wide) 8.dp else 6.dp)) {
@@ -61,20 +66,30 @@ fun OfficeRibbon(
                 }
             }
         }
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            color = MaterialTheme.colorScheme.surface,
-            shape = RoundedCornerShape(6.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-        ) {
-            Row(
-                modifier = (if (wide) Modifier.fillMaxWidth() else Modifier.horizontalScroll(rememberScrollState())) .padding(horizontal = 10.dp, vertical = 9.dp),
-                horizontalArrangement = if (wide) Arrangement.SpaceEvenly else Arrangement.spacedBy(16.dp)
+        if (wide || showPhoneCommands) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(6.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {
-                commands.forEach { command ->
-                    Text(command, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+                Row(
+                    modifier = (if (wide) Modifier.fillMaxWidth() else Modifier.horizontalScroll(rememberScrollState())).padding(horizontal = 10.dp, vertical = if (wide) 9.dp else 6.dp),
+                    horizontalArrangement = if (wide) Arrangement.SpaceEvenly else Arrangement.spacedBy(12.dp)
+                ) {
+                    commands.forEach { command ->
+                        Text(command, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = if (wide) 11.sp else 10.sp)
+                    }
                 }
             }
+        } else {
+            Text(
+                "Alat " + selected + "  ▾",
+                modifier = Modifier.fillMaxWidth().clickable { showPhoneCommands = true }.padding(horizontal = 10.dp, vertical = 5.dp),
+                color = MaterialTheme.colorScheme.primary,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold
+            )
         }
         }
     }
